@@ -699,22 +699,28 @@ body:has(.river) {
   from { --flight: 0; }
   to { --flight: 2; }
 }
-.filmPass:is(:hover, :has(:focus-visible), :has([data-dragging=true])) {
+:where(.watch:not([data-card-idle])) .filmPass:hover,
+.filmPass:has(:focus-visible, [data-dragging=true]) {
   animation-play-state: paused;
   --hold: 1;
   z-index: 1;
+  & .sidePick {
+    opacity: 1;
+    border-color: #bbffdf;
+    box-shadow: inset 0 -3.4em 2.8em #020819ed, 0 0 16px #91ffd738;
+  }
+  & .passActions { opacity: 1; pointer-events: auto; }
+  @container (max-width: 188px) {
+    & .sidePick small { font-size: .82em; }
+    & .sidePick strong { -webkit-line-clamp: 1; }
+  }
 }
-.filmPass:hover::after {
+:where(.watch:not([data-card-idle])) .filmPass:hover::after {
   content: '';
   position: absolute;
   inset: -2% -6%;
   pointer-events: auto;
   z-index: -1;
-}
-.filmPass:is(:hover, :has(:focus-visible)) .sidePick {
-  opacity: 1;
-  border-color: #bbffdf;
-  box-shadow: inset 0 -3.4em 2.8em #020819ed, 0 0 16px #91ffd738;
 }
 .passActions {
   display: flex;
@@ -725,7 +731,6 @@ body:has(.river) {
   opacity: 0;
   transition: opacity .2s ease;
 }
-.filmPass:is(:hover,:has(:focus-visible)) .passActions { opacity: 1; pointer-events: auto; }
 .passActions button {
   width: clamp(29px, 15cqw, 54px);
   aspect-ratio: 1;
@@ -766,10 +771,6 @@ body:has(.river) {
 .saveWarning { position: absolute; bottom: 12%; left: 1%; max-width: 27vw; background: #071022; color: white; padding: 8px; }
 @media (hover: none) { .passActions { opacity: 1; pointer-events: auto; } }
 @media (max-width: 900px) { .nextChip { display: none; } }
-@container (max-width: 188px) {
-  .filmPass:is(:hover,:has(:focus-visible)) .sidePick small { font-size: .82em; }
-  .filmPass:is(:hover,:has(:focus-visible)) .sidePick strong { -webkit-line-clamp: 1; }
-}
 @media (prefers-reduced-motion: reduce) {
   .filmPass { animation: none; --flight: .55; transition: none; }
   .filmPass:is([data-pass="4"],[data-pass="5"],[data-pass="6"],[data-pass="7"]) { --flight: 1.65; }

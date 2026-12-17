@@ -360,11 +360,13 @@ for(const item of flights){
 }
 function streams(w,h,width,dt){
   const wing=(w-width)/2,base=Math.min(.92*wing,.41*h)
+  const idle=body.hasAttribute('data-card-idle')
   flights.forEach((card,slot)=>{
     const {tile}=card
     if(card.hover&&!tile.matches(':hover'))card.hover=false
-    if(!card.hover&&!paused){card.phase+=dt/(watch?36:24);if(card.phase>=2){card.phase-=2;card.advance()}}
-    card.hold+=((card.hover?1:0)-card.hold)*Math.min(1,dt*12)
+    const held=card.hover&&!idle
+    if(!held&&!paused){card.phase+=dt/(watch?36:24);if(card.phase>=2){card.phase-=2;card.advance()}}
+    card.hold+=((held?1:0)-card.hold)*Math.min(1,dt*12)
     const p=projectFlight(slot,card.phase,card.hold,w,h,wing,.13*h,v.yaw,v.pitch,v.lens/26,.51*h)
     tile.hidden=!p
     if(!p)return

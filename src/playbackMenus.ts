@@ -5,6 +5,15 @@ export function playbackMenus(room: HTMLElement, onPauseChange: (paused: boolean
   let peek = 0
   let leaving = false
   let buffering = 0
+  let cardTimer = 0
+  let pointerX = NaN, pointerY = NaN
+  // Moving cards can cause hover/enter events beneath a stationary pointer.
+  // Only actual pointer movement or a press should restart the hover window.
+  function armCards() {
+    room.removeAttribute('data-card-idle')
+    clearTimeout(cardTimer)
+    cardTimer = window.setTimeout(() => room.setAttribute('data-card-idle', ''), 3000)
+  }
   function hide() {
     clearTimeout(peek)
     leaving = false
@@ -25,6 +34,11 @@ export function playbackMenus(room: HTMLElement, onPauseChange: (paused: boolean
   function reveal(event: PointerEvent) {
     const {clientX:x, clientY:y} = event
     const touch = event.pointerType === 'touch'
+    if (event.type === 'pointerdown' || x !== pointerX || y !== pointerY) {
+      pointerX = x
+      pointerY = y
+      armCards()
+    }
     if (touch && event.type === 'pointermove') return
     let overMenu = y <= (room === document.body ? 78 : 64) || innerHeight - y <= Math.max(100, innerHeight * .12)
     if (!overMenu && !touch) {
@@ -61,11 +75,15 @@ export function playbackMenus(room: HTMLElement, onPauseChange: (paused: boolean
     playing = state === 1
     room.toggleAttribute('data-film-playing', playing)
     if (playing) {
+      armCards()
       window.addEventListener('pointermove', reveal, true)
       window.addEventListener('pointerdown', reveal, true)
       window.addEventListener('pointerout', exit, true)
       window.addEventListener('blur', hide)
     } else {
+      clearTimeout(cardTimer)
+      room.removeAttribute('data-card-idle')
+      pointerX = pointerY = NaN
       window.removeEventListener('pointermove', reveal, true)
       window.removeEventListener('pointerdown', reveal, true)
       window.removeEventListener('pointerout', exit, true)

@@ -31,14 +31,14 @@ header nav{position:absolute;left:50%;transform:translateX(-50%)}
   body.watch #stream{transition:opacity .5s ease-in-out}
 }
 .pass{position:absolute;pointer-events:auto;top:0;left:0;will-change:transform;container-type:inline-size}
-.pass:hover{z-index:2}
+body:not([data-card-idle]) .pass:hover{z-index:2}
 .pick,#feature,#list button{border:var(--line);border-radius:16px;box-shadow:0 12px 40px #01061388;overflow:hidden;position:relative;background-size:cover;background-position:center}
 .pick,#list button{width:100%;aspect-ratio:16/10;padding:7%;display:flex;flex-direction:column;justify-content:end;white-space:normal;text-align:left;font-size:7.3cqw;font-weight:750;line-height:1.1;letter-spacing:-.03em;text-wrap:balance;isolation:isolate}
 .pick::before,#art::after,#list button::before{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#060d20 0%,#060d20b0 38%,transparent 84%);z-index:-1}
 .pick small{font-size:4.7cqw;letter-spacing:.08em;margin-bottom:3%;color:var(--mint)}
 .pass>div{display:flex;justify-content:space-around;visibility:hidden;background:var(--panel);border-radius:0 0 16px 16px}
-.pass:hover>div{visibility:visible}
-.pass:hover .pick{border-radius:16px 16px 0 0;border-color:var(--mint)}
+body:not([data-card-idle]) .pass:hover>div{visibility:visible}
+body:not([data-card-idle]) .pass:hover .pick{border-radius:16px 16px 0 0;border-color:var(--mint)}
 .pass>div button{font-size:5cqw;padding:4% 5%;border:none;background:none}
 .pass>div button:hover{color:var(--mint)}
 #feature,#screen{position:absolute;left:0;right:0;margin:auto;z-index:3;top:max(10vh,78px);width:min(52vw,82vh);aspect-ratio:16/9}
