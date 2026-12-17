@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://i.ytimg.com/vi/; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#050915">
+<title>ASITube — Video Flow</title>
+<meta name="description" content="Ride through space and explore films about artificial intelligence in ASITube’s free drive-in cinema.">
+<meta property="og:image" content="https://asitube.com/brand/social-card-1200x630.png">
+<link rel="canonical" href="https://asitube.com/">
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/cinema.css">
+<script defer src="/cinema.js"></script>
+</head><body>
+<canvas id="car" tabindex="0" aria-label="Look around. Drag or use arrows. Home centres, End looks back."></canvas>
+<header>
+<a class="brand" href="/about.html"><img src="/mark.svg" width="38" height="38" alt="">ASITube</a>
+<nav class="pill" aria-label="Cinema view"><button id="flow">Video Flow</button><button id="flat">Free 2D</button></nav>
+<div class="pill"><button id="library">My list</button><button id="motion">Pause</button><button id="fullscreen" title="Fullscreen" aria-label="Fullscreen">⛶</button></div>
+</header>
+<main id="main">
+<nav id="stream" aria-label="Passing films"></nav>
+<section id="feature" aria-label="Featured film">
+<div id="art"></div>
+<button id="hide" title="Hide featured film" aria-label="Hide featured film">×</button>
+<div class="details">
+<small id="meta"></small><h1 id="title">ASITube</h1>
+<div class="actions"><button id="watch" class="primary">▶ Watch</button><button id="queue">+ Queue</button><button id="save">♡ Save</button></div>
+</div>
+</section>
+<section id="screen" hidden aria-label="Cinema screen">
+<div id="permission">
+<small>YOUTUBE PLAYER</small>
+<h2 id="chosen"></h2>
+<p>Allow Google to load YouTube and thumbnails for this session, including queued films? Google receives viewing and device data and may use cookies. Back to Flow ends the session. <a target="_blank" rel="noopener" href="/privacy.html">Privacy</a> · <a target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/t/terms">YouTube terms</a></p>
+<div class="actions"><button id="allow" class="primary">Load YouTube</button><button id="decline">Cancel</button></div>
+</div>
+<div id="embed" hidden></div>
+<div class="filmHalo" hidden><div class="biasLight"></div></div><div class="filmSpill" hidden></div>
+</section>
+<div id="transport" class="pill" hidden>
+<button id="back">← Back to Flow</button><button id="next">Next ▸</button>
+<a id="source" href="https://www.youtube.com/@ASI-Tube" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
+<button id="rim" aria-pressed="true">Rim Lights</button>
+</div>
+<div id="browse" class="pill"><button id="prev" aria-label="Previous film">‹</button><span id="counter"></span><button id="show" hidden>Show film</button><button id="forward" aria-label="Next film">›</button></div>
+<section id="list" aria-label="Film selection"></section>
+<output id="reaction" hidden></output>
+<output id="notice" role="status" hidden></output>
+</main>
+<footer><nav class="pill"><a href="/about.html">About</a><a href="/about.html#contact">Contact</a><a href="/legal.html">Legal</a><a href="/privacy.html">Privacy</a></nav>
+<div class="pill"><button id="center">Recenter</button><button id="side" aria-pressed="true">Side Flow</button><button id="settings">⚙ Settings</button></div></footer>
+<dialog id="drawer"><button class="close" aria-label="Close">×</button><h2>My list</h2><h3>Up next</h3><div id="upcoming"></div><h3>Saved on this device</h3><div id="saved"></div><h3>All films</h3><div id="all"></div></dialog>
+<dialog id="options"><button class="close" aria-label="Close">×</button><h2>Cinema settings</h2>
+<fieldset id="camera"><legend>Convertible</legend>
+<label>Seat <select id="seat"><option>Rear centre</option><option>Driver</option><option>Front passenger</option><option>Rear left</option><option>Rear right</option></select></label>
+<label>Lens <input id="lens" type="range" min="18" max="40" value="26"><output id="mm">26 mm</output></label>
+<label>Eye height <input id="eye" type="range" min="0" max="20" value="7"></label>
+<label>Robot passenger <input type="checkbox" id="guest" checked></label>
+<button id="greet">Say hello</button>
+<p>Drag the sky or use arrow keys to look around. Home faces forward. End looks back.</p>
+</fieldset>
+<fieldset><legend>Cinema Glow</legend>
+<label>Preset <select id="glow"><option>Off</option><option>Subtle</option><option selected>Vivid</option></select></label>
+<label>Intensity <input type="range" id="intensity" max="200" value="100"></label>
+<label>Saturation <input type="range" id="saturation" max="250" value="100"></label>
+<label>Glow distance <input type="range" id="distance" min="20" max="200" value="100"></label>
+<button id="reset">Reset lighting</button>
+</fieldset>
+<fieldset id="captions"><legend>Companion reactions</legend>
+<p>Use an SRT file you have permission to use. It stays in memory for this film. Reactions follow completed lines.</p>
+<input aria-label="Local SRT" id="srt" type="file" accept=".srt"><output id="track"></output>
+<button id="clear">Clear reactions</button>
+</fieldset></dialog>
+<noscript><section>Watch on YouTube<ul><li><a href="https://www.youtube.com/watch?v=zvCGd6u0JoM">AI and Economic Collapse</a></li><li><a href="https://www.youtube.com/watch?v=82TOI8KZ9nc">China After AGI: 12 Months of the Robot Takeover</a></li><li><a href="https://www.youtube.com/watch?v=5YuwpeFk_mw">When Superintelligence Outgrows “Artificial” (ASI vs SI)</a></li><li><a href="https://www.youtube.com/watch?v=0NdOPTZ0Yy4">Six Months After the AI Singularity</a></li></ul><a href="/about.html">About ASITube</a></section></noscript>
+</body></html>

@@ -1,6 +1,6 @@
 # ASITube
 
-Static homepage and editable brand kit for **asitube.com**, a Metaversal Arts project. Companion domain **asitube.io** redirects to the main site. Channel: https://www.youtube.com/@ASI-Tube. Research connection: https://asimulation.io.
+Static Video Flow candidate and editable brand kit for **asitube.com**, a Metaversal Arts project. Companion domain **asitube.io** redirects to the main site. Channel: https://www.youtube.com/@ASI-Tube. Research connection: https://asimulation.io.
 
 ## Local development
 
@@ -8,7 +8,7 @@ Run `node preview.mjs`, then open http://127.0.0.1:4178. Run `node validate.mjs`
 
 ## Scope
 
-The site presents the vision for simulated-world broadcasts, personal AI filmmaking studios, and branching timelines. These platform services are explicitly described as in development. The world artwork and authored two-path story sketch run entirely in the browser. There is no signup, streaming backend, AI generation API, visitor tracking, or browser persistence. The contact panel follows ASimulation's local email-draft flow, offering Gmail, an email app, or copying after preparation. It does not submit messages to a server or send email automatically. Local legal-notice and privacy pages use the existing Metaversal Arts business information.
+See [cinema release notes](docs/CINEMA.md) for the candidate, assets, build, tests and rollback. The About page presents the vision for simulated-world broadcasts, personal AI filmmaking studios, and branching timelines. These platform services are explicitly described as in development. The world artwork and authored two-path story sketch run entirely in the browser. The cinema offers consent-loaded YouTube playback and optional local saves. No signup, runtime backend or site analytics. The contact panel follows ASimulation's local email-draft flow, offering Gmail, an email app, or copying after preparation. It does not submit messages to a server or send email automatically. Local legal-notice and privacy pages use the existing Metaversal Arts business information.
 
 ## Brand assets
 
@@ -22,7 +22,7 @@ Editable vector masters and ready-to-upload PNGs are in `dist/brand/`. Run `node
 - `asitube-mark-transparent.png`: transparent 800px mark.
 - `social-card-1200x630.png`: link preview artwork.
 
-Artwork and original copy © 2026 Metaversal Arts / Roger Bootsma. No third-party libraries, fonts, or stock images are shipped with the website.
+Artwork and original copy © 2026 Metaversal Arts / Roger Bootsma. The cinema includes Three.js under its [MIT license](dist/three-license.txt).
 
 ## Hosting
 

@@ -1,0 +1,48 @@
+// The parent creates this document only after consent. Direct visits stay inert.
+(() => {
+  if (parent === window) return
+  const send = data => parent.postMessage(data, location.origin)
+  let player, id, ready=false, started=false
+  const fail=()=>send({id,error:true})
+  const timeout=setTimeout(fail,18000)
+  window.onYouTubeIframeAPIReady=()=>{
+    player=new YT.Player('target',{
+      videoId:id, width:'100%',height:'100%',
+      playerVars:{origin:location.origin,playsinline:1},
+      events:{
+        onReady:()=>{
+          ready=true
+          clearTimeout(timeout)
+          send({id,ready})
+        },
+        onError:fail,
+        onStateChange:({data})=>{
+          if(data===1) started=true
+          if(data===0 && started){
+            started=false
+            send({id,ended:true})
+          }
+        }
+      }
+    })
+  }
+  window.addEventListener('message',e=>{
+    if(e.origin!==location.origin || e.source!==parent || !/^[\w-]{11}$/.test(e.data?.film)) return
+    if(!id){
+      id=e.data.film
+      const tag=document.createElement('script')
+      tag.src='https://www.youtube.com/iframe_api'
+      tag.onerror=fail
+      document.head.append(tag)
+    }else if(ready && id!==e.data.film){
+      started=false
+      id=e.data.film
+      try {player.loadVideoById(id)} catch {fail()}
+    }
+  })
+  setInterval(()=>{
+    if(!ready || player.getVideoData()?.video_id!==id) return
+    send({id,ms:Math.round(player.getCurrentTime()*1000),playing:player.getPlayerState()===1})
+  },100)
+  send({init:true})
+})()
