@@ -55,7 +55,7 @@ try{
     assert(await original.evaluate(el=>el.isConnected))
   }
   console.log('External requests after consent',requests.length,'completed body bytes',(await Promise.all(completed)).reduce((a,b)=>a+b,0))
-  await page.click(lite?'#back':'.watchStrip .back')
+  await page.click(lite?'#back':'.watchStrip .brand')
   assert.equal(await page.locator('iframe').count(),0)
 } catch(e){
   const page=b.contexts()[0].pages()[0]

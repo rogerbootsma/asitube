@@ -414,8 +414,7 @@ footer {
   outline-offset: 2px;
 }
 .windowKey,
-.watchStrip .modeKey,
-.watchStrip .back {
+.watchStrip .modeKey {
   margin: 0;
   padding: 3px;
   border: 1px solid #cce3ff3d;
@@ -427,8 +426,7 @@ footer {
   backdrop-filter: blur(15px);
 }
 .windowKey,
-.watchStrip .modeKey,
-.watchStrip .back {
+.watchStrip .modeKey {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -444,8 +442,7 @@ footer {
   font-size: 23px;
 }
 .windowKey:hover,
-.watchStrip .modeKey:hover,
-.watchStrip .back:hover {
+.watchStrip .modeKey:hover {
   text-decoration: none;
   background: #29334e;
 }
@@ -458,14 +455,24 @@ footer {
   flex-wrap: nowrap;
   height: var(--controls);
   gap: 12px;
-  padding: 0 16px;
+  padding: 0 clamp(12px, 2.4vw, 48px);
 }
-.watchStrip .back,
+.browseControls:not([hidden]) { display: contents; }
+.watchStrip .brand { flex: none; }
+@media (min-width: 900px) and (max-width: 1320px) {
+  .watchStrip { gap: 7px; }
+  .watchStrip .nextChip button:first-child { max-width: 10vw; }
+}
 .watchStrip .modeKey {
   padding-inline: 13px;
-}
-.watchStrip .modeKey {
   color: var(--mint);
+}
+@media (max-width: 1100px) {
+  .watchStrip .flowSwitch, .watchStrip .rimSwitch > button:first-child {
+    gap: 0;
+    font-size: 0;
+    padding-inline: 10px;
+  }
 }
 .watchStrip .original {
   font-weight: 650;
@@ -583,10 +590,6 @@ footer {
   .filmLabel [role='alert'] {
     font-size: 14px;
   }
-  .watchStrip .back span {
-    display: none;
-  }
-  .watchStrip .back,
   .watchStrip .windowKey {
     padding: 0;
   }

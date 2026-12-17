@@ -50,10 +50,10 @@ body:has(.river) {
 #root .watch[data-room='browse'] {
   background: transparent;
 }
-#root .river:has([data-spatial='true']) {
+#root .river {
   pointer-events: none;
 }
-#root .river [data-spatial='true'] :is(button, a, [role='region'], canvas, [aria-live]) {
+#root .river [data-spatial='true'] :is(button:not(.closeScreen), a, [role='region'], canvas, [aria-live]) {
   pointer-events: auto;
 }
 #root .river [data-spatial='true'] canvas {
@@ -73,8 +73,11 @@ body:has(.river) {
 #root .watch[data-room='browse']:has(.asi-panel:not([hidden])) .asi-dock {
   pointer-events: auto;
 }
-#root .watch[data-room='browse']:has(.asi-panel:not([hidden])) + .river [data-spatial='true'] {
+#root .watch[data-room='browse']:has(.asi-panel:not([hidden])) > .river [data-spatial='true'] {
   opacity: 0.08;
+}
+#root .watch[data-room='browse']:has(.asi-panel:not([hidden])) > .river * {
+  pointer-events: none !important;
 }
 #root .watch[data-room='browse'] .asi-status {
   bottom: 12%;
@@ -321,23 +324,12 @@ body:has(.river) {
 }
 /* Browser focus restoration must not scroll the screen under the fixed toolbar. */
 #root .watch[data-room] .asi-cinema { overflow: clip; }
-/* On the consent poster, reveal the close button only near its top corner. */
-.asi-screen .screenCorner {
-  position: absolute;
-  z-index: 3;
-  top: 0;
-  right: 0;
-  display: flex;
-  justify-content: flex-end;
-  width: clamp(88px, 16cqw, 160px);
-  height: clamp(76px, 10cqw, 112px);
-  padding: clamp(10px, 1.4cqw, 18px);
-}
-.asi-screen .closeScreen {
+.screenCorner .closeScreen {
+  width: min(100%, 42px);
+  height: auto;
+  aspect-ratio: 1;
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
   padding: 0;
   border-radius: 50%;
   border: 1px solid #d5e6ff55;
@@ -346,48 +338,54 @@ body:has(.river) {
   color: #fff;
   cursor: pointer;
 }
-.asi-screen .closeScreen:is(:hover, :focus-visible) {
+.screenCorner .closeScreen:is(:hover, :focus-visible) {
   color: #0a1620;
   background: #bbffdf;
 }
-.asi-screen .closeScreen:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.screenCorner .closeScreen:focus-visible { outline: 2px solid white; outline-offset: 2px; }
 /* Pointer events inside YouTube belong to the iframe. Keep the hover area
-   entirely outside it and extend it around the upper-right edge. */
-.asi-screen:has(.embed) .screenCorner {
+   outside it, along both edges of the lower-right corner. */
+.screenCorner {
+  position: absolute;
+  display: flex;
+  z-index: 3;
+  bottom: -16px;
   left: 100%;
   right: auto;
   width: clamp(28px, calc((100vw - 100cqw) / 2), 54px);
-  height: 74px;
-  align-items: flex-start;
+  height: clamp(96px, 12cqw, 144px);
+  align-items: flex-end;
   padding: 4px 2px;
   justify-content: center;
 }
-.asi-screen:has(.embed) .screenCorner::before {
+.screenCorner::before {
   content: "";
   position: absolute;
-  bottom: 100%;
+  top: calc(100% - 16px);
   right: 0;
-  width: 130px;
-  height: 12px;
-}
-.asi-screen:has(.embed) .closeScreen {
-  width: min(100%, 42px);
-  height: auto;
-  aspect-ratio: 1;
+  width: clamp(134px, 18cqw, 210px);
+  height: 40px;
 }
 #root .asi-cinema[data-wide='true'] .asi-screen:has(.embed) {
   max-width: calc(100vw - 88px);
 }
+/* Hold both visibility and hit testing until the pointer settles. */
+@keyframes revealScreenClose {
+  from { opacity: 0; pointer-events: none; }
+  to { opacity: 1; pointer-events: auto; }
+}
 @media (hover: hover) and (pointer: fine) {
   .screenCorner .closeScreen { opacity: 0; pointer-events: none; }
-  .screenCorner:hover .closeScreen,
   .screenCorner .closeScreen:focus-visible {
     opacity: 1;
     pointer-events: auto;
   }
+  .screenCorner:hover .closeScreen:not(:focus-visible) {
+    animation: revealScreenClose var(--close-fade, 1ms) ease-out 300ms both;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .screenCorner .closeScreen { transition: opacity .14s, background-color .14s, color .14s; }
+  .screenCorner .closeScreen { --close-fade: .14s; transition: opacity .14s, background-color .14s, color .14s; }
 }
 /* Make the screen its own backdrop root. The browser blurs only this
    screen's painted content. Side cards remain behind the light. */

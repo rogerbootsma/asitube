@@ -1,4 +1,4 @@
-import { createRoot } from 'react-dom/client'
+import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useRef, useState, lazy, Suspense, type MouseEvent } from 'react'
 import SideStream, { shelf } from './commerce/SideStream'
 import { marquee } from './commerce/flowPoster'
@@ -125,6 +125,8 @@ export function CinemaApp({ data }: { data: Data }) {
     e.preventDefault()
     navigate(e.currentTarget.href, focusFilm)
   }
+  // Keep the header and its logo mounted. The stream contributes controls from its own state.
+  const [browseSlot, setBrowseSlot] = useState<HTMLDivElement | null>(null)
   const holder = useRef<HTMLDivElement>(null)
   const [sideFlow, setSideFlow] = useState(() => {
     try { return localStorage.getItem('asi:sideFlow') !== 'off' } catch { return true }
@@ -151,6 +153,7 @@ export function CinemaApp({ data }: { data: Data }) {
   }, [selected, categories, all])
   const films = categories.flatMap((l) => l.films)
   const current = films.find((f) => watch(f.video_key) === url.pathname)
+  const closeFilm = current ? () => navigate(collection, current.video_key) : undefined
   const sequence = selected.length ? mix : films
   const following = current ? sequence[(sequence.indexOf(current) + 1) % sequence.length] : undefined
   const [upcoming, setUpcoming] = useState<string[]>([])
@@ -227,164 +230,137 @@ export function CinemaApp({ data }: { data: Data }) {
               film={stageFilm}
               playback={playback}
               playNext={next?.video_key}
-              onCloseScreen={desktop && current ? () => navigate(collection, current.video_key) : undefined}
+              onCloseScreen={closeFilm}
               roomMode={desktop ? roomMode : undefined}
               initialVenue="desert"
               cues={false}
               roomNavigation={desktop ? (key) => choose(key, '#drive-in') : undefined}
               renderControls={
                 desktop
-                  ? ({ open, consent, failed, unload, switchFilm }) =>
-                      current && (
+                  ? ({ open, consent, failed, switchFilm }) => (
+                    <header className={current ? 'watchStrip' : 'top'}>
+                      <a className="brand" href={current ? collection : route}
+                        onClick={e => follow(e, current?.video_key)} aria-label="ASITube home"
+                        title={current ? 'Return to stream' : 'ASITube'}>
+                        <picture>
+                          <source media="(min-width: 900px)" srcSet="/art/asitube/asitube-header.webp" width="828" height="204" />
+                          <img src="/art/asitube/asit-header.webp" width="960" height="432" alt="" />
+                        </picture>
+                      </a>
+                      <div className="browseControls" ref={setBrowseSlot} hidden={!!current} />
+                      {current && (
                         <>
-                          <header className="watchStrip">
-                            <a
-                              className="back"
-                              aria-label="Back to homepage"
-                              title="Back to homepage"
-                              href={collection}
-                              onClick={e => follow(e, current.video_key)}
-                            >
-                              <svg
-                                aria-hidden="true"
-                                viewBox="0 0 24 24"
-                                width="22"
-                                height="22"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth="2"
+                          <div className="filmLabel">
+                            {failed ? (
+                              <span role="alert">Playback unavailable · Open on YouTube</span>
+                            ) : (
+                              <h1 dir="auto" title={current.title}>
+                                {current.title}
+                              </h1>
+                            )}
+                            <div>
+                              <a
+                                className="by"
+                                href={channel(current.channel_id)}
+                                target="_blank"
+                                rel="noopener noreferrer"
                               >
-                                <path d="M20 12H4m7-7-7 7 7 7" />
-                              </svg>
-                              <span>Home</span>
-                            </a>
-                            <div className="filmLabel">
-                              {failed ? (
-                                <span role="alert">Playback unavailable · Open on YouTube</span>
-                              ) : (
-                                <h1 dir="auto" title={current.title}>
-                                  {current.title}
-                                </h1>
-                              )}
-                              <div>
-                                <a
-                                  className="by"
-                                  href={channel(current.channel_id)}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                >
-                                  {current.channel_title}
-                                </a>
-                                <a
-                                  href="https://www.youtube.com/t/terms"
-                                  rel="noreferrer"
-                                  target="_blank"
-                                >
-                                  Terms
-                                </a>
-                                <a
-                                  href="https://policies.google.com/privacy"
-                                  rel="noreferrer"
-                                  target="_blank"
-                                >
-                                  Privacy
-                                </a>
-                              </div>
+                                {current.channel_title}
+                              </a>
+                              <a
+                                href="https://www.youtube.com/t/terms"
+                                rel="noreferrer"
+                                target="_blank"
+                              >
+                                Terms
+                              </a>
+                              <a
+                                href="https://policies.google.com/privacy"
+                                rel="noreferrer"
+                                target="_blank"
+                              >
+                                Privacy
+                              </a>
                             </div>
-                            {open && next && (
-                              <div className="nextChip" aria-live="polite">
-                                <button type="button" onClick={() => switchFilm(next.video_key)}
-                                  title={'Play now · ' + next.title} aria-label={'Play queued film now · ' + next.title}>
-                                  Up next{upcoming.length > 1 ? ' (' + upcoming.length + ')' : ''} · {marquee(next.title)}
-                                </button>
-                                <button type="button" title="Remove from queue" aria-label="Remove from queue"
-                                  onClick={() => toggleNext(next.video_key)}>×</button>
-                              </div>
-                            )}
-                            {open && (
-                              <button
-                                className="modeKey flowSwitch"
-                                type="button"
-                                aria-pressed={sideFlow}
-                                title={sideFlow ? 'Hide passing films' : 'Show passing films'}
-                                onClick={() => {
-                                  setSideFlow(!sideFlow)
-                                  try { localStorage.setItem('asi:sideFlow', sideFlow ? 'off' : 'on') } catch {}
-                                }}
-                              >
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-                                  <rect x="5.5" y="6" width="13" height="12" rx="2" />
-                                  <path d="M2 8v8M22 8v8" />
-                                </svg>
-                                Side Flow
+                          </div>
+                          {open && next && (
+                            <div className="nextChip" aria-live="polite">
+                              <button type="button" onClick={() => switchFilm(next.video_key)}
+                                title={'Play now · ' + next.title} aria-label={'Play queued film now · ' + next.title}>
+                                Up next{upcoming.length > 1 ? ' (' + upcoming.length + ')' : ''} · {marquee(next.title)}
                               </button>
-                            )}
-                            {open && following && sequence.length>1 && <button className="skipFilm" onClick={()=>switchFilm(next?.video_key || following.video_key)}>Next</button>}
-                            <a
-                              className="original"
-                              href={source(current.video_key)}
-                              target="_blank"
-                              rel="noopener noreferrer"
+                              <button type="button" title="Remove from queue" aria-label="Remove from queue"
+                                onClick={() => toggleNext(next.video_key)}>×</button>
+                            </div>
+                          )}
+                          {open && (
+                            <button
+                              className="modeKey flowSwitch"
+                              aria-label="Side Flow"
+                              type="button"
+                              aria-pressed={sideFlow}
+                              title={sideFlow ? 'Hide passing films' : 'Show passing films'}
+                              onClick={() => {
+                                setSideFlow(!sideFlow)
+                                try { localStorage.setItem('asi:sideFlow', sideFlow ? 'off' : 'on') } catch {}
+                              }}
                             >
-                              YouTube ↗
-                            </a>
-                            <a
-                              className="modeKey"
-                              href={open ? '#2d' : '#drive-in'}
-                              title={consent ? 'Switch view and unload player' : undefined}
-                            >
-                              {open ? 'Free 2D' : 'Cinema'}
-                            </a>
-                            {consent && (
-                              <button
-                                type="button"
-                                className="windowKey"
-                                onClick={unload}
-                                aria-label="Unload player"
-                                title="Unload player"
-                              >
-                                ×
-                              </button>
-                            )}
-                            <Fullscreen />
-                          </header>
+                              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+                                <rect x="5.5" y="6" width="13" height="12" rx="2" />
+                                <path d="M2 8v8M22 8v8" />
+                              </svg>
+                              Side Flow
+                            </button>
+                          )}
+                          {open && following && sequence.length>1 && <button className="skipFilm" onClick={()=>switchFilm(next?.video_key || following.video_key)}>Next</button>}
+                          <a
+                            className="original"
+                            href={source(current.video_key)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            YouTube ↗
+                          </a>
+                          <a
+                            className="modeKey"
+                            href={open ? '#2d' : '#drive-in'}
+                            title={consent ? 'Switch view and unload player' : undefined}
+                          >
+                            {open ? 'Free 2D' : 'Cinema'}
+                          </a>
+                          <button type="button" className="windowKey" onClick={closeFilm}
+                            aria-label="Return to stream" title="Return to stream">×</button>
+                          <Fullscreen />
                         </>
-                      )
+                      )}
+                    </header>
+                  )
                   : undefined
               }
             />
           </Suspense>
+          <div ref={holder} className="river" hidden={!!current}>
+            <SideStream
+              current={current?.video_key}
+              sideFlow={sideFlow && roomMode !== '2d'}
+              upcoming={upcoming} toggleNext={toggleNext}
+              switchFilm={key => playback.current?.switchFilm(key)}
+              play={key => playback.current?.play(key)}
+              films={mix} all={all} toggleGroup={toggleGroup}
+              renderHeader={(chooseGroup, actions) => browseSlot && createPortal(
+                <>
+                  <BrowseBar key={query} runtime={runtime} follow={follow} labels={categories.map(l => l.label)}
+                    selected={selected} choose={chooseGroup} />
+                  <div className="streamTools">{actions}<Fullscreen /></div>
+                </>, browseSlot
+              )}
+              start={first?.video_key}
+              onSelect={(key) => choose(key, '#2d')}
+              onCinema={key => choose(key, '#drive-in')}
+            />
+          </div>
         </section>
       )}
-      <div ref={holder} className="river" hidden={!!current}>
-            <SideStream
-                key={query}
-                current={current?.video_key}
-                sideFlow={sideFlow && roomMode !== '2d'}
-                upcoming={upcoming} toggleNext={toggleNext}
-                switchFilm={key => playback.current?.switchFilm(key)}
-                play={key => playback.current?.play(key)}
-                films={mix} all={all} toggleGroup={toggleGroup}
-                renderHeader={(chooseGroup, actions) => (
-                  <header className="top">
-                    <a className="brand" href={route} onClick={follow} aria-label="ASITube home">
-                      <picture>
-                        <source media="(min-width: 900px)" srcSet="/art/asitube/asitube-header.webp" width="828" height="204" />
-                        <img src="/art/asitube/asit-header.webp" width="960" height="432" alt="" />
-                      </picture>
-                    </a>
-                    <BrowseBar runtime={runtime} follow={follow} labels={categories.map(l => l.label)}
-                      selected={selected} choose={chooseGroup} />
-                    <div className="streamTools">{actions}<Fullscreen /></div>
-                  </header>
-                )}
-                start={first?.video_key}
-                onSelect={(key) => choose(key, '#2d')}
-                onCinema={key => choose(key, '#drive-in')}
-              />
-      </div>
     </>
   )
 }

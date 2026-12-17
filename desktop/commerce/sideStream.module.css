@@ -133,7 +133,10 @@
 @keyframes orbitEdge {
   to { offset-distance: 100%; }
 }
+.center > .info { border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; overflow: hidden; }
+.center > .strip { border-radius: inherit; border-top-left-radius: 0; border-top-right-radius: 0; overflow: hidden; }
 .center {
+  overflow: visible;
   width: clamp(320px, 29vw, 760px);
   aspect-ratio: auto;
   height: clamp(306px, calc(29vw * .5625 + 182px), min(65dvh, 725px));
@@ -274,15 +277,6 @@
   font-size: clamp(13px, 1vw, 22px);
 }
 .info .copy small { color:#b4c6de; }
-.info .heading button:not(.play) {
-  position:absolute;
-  top:8px;
-  right:8px;
-  background:#080b1bba;
-  width:30px;
-  height:30px;
-  border-radius:50%;
-}
 .heading button.play {
   position:relative;
   border-radius:40px;

@@ -93,7 +93,7 @@ try{
   await page.waitForURL('**/watch/yt/'+target.slice(3)+'/#drive-in')
   assert(await original.evaluate(el=>el.isConnected))
   assert.equal(await page.evaluate(()=>window.permissionRequests),0)
-  await page.click('.watchStrip .back')
+  await page.click('.watchStrip .brand')
   assert.equal(await page.locator('iframe').count(),0)
   assert.deepEqual(errors,[])
   console.log('Desktop cast, camera, privacy, two-layer rim, SRT, queue, saves and player reuse passed')

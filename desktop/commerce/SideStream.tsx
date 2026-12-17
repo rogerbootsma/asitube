@@ -13,6 +13,7 @@ import type { Film } from '../../contracts/types'
 import { duration, source } from '../core/links'
 import { cover, thumbnail } from '../covers'
 import { marquee } from './flowPoster'
+import { ScreenCorner } from '../core/ScreenCorner'
 import { Flights } from './Flights'
 import { PlaylistDialog, usePlaylists } from './LocalPlaylists'
 import css from './sideStream.module.css'
@@ -130,7 +131,7 @@ export default function SideStream({ renderHeader, films, all, toggleGroup, star
     grab.current = null
     dragging(null)
     if (current) setList(false)
-  }, [current])
+  }, [current, all])
   function clear() {
     clearTimeout(timer.current)
     hold.current = -1
@@ -438,9 +439,6 @@ export default function SideStream({ renderHeader, films, all, toggleGroup, star
                     onClick={() => play(f.video_key)}>
                     <Icon name="play" fill />Play with YouTube
                   </button>
-                  <button aria-label="Close details" onClick={clear}>
-                    <Icon name="close" />
-                  </button>
                 </div>
                 <div className={css.copy} key={selection.panel}>
                   <strong dir="auto">{marquee(f.title)}</strong>
@@ -484,6 +482,7 @@ export default function SideStream({ renderHeader, films, all, toggleGroup, star
                 </div>
               </div>
               {strip(f)}
+              <ScreenCorner label="Close details" onClose={clear} />
             </section>
           </div>
           <div className={css.dock} data-hidden={!pinned} inert={!pinned}>

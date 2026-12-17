@@ -50,7 +50,7 @@ try {
     await provider.waitForFunction(id=>window.provider.id===id,id)
     assert(page.url().includes(id))
   }
-  await page.locator('.watchStrip .back').click()
+  await page.locator('.watchStrip .brand').click()
   await active('Drama','Thriller')
   await btn('Drama').click()
   await active('Thriller')

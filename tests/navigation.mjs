@@ -79,7 +79,8 @@ try {
   await link('Runtime').waitFor()
   await rail.hover()
   await link('Runtime').waitFor({state:'hidden'})
-  await btn('Pause').click()
+  // Switching the menu must preserve the viewer's pause and the same stream.
+  await btn('Resume').waitFor()
   await page.locator('[data-slot="0"] button').first().click()
   await btn('Play with YouTube').waitFor()
   await page.waitForTimeout(500)
