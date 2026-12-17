@@ -144,7 +144,7 @@ body:has(.river) {
   pointer-events: none;
   background:
     linear-gradient(180deg, #050b1910 12%, #05091bec 98%),
-    var(--genre-atlas) var(--art-x) var(--art-y) / 300% 600% no-repeat;
+    var(--film-image) center / cover no-repeat;
 }
 #root .watch[data-room='drive-in'] .asi-screen .player:has(.cta) {
   position: relative;
@@ -491,8 +491,9 @@ body:has(.river) {
   justify-content: flex-end;
   aspect-ratio: 16/9;
   background-color: #0a1021;
-  background-image: var(--genre-atlas);
-  background-size: 300% 600%;
+  background-image: var(--film-image);
+  background-position: center;
+  background-size: cover;
   box-shadow: inset 0 -4em 3em #030617e8, 0 8px 26px #0007;
   border: 1px solid #d5e6ff85;
   border-radius: .8em;
@@ -606,8 +607,9 @@ body:has(.river) {
   background-color: #080f1c;
   border: 1px solid #c9dbff88;
   border-radius: .75em;
-  background-image: var(--genre-atlas);
-  background-size: 300% 600%;
+  background-image: var(--film-image);
+  background-position: center;
+  background-size: cover;
   box-shadow: inset 0 -3.4em 2.8em #020819ed;
   text-shadow: 0 1px 5px #000;
   pointer-events: auto;
@@ -818,3 +820,5 @@ body:has(.watch:not([data-room="browse"]),dialog[open],.asi-panel:not([hidden]))
 #root .player p a{text-decoration:underline;color:#b1f5ff}
 @media(max-width:1120px){#siteNav{top:auto;bottom:20px;left:10px;gap:7px}}
 @media(max-width:1000px){#siteNav a:nth-child(2),#siteNav a:nth-child(3){display:none}}
+
+#root .watch .plainScreen .player:has(.cta) {background: linear-gradient(#06081355,#060813d9),var(--film-image) center / contain no-repeat #060813;}

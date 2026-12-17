@@ -1,5 +1,4 @@
 import films from './catalog.json'
-import {print} from './art'
 import {start} from './scene'
 import {projectFlight} from './filmFlight'
 import {autoEco} from './quality'
@@ -36,7 +35,6 @@ function notice(text){
   clearTimeout(noticeTimer)
   noticeTimer=setTimeout(()=>$('notice').hidden=true,3600)
 }
-const art=[]
 const current=()=>films[index]
 function title(f){return f.theme+'  /  '+f.time}
 function button(label,fn){
@@ -45,9 +43,9 @@ function button(label,fn){
   return b
 }
 function poster(el,f){
-  const n=films.indexOf(f) % 12
-  art[n]??=print(films[n],n%4)
-  el.style.backgroundImage='url("'+art[n]+'")'
+  const large=el.id==='art'||el.id==='permission'
+  const path='/thumbnails/'+f.id+(large?'-large':'')+'.jpg'
+  el.style.backgroundImage='url("'+path+'")'
 }
 function refresh(){
   const f=current()
@@ -59,6 +57,7 @@ function refresh(){
   $('library').textContent='My list'+(queue.length?' · '+queue.length:'')
   $('source').href='https://www.youtube.com/watch?v='+f.id
   poster($('art'),f)
+  poster($('permission'),f)
   for(const [i,el] of [...$('list').children].entries()) el.setAttribute('aria-current',i===index)
 }
 function toggle(list,f){
@@ -93,8 +92,13 @@ on('library',library)
 for(const close of document.querySelectorAll('.close'))close.onclick=()=>close.parentElement.close()
 on('settings',()=>{$('camera').hidden=flat;$('captions').hidden=!watch;$('options').showModal()})
 for(const f of films){
-  const card=button(f.title+" · "+f.creator,()=>{select(f,watch);if(!watch)scrollTo(0,0)})
-  poster(card,f)
+  const card=button("",()=>{select(f,watch);if(!watch)scrollTo(0,0)})
+  const thumb=new Image()
+  thumb.alt='';thumb.loading='lazy';thumb.src='/thumbnails/'+f.id+'.jpg'
+  const name=document.createElement('span'),credit=document.createElement('small')
+  name.textContent=f.title;credit.textContent=f.creator
+  card.title=f.title
+  card.append(thumb,name,credit)
   $('list').append(card)
 }
 

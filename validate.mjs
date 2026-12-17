@@ -2,6 +2,7 @@ import {readdir,readFile,stat} from 'node:fs/promises';
 import {resolve,dirname} from 'node:path';
 import {gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
+import {checkThumbnail} from './thumbnails.mjs';
 import {Script} from 'node:vm';
 const root=resolve('dist');let refs=0;
 const files=await readdir(root,{recursive:true});
@@ -31,7 +32,10 @@ console.log(`Validated ${files.filter(x=>x.endsWith('.html')).length} pages, ${r
 const catalog=JSON.parse(await readFile('src/catalog.json','utf8'));
 const ids=catalog.map(f=>f.id);
 if(ids.length!==64||new Set(ids).size!==64||createHash('sha256').update(JSON.stringify(catalog)).digest('hex')!=='2f24378769e688075c3e844e4250b70b95d0491473b0e6dab475953552b7c0e1')throw Error('Review public catalog changes');
+const photos=ids.flatMap(id=>['thumbnails/'+id+'.jpg','thumbnails/'+id+'-large.jpg']);
+for(const photo of photos)checkThumbnail(await readFile(resolve(root,photo)));
 const allow=new Set([
+  ...photos,
   ...'boot.js scene.js flow.js flow.css featured.json react-license.txt 404.html about.html app.js cinema.css cinema.js CNAME contact.js identity.html index.html legal.html mark.svg player.css player.html player.js privacy.html robots.txt sitemap.xml style.css three-license.txt world.js'.split(' '),
   ...'asitube-logo.svg asitube-mark-transparent.png asitube-mark.svg social-card-1200x630.png social-card.svg video-watermark-150.png youtube-avatar-800.png youtube-avatar.svg youtube-banner-2560x1440.png youtube-banner-mobile-preview.png youtube-banner.svg'.split(' ').map(name=>'brand/'+name),
   '@ASITube/flow/index.html',...ids.map(id=>'watch/yt/'+id+'/index.html')
@@ -43,7 +47,7 @@ for(const name of files){
 if(allow.size)throw Error('Missing public files '+[...allow]);
 if((await readFile('dist/CNAME','utf8')).trim()!=='asitube.com')throw Error('Wrong destination');
 const home=await readFile('dist/index.html','utf8');
-if(!home.includes('Load YouTube')||!home.includes('href="/about.html"')||
+if(home.includes("i.ytimg.com")||!home.includes('Load YouTube')||!home.includes('href="/about.html"')||
   /<iframe|(?:src|poster)="https?:|rel="(?:preconnect|dns-prefetch)"/i.test(home))throw Error('Check consent gate');
 for(const route of ['@ASITube/flow',...ids.map(id=>'watch/yt/'+id)]){
   if(await readFile('dist/'+route+'/index.html','utf8')!==home)throw Error('Stale route '+route);
@@ -59,7 +63,7 @@ for(const path of [['cinema.js','cinema.css'],['scene.js','flow.js','flow.css']]
   for(const name of [...common,...path]){
     const buf=await readFile('dist/'+name)
     const text=buf.toString()
-    if(/localhost|127\.0\.0\.1|localCabin|localCast|\.private\.|RC2_DESKTOP|file:\/\/|local_review_only|genres\.avif|review\.json|[A-Za-z0-9+/]{4096}/i.test(text)||
+    if(/i\.ytimg\.com|genre-atlas|localhost|127\.0\.0\.1|localCabin|localCast|\.private\.|RC2_DESKTOP|file:\/\/|local_review_only|genres\.avif|review\.json|[A-Za-z0-9+/]{4096}/i.test(text)||
       name!=='flow.js'&&text.includes('getDisplayMedia'))throw Error('Unexpected dependency in '+name)
     const bytes=gzipSync(buf,{level:9}).length
     if((name==='scene.js'||name==='cinema.js')&&bytes>=150000)throw Error('Scene budget exceeded')

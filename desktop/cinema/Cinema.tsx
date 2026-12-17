@@ -98,7 +98,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
   const [drive, setDrive] = useState(moods.desert.includes(saved[4]) ? saved[4] : moods.desert[0])
   const [yacht, setYacht] = useState(moods.yacht.includes(saved[5]) ? saved[5] : moods.yacht[0])
   const twilight = drive === 'Twilight'
-  const movieKey = true && connected && venue==='desert' &&
+  const movieKey = venue==='desert' &&
     !twilight && filmSelected ? props.initialVideoKey : null
   const edges = thumbnail && thumbnail.key===movieKey ? thumbnail : null
   useEffect(()=>{

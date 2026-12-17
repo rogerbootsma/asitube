@@ -5,7 +5,7 @@ import SideStream, { shelf } from './commerce/SideStream'
 import { animateFlights } from './commerce/filmFlight'
 import { marquee } from './commerce/flowPoster'
 import { usePlaylists } from './commerce/LocalPlaylists'
-import { measureGlow } from './cinema/liveGlow'
+import { cover } from './covers'
 import { watch, source, duration } from './core/links'
 import './app.css'
 
@@ -18,31 +18,8 @@ type Item = {
   channel_title: string
   duration_seconds: number
   genre: string
-  illustration?: { sheet: HTMLImageElement; row: number; col: number }
 }
 type Lane = { label: string; id: string; films: Item[] }
-// Sample only the local atlas, once per selection. Never sample the iframe.
-function posterLight(art: Item['illustration']) {
-  if (!art?.sheet.naturalWidth) return
-  const { sheet, col, row } = art
-  const tile = document.createElement('canvas')
-  tile.width = 12
-  tile.height = 6
-  const ctx = tile.getContext('2d')
-  if (!ctx) return
-  const w = sheet.naturalWidth / 3, h = sheet.naturalHeight / 6
-  ctx.drawImage(sheet, col*w, row*h, w, h, 0, 0, 12, 6)
-  // Match the poster's dark footer so it does not light the glass like a
-  // second bright sky. The live player has no such overlay.
-  const fade = ctx.createLinearGradient(0,0,0,6)
-  fade.addColorStop(.12,'#050b1910')
-  fade.addColorStop(.98,'#05091bec')
-  ctx.fillStyle=fade
-  ctx.fillRect(0,0,12,6)
-  const colors = measureGlow(ctx.getImageData(0,0,12,6).data,new Float32Array(30))
-  const exposure = Math.min(4,1/Math.max(.001,...colors))
-  return colors.map(value=>value*exposure)
-}
 type Data = { scope: string; title: string; lanes: Lane[] }
 const channel=(id:string)=>id.startsWith('@')?'https://www.youtube.com/'+id:'https://www.youtube.com/channel/'+id
 const route = '/@ASITube/flow/'
@@ -198,26 +175,7 @@ function CinemaFlow({ films, current, switchFilm, upcoming, toggleNext }: {
   // was just picked, keeping the other cards in motion during the switch.
   const [queue, setQueue] = useState(() => {
     const index = films.findIndex(f => f.video_key === current.video_key)
-    const order = [...rotate(films, index + 1)]
-    // A single genre has only three illustrations. Prefer distinct covers
-    // within each wing and keep the original illustration for each film.
-    const art = (item: Item) => item.illustration?.row + '/' + item.illustration?.col
-    const used = new Set([art(current)])
-    for (let slot = 0; slot < count; slot++) {
-      const other = slot >= 2 ? art(order[slot - 2]) : ''
-      let best = slot, score = Infinity
-      for (let i = slot; i < order.length; i++) {
-        if (order[i].video_key === current.video_key) continue
-        const cover = art(order[i])
-        const cost = Number(used.has(cover)) + 2 * Number(cover === art(current)) + 3 * Number(cover === other)
-        if (cost < score) { best = i; score = cost }
-        if (!score) break
-      }
-      const [film] = order.splice(best, 1)
-      order.splice(slot, 0, film)
-      used.add(art(film))
-    }
-    return order
+    return rotate(films, index + 1)
   })
   function advance(slot: number) {
     setQueue(previous => {
@@ -238,7 +196,6 @@ function CinemaFlow({ films, current, switchFilm, upcoming, toggleNext }: {
     {stage && createPortal(<nav ref={flow} className="cinemaFlow" aria-label="More films">
       {library.warning && <span className="saveWarning" role="status">{library.warning}</span>}
           {queue.slice(0, count).map((film, slot) => {
-            const art = film.illustration
             const key = film.video_key
             const later = library.lists[0].keys.includes(key)
             const position = upcoming.indexOf(key)
@@ -257,7 +214,7 @@ function CinemaFlow({ films, current, switchFilm, upcoming, toggleNext }: {
                   onClick={() => switchFilm(key)}
                   aria-label={'Switch to ' + film.title + ' by ' + film.channel_title}
                   title={film.title + ' · ' + film.channel_title}
-                  style={{ backgroundPosition: art && art.col * 50 + '% ' + art.row * 20 + '%' }}>
+                  style={cover(key)}>
                   <small>{position < 0 ? '▶　' + duration(film.duration_seconds) : position === 0 ? 'Up next' : 'Queue · ' + (position + 1)}</small>
                   <strong dir="auto">{marquee(film.title)}</strong>
                   <bdi>{film.channel_title}</bdi>
@@ -325,8 +282,6 @@ export function CinemaApp({ data }: { data: Data }) {
   }, [current?.video_key])
   const first = films.find((f) => hash === '#film-' + f.video_key)
   const stageFilm = current || (desktop ? first || films[0] : undefined)
-  const art = current?.illustration
-  const tint = useMemo(() => desktop && art ? posterLight(art) : undefined, [art])
   const roomMode = !current ? 'browse' : hash === '#2d' ? '2d' : 'drive-in'
   const lanes = rotate(
     categories,
@@ -436,14 +391,7 @@ export function CinemaApp({ data }: { data: Data }) {
         <section
           className="watch"
           data-room={desktop ? roomMode : undefined}
-          style={
-            art
-              ? ({
-                  '--art-x': art.col * 50 + '%',
-                  '--art-y': art.row * 20 + '%',
-                } as React.CSSProperties)
-              : undefined
-          }
+          style={current ? cover(current.video_key,true) : undefined}
         >
           {!desktop && current && (
             <>
@@ -456,7 +404,6 @@ export function CinemaApp({ data }: { data: Data }) {
               key={desktop ? 'resident' : stageFilm.video_key}
               film={stageFilm}
               playNext={next?.video_key}
-              screenPalette={tint}
               roomMode={desktop ? roomMode : undefined}
               initialVenue="desert"
               cues={false}

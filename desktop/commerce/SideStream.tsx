@@ -6,12 +6,12 @@ import {
   useEffect,
   useRef,
   useState,
-  type CSSProperties,
   type PointerEvent,
 } from 'react'
 import type { Film } from '../../contracts/types'
 import { duration } from '../core/links'
 import { cardAttention } from '../cinema/avatars/cardAttention'
+import { cover, thumbnail } from '../covers'
 import { marquee } from './flowPoster'
 import { flight, sidePose, streamTiming } from './sidePaths'
 import { PassingFilms, type PassFilm } from './PassingFilms'
@@ -23,7 +23,6 @@ type Entry = Film & {
   channel_id: string
   channel_title: string
   duration_seconds: number
-  illustration?: { row: number; col: number }
   details?: { summary: string; tools: string[]; socials: { label: string; url: string }[] }
 }
 type Lane = { id: string; label: string; films: Entry[] }
@@ -55,10 +54,6 @@ function Icon({ name, fill = false }: { name: keyof typeof icons; fill?: boolean
       <path d={icons[name]} />
     </svg>
   )
-}
-function art(f: Entry) {
-  const a = f.illustration
-  return a ? ({ '--fx': a.col * 50 + '%', '--fy': a.row * 20 + '%' } as CSSProperties) : {}
 }
 export function shelf<T>(lanes: { films: T[] }[]) {
   const all: T[] = []
@@ -489,6 +484,7 @@ export default function SideStream({ lanes, start, onCinema: watch, onSelect }: 
           {films.map((item) => (
             <article key={item.video_key}>
               <button onClick={() => onCinema(item.video_key)}>
+                <img alt="" loading="lazy" src={thumbnail(item.video_key)} />
                 <strong>{item.title}</strong>
                 <small>
                   {item.channel_title} · {duration(item.duration_seconds)}
@@ -520,7 +516,7 @@ export default function SideStream({ lanes, start, onCinema: watch, onSelect }: 
                 ref={(node) => {
                   nodes.current[i] = node
                 }}
-                style={art(item)}
+                style={cover(item.video_key)}
                 onPointerMoveCapture={(e) => {
                   if (grab.current) {
                     if (grab.current.index === i) {
@@ -594,7 +590,7 @@ export default function SideStream({ lanes, start, onCinema: watch, onSelect }: 
               data-hidden={!visible}
               data-pinned={pinned}
               inert={!visible}
-              style={art(f)}
+              style={visible ? cover(f.video_key,true) : undefined}
               aria-label="Selected film"
               data-key={f.video_key}
               onPointerEnter={() => clearTimeout(timer.current)}
@@ -603,7 +599,7 @@ export default function SideStream({ lanes, start, onCinema: watch, onSelect }: 
               }}
               onFocusCapture={() => clearTimeout(timer.current)}
             >
-              <div className={css.info}>
+              <div className={css.info} data-info={selection.panel}>
                 <div className={css.heading}>
                   <strong dir="auto">{marquee(f.title)}</strong>
                   <button aria-label="Close details" onClick={clear}>
@@ -622,7 +618,6 @@ export default function SideStream({ lanes, start, onCinema: watch, onSelect }: 
                     {' '}
                     · {f.genre} · {duration(f.duration_seconds)}
                   </small>
-                  {selection.panel === 'about' && <p>{f.details?.summary || f.title}</p>}
                   {selection.panel === 'tools' && (
                     <p>
                       <b>Tools used</b>
@@ -645,14 +640,6 @@ export default function SideStream({ lanes, start, onCinema: watch, onSelect }: 
                       </a>
                     </p>
                   )}
-                  <div className={css.socials}>
-                    {f.details?.socials.map((s) => (
-                      <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer">
-                        {s.label} ↗
-                      </a>
-                    ))}
-                  </div>
-                  {selection.panel !== 'about' && <p>{f.details?.summary || f.title}</p>}
                 </div>
               </div>
               {strip(f)}

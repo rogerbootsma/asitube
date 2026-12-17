@@ -234,7 +234,7 @@ export function Screen({
         )
       ) : !consent ? (
         <div>
-          <p>Allow YouTube and thumbnails for this session, including queued films? Google receives device and viewing data and may use cookies. Return to Flow to disconnect. <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">Terms</a></p>
+          <p>Allow YouTube playback for this session, including queued films? Google receives device and viewing data and may use cookies. Return to Flow to disconnect. <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">Terms</a></p>
           <button className="cta" onClick={() => allow(true)}>
             Load {name}
           </button>

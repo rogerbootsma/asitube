@@ -4,7 +4,7 @@ Static Video Flow cinema and editable brand kit for **asitube.com**, a Metaversa
 
 ## Local development
 
-Run `node preview.mjs`, then open http://127.0.0.1:4179. Run `node validate.mjs` before publishing. The desktop preview reads the licensed Cloudflare package from a separate local cache. See the cinema notes for setup. GitHub Actions deploys only `dist/`.
+On a fresh checkout, run `node thumbnails.mjs` to populate the public video thumbnails. Run `node preview.mjs`, then open http://127.0.0.1:4179. Run `node validate.mjs` before publishing. The desktop preview reads the licensed Cloudflare package from a separate local cache. See the cinema notes for setup. GitHub Actions deploys only `dist/`.
 
 ## Scope
 

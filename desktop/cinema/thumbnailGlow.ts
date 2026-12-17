@@ -82,6 +82,6 @@ export function sampleThumbnail(key:string, ready:(zones:Float32Array)=>void) {
       if (zones) ready(zones)
     } catch { /* Leave the existing live rim and artwork fallback intact. */ }
   }
-  img.src='https://i.ytimg.com/vi/'+key.slice(3)+'/hqdefault.jpg'
+  img.src='/thumbnails/'+key.slice(3)+'.jpg'
   return ()=>{ img.onload=null }
 }

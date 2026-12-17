@@ -2,8 +2,8 @@
   "name": "asitube-cinema",
   "private": true,
   "scripts": {
-    "build": "node build.mjs",
-    "test": "node validate.mjs && node tests/cinema.mjs && node tests/desktop.mjs && node tests/angles.mjs",
+    "build": "node thumbnails.mjs && node build.mjs",
+    "test": "node validate.mjs && node tests/thumbnails.mjs && node tests/cinema.mjs && node tests/desktop.mjs && node tests/angles.mjs",
     "preview": "node preview.mjs"
   },
   "devDependencies": {

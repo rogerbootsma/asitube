@@ -1,11 +1,11 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { cover } from '../covers'
 import { marquee } from './flowPoster'
 
 type Film = {
   video_key: string
   title: string
   channel_title: string
-  illustration?: { row: number; col: number }
 }
 type Pass = { film: Film; lane: number; age: number }
 export type PassFilm = (film: Film, lane: number) => void
@@ -85,11 +85,10 @@ export function PassingFilms({ register, previous, paused, choose, current }: {
   },[passes,paused,current])
   return <div ref={host} className="passedFilms" hidden>
     {passes.map(({film})=>{
-      const art=film.illustration
       return <button type="button" className="passedFilm" key={film.video_key} data-passed={film.video_key}
         aria-label={'Watch '+film.title+' by '+film.channel_title}
         onClick={()=>choose(film.video_key)}
-        style={{backgroundPosition:art && art.col*50+'% '+art.row*20+'%'}}>
+        style={cover(film.video_key)}>
         <strong dir="auto">{marquee(film.title)}</strong>
         <bdi>{film.channel_title}</bdi>
       </button>

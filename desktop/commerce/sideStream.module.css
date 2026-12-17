@@ -191,8 +191,8 @@
   text-align: left;
   padding: 0;
   background:
-    linear-gradient(180deg, #020619b0, transparent 36%, #05091d2e 46%, #050b1dfc 100%),
-    var(--genre-atlas) var(--fx, 0%) var(--fy, 0%) / 300% 600%;
+    linear-gradient(180deg, #020619b0, transparent 28%, #05091d12 45%, #050b1df5 100%),
+    var(--film-image, none) center / cover no-repeat;
   text-shadow: 0 1px 5px #020510;
 }
 .shell .fly .cover {
@@ -298,13 +298,10 @@
 .heading::before {
   content: '';
   position: absolute;
-  inset: 50% 0 auto;
-  transform: translateY(-50%);
-  aspect-ratio: 2;
+  inset: 0;
   pointer-events: none;
   z-index: -1;
-  background: var(--genre-atlas) var(--fx, 0%) var(--fy, 0%) / 300% 600%;
-  opacity: .48;
+  background: linear-gradient(transparent 45%, #0a1121 100%), var(--film-image, none) center / cover no-repeat;
 }
 .info .copy {
   padding: 0 5% 3%;
@@ -376,7 +373,9 @@
 }
 .list article button:first-child {
   flex: 1;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 108px 1fr;
+  column-gap: 16px;
   text-align: left;
   align-items: start;
   padding: 14px;
@@ -445,3 +444,8 @@
     max-height: calc(100dvh - 150px);
   }
 }
+
+.list article button:first-child img { grid-row: span 2; width: 108px; aspect-ratio: 16/9; object-fit: cover; border-radius: 6px; }
+
+.info[data-info="about"] .heading { flex: 1; max-height: none; }
+.info[data-info="about"] .copy { flex-shrink: 0; }

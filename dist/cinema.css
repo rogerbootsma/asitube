@@ -126,3 +126,15 @@ noscript section{position:fixed;inset:0;z-index:10;background:#080e1c;padding:8%
 @media(max-width:1190px){.cruise #browse{top:80px;bottom:auto}}
 @media(max-width:1040px) and (min-width:900px){.pill button,.pill a{padding:8px 10px}}
 @media(max-width:899px),(max-height:559px){.flat #transport button{min-height:40px}}
+
+.flat #list button{aspect-ratio:auto;justify-content:start;padding:0 0 12px;background:#0a1121}
+.flat #list button::before,.flat #art::after{display:none}
+#list button img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+#list button span,#list button small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;padding:0 10px;margin-top:9px;overflow-wrap:anywhere;line-height:1.28}
+#list button small{-webkit-line-clamp:1;font-size:.86em;font-weight:500;color:#afbdd3;margin-top:5px}
+.flat #feature{display:block;aspect-ratio:auto;background:#0a1121}
+.flat #art{position:relative;aspect-ratio:16/9;z-index:auto}
+.flat #hide{z-index:1}
+.flat #feature .details{padding:4% 5%}
+#permission{isolation:isolate;position:relative;background-size:cover;background-position:center;overflow:hidden}
+#permission::before{content:"";position:absolute;inset:0;background:linear-gradient(125deg,#040918df,#04091894);z-index:-1}
