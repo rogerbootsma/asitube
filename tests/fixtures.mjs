@@ -45,7 +45,7 @@ async function setup(width,height,options={}){
         loadVideoById(id){this.id=id}
         getVideoData(){return {video_id:this.id}}
         getCurrentTime(){return 2}
-        getPlayerState(){return 1}
+        getPlayerState(){return this.state ?? 1}
       }}
       window.onYouTubeIframeAPIReady()
     `})

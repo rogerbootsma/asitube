@@ -72,11 +72,13 @@ try {
     await page.mouse.move(10,height-80)
     await opacity(0)
   }
+  await page.mouse.move(10,710)
   await btn('Enlarge video').click()
   await page.waitForTimeout(400)
   await corner()
   const enlarged=await frame.boundingBox(),exit=await close.boundingBox()
   assert(exit.x>=enlarged.x+enlarged.width-.2 && exit.x+exit.width<=1280.2)
+  await page.mouse.move(10,710)
   await btn('Restore video').click()
   await corner()
   await close.click()

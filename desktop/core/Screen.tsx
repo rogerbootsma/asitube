@@ -5,6 +5,7 @@ import Cinema from '../cinema/Cinema'
 import type { CueSheet, Film, Featured, Venue } from '@contracts'
 import { watch, source } from './links'
 import { ScreenCorner } from './ScreenCorner'
+import { playbackMenus } from '../../src/playbackMenus'
 import { Art } from './Art'
 type Player = {
   getPlayerState(): number
@@ -24,6 +25,7 @@ export function Screen({
   roomNavigation,
   playNext,
   onCloseScreen,
+  onPauseChange,
   renderControls,
 }: {
   playback?: Ref<Playback>
@@ -37,6 +39,7 @@ export function Screen({
   roomNavigation?: (key: string) => void
   playNext?: string
   onCloseScreen?: () => void
+  onPauseChange: (paused: boolean) => void
   renderControls?: (state: {
     open: boolean
     consent: boolean
@@ -172,6 +175,8 @@ export function Screen({
   useEffect(() => {
     if (!consent || !initialId || !target.current) return
     const host = target.current
+    const room = host.closest<HTMLElement>('.watch[data-room="drive-in"]')
+    const menus = room && playbackMenus(room, onPauseChange)
     const frame=document.createElement('iframe')
     frame.title='YouTube cinema'
     frame.allow='autoplay; fullscreen; picture-in-picture; encrypted-media'
@@ -182,7 +187,7 @@ export function Screen({
     const player:Player={
       getCurrentTime:()=>ms/1000,
       getPlayerState:()=>state,
-      loadVideoById(next){id=next;ms=0;state=-1;send()},
+      loadVideoById(next){id=next;ms=0;state=-1;menus?.(state);send()},
       destroy:()=>frame.remove()
     }
     function listen(e:MessageEvent){
@@ -191,19 +196,24 @@ export function Screen({
       if(data?.init)return send()
       if(data?.id!==id)return
       if(data.ready){clearTimeout(timeout);clock.current=player;fail(false)}
-      if(data.error){clearTimeout(timeout);state=-1;fail(true)}
-      if(Number.isFinite(data.ms)){ms=data.ms;state=data.playing?1:2}
-      if(data.ended)ended.current?.()
+      if(data.error){clearTimeout(timeout);state=-1;menus?.(state);fail(true)}
+      if(Number.isFinite(data.ms)){
+        ms=data.ms
+        state=data.state ?? (data.playing ? 1 : 2)
+        menus?.(state)
+      }
+      if(data.ended){menus?.(0);ended.current?.()}
     }
     window.addEventListener('message',listen)
     host.append(frame)
     return ()=>{
       clearTimeout(timeout)
       window.removeEventListener('message',listen)
+      menus?.(-1)
       clock.current=null
       player.destroy()
     }
-  }, [consent, initialId, yt])
+  }, [consent, initialId, yt, onPauseChange])
   if (!roomMode && mode === 'lobby')
     return (
       <section className="lobby">

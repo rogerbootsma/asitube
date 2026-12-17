@@ -34,7 +34,10 @@ try{
   await player.waitFor()
   const original=await player.elementHandle()
   for (const [i,f] of films.slice(0,5).entries()){
-    if(i)await page.click(lite?'#next':'.skipFilm')
+    if(i){
+      await page.mouse.move(10,10)
+      await page.click(lite?'#next':'.skipFilm')
+    }
     if(lite&&i===4)await page.locator('#notice').waitFor({state:'hidden'})
     const wrapper=page.frames().find(frame=>frame.url()===origin+'/player.html')
     const info=()=>wrapper.evaluate(()=>{const p=window.YT.get('target');return [p.getVideoData()?.video_id,p.getPlayerState(),p.getCurrentTime()]})
@@ -55,6 +58,7 @@ try{
     assert(await original.evaluate(el=>el.isConnected))
   }
   console.log('External requests after consent',requests.length,'completed body bytes',(await Promise.all(completed)).reduce((a,b)=>a+b,0))
+  await page.mouse.move(10,10)
   await page.click(lite?'#back':'.watchStrip .brand')
   assert.equal(await page.locator('iframe').count(),0)
 } catch(e){

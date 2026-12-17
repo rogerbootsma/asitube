@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "node thumbnails.mjs && node build.mjs",
-    "test": "node validate.mjs && node tests/home.mjs && node tests/thumbnails.mjs && node tests/cinema.mjs && node tests/desktop.mjs && node tests/angles.mjs",
+    "test": "node validate.mjs && node tests/home.mjs && node tests/thumbnails.mjs && node tests/cinema.mjs && node tests/desktop.mjs && node tests/angles.mjs && node tests/playback-menus.mjs",
     "preview": "node preview.mjs"
   },
   "devDependencies": {

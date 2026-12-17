@@ -5,10 +5,13 @@ import {autoEco} from './quality'
 import {sampleThumbnail,edgeGradient} from './thumbnailGlow'
 import {localTrack,lightBeat} from './avatars/subtitles'
 import {cueAt} from './cues'
+import {playbackMenus} from './playbackMenus'
 
 const $=id=>document.getElementById(id)
 const on=(id,fn)=>$(id).onclick=fn
 const {body}=document,canvas=$('car'),screen=$('screen'),halo=screen.querySelector('.filmHalo')
+let filmPaused=false
+const menus=playbackMenus(body,value=>{filmPaused=value;syncSide()})
 const root=new URL('/',location.origin)
 const legacy=/^#(worlds|studios|branching|vision|follow|contact|hero-title|enquiry-form|world|motion|vision-title|worlds-title|studios-title|branching-title|follow-title|contact-title|story-visual|story-title|enquiry-message)$/
 function redirect(){
@@ -119,6 +122,7 @@ $('srt').onchange=async()=>{
   }catch{clearTrack();$('track').textContent='Check SRT format and size (2 MB maximum).'}
 }
 function resetPicture(){
+  menus(-1)
   clearTrack()
   stopSample?.();zones=null;playing=false;ms=0
   halo.removeAttribute('data-picture')
@@ -188,9 +192,10 @@ addEventListener('message',e=>{
     return notice('Playback unavailable. Choose Next or use the YouTube link.')
   }
   if(data.ready)ready=true
-  if(data.ended&&queue.length)next()
+  if(data.ended){menus(0);if(queue.length)next()}
   if(Number.isFinite(data.ms)){
     ms=data.ms;playing=data.playing
+    menus(data.state ?? (playing?1:2))
     if(playing||ms>0)halo.setAttribute('data-picture','')
   }
 })
@@ -277,6 +282,13 @@ function fallback(){
 }
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()})
 canvas.addEventListener('webglcontextrestored',()=>{failed=false;layout()})
+function syncSide(){
+  const stream=$('stream')
+  stream.hidden=flat||(!watch&&!side)
+  stream.inert=!side&&!(watch&&filmPaused)
+  $('side').setAttribute('aria-pressed',side)
+  $('side').title=watch?(side?'Show cards only when paused':'Show cards during playback too'):'Toggle passing films'
+}
 function layout(){
   if(!flat&&!draw){
     try{draw=start(canvas)}catch(err){console.warn(err);return fallback()}
@@ -286,9 +298,8 @@ function layout(){
   $('flow').disabled=failed
   $('flat').setAttribute('aria-pressed',flat)
   $('flow').setAttribute('aria-pressed',!flat)
-  $('side').setAttribute('aria-pressed',side)
+  syncSide()
   $('motion').textContent=paused?'Resume':'Pause'
-  $('stream').hidden=flat||!side
   if(flat||watch)cruising=false
   body.classList.toggle('cruise',cruising)
   $('show').hidden=!cruising
@@ -376,7 +387,7 @@ function animate(now){
   const w=innerWidth,h=innerHeight,el=watch?screen:$('feature'),width=cruising?Math.min(w*.25,h*.43):el.offsetWidth
   if(!halo.hidden)halo.style.setProperty('--pulse',playing&&!paused?1+.055*Math.sin(ms*Math.PI/3400)+lightBeat(sheet,ms):1)
   project(el,width,h)
-  if(side)streams(w,h,width,dt)
+  if(side||filmPaused)streams(w,h,width,dt)
   // Pausing movement also suspends GPU draws until the view or cue changes.
   if(paused){
     const still=JSON.stringify([v,w,h,!!frame,!!zones,cue?.at_ms])

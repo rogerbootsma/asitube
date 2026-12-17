@@ -4,7 +4,10 @@ try{
   await page.goto(origin+'/@ASITube/flow/?lite=1')
   await page.waitForSelector('canvas[data-cabin=starlight]')
   assert.equal(page.url(),origin+'/?lite=1')
-  const click=id=>page.click('#'+id)
+  const click=async id=>{
+    if(await page.locator('body[data-film-playing]').count()) await page.mouse.move(10,10)
+    await page.click('#'+id)
+  }
   const metrics=await page.evaluate(()=>[...performance.getEntriesByType('navigation'),...performance.getEntriesByType('resource')].map(e=>[e.name.split('/').pop()||'index.html',e.encodedBodySize,e.transferSize]))
   console.log('Cold boot [resource, body, transfer]',metrics)
   assert.equal(metrics.find(([n])=>n==='cinema.js')[1],(await readFile('dist/cinema.js')).length)
@@ -95,6 +98,7 @@ try{
   assert(await original.evaluate(el=>el.isConnected))
   assert.equal(await page.evaluate(()=>window.permissionRequests),0)
   assert(page.url().replace('?lite=1','').endsWith('/watch/yt/'+films[1].id+'/#drive-in'))
+  await page.waitForSelector('body[data-film-playing]',{state:'attached'})
   await click('back')
   assert.equal(page.url(),origin+'/?lite=1')
   assert.equal(await page.locator('iframe').count(),0)

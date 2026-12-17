@@ -46,10 +46,15 @@ try {
   const provider=page.frames().find(frame=>frame.url()===origin+'/player.html')
   await provider.waitForFunction(()=>window.provider?.playRequests===1)
   for(const [i,id] of ids.slice(0,4).entries()){
-    if(i) await page.locator('.skipFilm').click()
+    if(i) {
+      await page.mouse.move(10,10)
+      await page.locator('.skipFilm').click()
+    }
     await provider.waitForFunction(id=>window.provider.id===id,id)
+    await page.waitForSelector('.watch[data-film-playing]')
     assert(page.url().includes(id))
   }
+  await page.mouse.move(10,10)
   await page.locator('.watchStrip .brand').click()
   await active('Drama','Thriller')
   await btn('Drama').click()

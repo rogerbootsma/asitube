@@ -72,6 +72,7 @@ try {
       await check(Math.PI,false)
       await car.press('Home')
       await check(0,true)
+      await page.mouse.move(10,height-10)
       await button('View').click()
       await page.getByLabel('Your seat',{exact:true}).selectOption(sign===-1?'2':'1')
       await page.getByLabel('Front view',{exact:true}).selectOption('raised')
@@ -86,6 +87,7 @@ try {
         if (i>=5 || i===0) await check(sign*i*.105,i<=9)
       }
       await car.press('Home')
+      await page.mouse.move(10,height-10)
       await button('View').click()
       await page.getByLabel('Front view',{exact:true}).selectOption('standard')
       await button('View').click()

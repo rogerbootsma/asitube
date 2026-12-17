@@ -46,7 +46,8 @@
   })
   setInterval(()=>{
     if(!ready || player.getVideoData()?.video_id!==id) return
-    send({id,ms:Math.round(player.getCurrentTime()*1000),playing:player.getPlayerState()===1})
+    const state=player.getPlayerState()
+    send({id,ms:Math.round(player.getCurrentTime()*1000),playing:state===1,state})
   },100)
   send({init:true})
 })()

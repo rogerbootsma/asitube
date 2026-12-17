@@ -79,6 +79,7 @@ try{
   await page.waitForTimeout(650)
   await same()
   assert.equal(await btn(name).count(),0)
+  await page.mouse.move(10,10)
   await page.locator('.skipFilm').click()
   await page.waitForFunction(()=>!location.pathname.includes('etudP5ekAYo'))
   assert(await provider.evaluate(()=>window.provider.playRequests===1))
@@ -90,6 +91,8 @@ try{
     motion.currentTime=26000
   })
   await page.locator('[data-pass="0"]').waitFor({state:'hidden'})
+  await page.waitForSelector('.watch[data-film-playing]')
+  await page.mouse.move(10,10)
   await btn('Return to stream').click()
   await sameBrand()
   await btn('Genre').waitFor()

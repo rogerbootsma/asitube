@@ -26,6 +26,10 @@ header nav{position:absolute;left:50%;transform:translateX(-50%)}
 #car:active{cursor:grabbing}
 #car:focus{outline-offset:-3px}
 #stream{pointer-events:none;overflow:hidden}
+#stream[inert]{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  body.watch #stream{transition:opacity .5s ease-in-out}
+}
 .pass{position:absolute;pointer-events:auto;top:0;left:0;will-change:transform;container-type:inline-size}
 .pass:hover{z-index:2}
 .pick,#feature,#list button{border:var(--line);border-radius:16px;box-shadow:0 12px 40px #01061388;overflow:hidden;position:relative;background-size:cover;background-position:center}
@@ -142,3 +146,11 @@ header .brand{min-height:44px;padding:2px 0}
 header .brand img{display:block;width:90px;height:auto;filter:drop-shadow(0 1px 5px #020415bb)}
 @media(min-width:900px){header .brand img{width:clamp(146px,13vw,216px)}}
 header .brand:focus-visible{outline:2px solid #a7ffdf;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+  body.watch:not(.flat) :is(header,footer,#transport){transition:opacity .5s ease-in-out}
+}
+body.watch:not(.flat)[data-film-playing]:not([data-show-menus]):not(:has(dialog[open],:is(header,footer,#transport) :focus-visible)) :is(header,footer,#transport){
+  opacity:0;
+  @media(prefers-reduced-motion:no-preference){transition-duration:1s}
+  &, & * {pointer-events:none!important}
+}

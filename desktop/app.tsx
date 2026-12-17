@@ -127,6 +127,7 @@ export function CinemaApp({ data }: { data: Data }) {
   }
   // Keep the header and its logo mounted. The stream contributes controls from its own state.
   const [browseSlot, setBrowseSlot] = useState<HTMLDivElement | null>(null)
+  const [filmPaused, setFilmPaused] = useState(false)
   const holder = useRef<HTMLDivElement>(null)
   const [sideFlow, setSideFlow] = useState(() => {
     try { return localStorage.getItem('asi:sideFlow') !== 'off' } catch { return true }
@@ -231,6 +232,7 @@ export function CinemaApp({ data }: { data: Data }) {
               playback={playback}
               playNext={next?.video_key}
               onCloseScreen={closeFilm}
+              onPauseChange={setFilmPaused}
               roomMode={desktop ? roomMode : undefined}
               initialVenue="desert"
               cues={false}
@@ -299,7 +301,7 @@ export function CinemaApp({ data }: { data: Data }) {
                               aria-label="Side Flow"
                               type="button"
                               aria-pressed={sideFlow}
-                              title={sideFlow ? 'Hide passing films' : 'Show passing films'}
+                              title={sideFlow ? 'Show cards only when paused' : 'Show cards during playback too'}
                               onClick={() => {
                                 setSideFlow(!sideFlow)
                                 try { localStorage.setItem('asi:sideFlow', sideFlow ? 'off' : 'on') } catch {}
@@ -342,7 +344,7 @@ export function CinemaApp({ data }: { data: Data }) {
           <div ref={holder} className="river" hidden={!!current}>
             <SideStream
               current={current?.video_key}
-              sideFlow={sideFlow && roomMode !== '2d'}
+              sideFlow={(sideFlow || filmPaused) && roomMode !== '2d'}
               upcoming={upcoming} toggleNext={toggleNext}
               switchFilm={key => playback.current?.switchFilm(key)}
               play={key => playback.current?.play(key)}
