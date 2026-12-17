@@ -6,6 +6,7 @@ const films=JSON.parse(await readFile('src/catalog.json'))
 const b=await chromium.launch({channel:'chrome',args:['--mute-audio']})
 try{
   const mobile=process.argv.includes('--mobile')
+  const direct=process.argv.includes('--thumbnail')&&!mobile
   const page=await b.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:900},hasTouch:mobile,isMobile:mobile})
   page.setDefaultTimeout(15000)
   const origin=process.argv.includes('--live')?'https://asitube.com':'http://127.0.0.1:4179',requests=[]
@@ -22,12 +23,12 @@ try{
     await page.waitForSelector('canvas[data-cabin=eldorado]')
     await btn('Pause').click()
     await page.locator('[data-slot="0"] button').first().click()
-    await btn('Watch').click()
+    if(!direct)await page.locator('[aria-label^="Film river"]').press('Enter')
   } else await page.click('#watch')
   assert.deepEqual(requests,[])
   assert.deepEqual(assets,mobile?[]:[200])
   console.log('Initial page transfer bytes, excluding Cloudflare',await page.evaluate(()=>[...performance.getEntriesByType('navigation'),...performance.getEntriesByType('resource')].filter(e=>!e.name.endsWith('.asi')).reduce((n,e)=>n+e.transferSize,0)))
-  await btn('Load YouTube').click()
+  await btn(direct?'Play with YouTube':'Load YouTube').click()
   const host=page.frameLocator(lite?'#embed iframe':'.embed iframe')
   const player=host.locator('iframe')
   await player.waitFor()
@@ -38,7 +39,7 @@ try{
     const wrapper=page.frames().find(frame=>frame.url()===origin+'/player.html')
     const info=()=>wrapper.evaluate(()=>{const p=window.YT.get('target');return [p.getVideoData()?.video_id,p.getPlayerState(),p.getCurrentTime()]})
     await wrapper.waitForFunction(id=>window.YT.get('target')?.getVideoData?.()?.video_id===id,f.id)
-    if(i===0)await player.click()
+    if(i===0&&!direct)await player.click()
     const result=await Promise.race([
       wrapper.waitForFunction(id=>window.YT.get('target').getVideoData()?.video_id===id&&window.YT.get('target').getCurrentTime()>0.35,f.id).then(()=>'played'),
       page.locator(lite?'#notice':'.filmLabel [role=alert]').filter({hasText:'Playback unavailable'}).waitFor().then(()=>'unavailable')

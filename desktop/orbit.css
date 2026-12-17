@@ -380,6 +380,28 @@ body:has(.river) {
   --blur: calc(.63cqw * var(--spread));
   opacity: calc(.55 * var(--pulse,1));
 }
+.asi-cinema .asi-controls button.skySwitch {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+}
+.asi-cinema .asi-controls small.skyStatus { flex-basis:100%; line-height:1.4; color:#c1d5ed; }
+.skySwitch svg { width: 21px; height: 21px; color: #b6c8ee; }
+.skySwitch span { margin-left:auto; display:flex; gap:9px; align-items:center; font-size: .9em; }
+.skySwitch span::after {
+  content: '';
+  width: 36px;
+  height: 21px;
+  border-radius: 20px;
+  background: radial-gradient(circle at 10.5px center, white 6.5px, transparent 7.5px), #53607b;
+}
+.skySwitch[aria-checked=true] :is(span,svg) { color: #bbffdf; }
+.skySwitch[data-paused=true] span { color: #ffce89; }
+.skySwitch[aria-checked=true] span::after {
+  background: radial-gradient(circle at 25.5px center, #09221b 6.5px, transparent 7.5px), #bbffdf;
+}
 .asi-cinema .asi-controls .cinemaGlow {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -470,60 +492,8 @@ body:has(.river) {
 /* Use one full viewport for both sides. A card can cross the entire
    viewport in a side view, including the space behind the front screen. */
 .cinemaFlow, .watchStrip .flowSwitch, .watchStrip .rimSwitch { display: none; }
-.passedFilms {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 4;
-  overflow: hidden;
-}
-.watch > .passedFilms { display: none; }
-#root .passedFilms[hidden], #root .passedFilms .passedFilm[hidden] { display: none; }
-#root .passedFilms .passedFilm {
-  position: absolute;
-  top: 0;
-  left: 0;
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-end;
-  aspect-ratio: 16/9;
-  background-color: #0a1021;
-  background-image: var(--film-image);
-  background-position: center;
-  background-size: cover;
-  box-shadow: inset 0 -4em 3em #030617e8, 0 8px 26px #0007;
-  border: 1px solid #d5e6ff85;
-  border-radius: .8em;
-  font: 550 clamp(12px,1vw,22px)/1.16 system-ui;
-  color: white;
-  text-align: left;
-  padding: .68em;
-  cursor: pointer;
-  overflow: hidden;
-}
-#root .passedFilm strong {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-#root .passedFilm bdi {
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: .82em;
-  margin-top: .2em;
-}
-#root .passedFilms .passedFilm:is(:hover,:focus-visible) {
-  border-color: #fff3bb;
-  box-shadow: inset 0 -4em 3em #030617e8, 0 0 22px #ffa3448a;
-}
-@media (min-width: 1024px) and (min-height: 650px) and (min-aspect-ratio: 3/2) {
+@media (min-width: 900px) and (min-height: 650px) and (min-aspect-ratio: 4/3) {
   .watch:has(.asi-cinema[data-venue='desert'][data-wide='false']):not(:has(.asi-panel:not([hidden]))) {
-    > .passedFilms { display: block; }
     .watchStrip :is(.flowSwitch,.rimSwitch) { display: inline-flex; color: #cad3e3; }
     .watchStrip:has(.rimSwitch) .flowSwitch ~ :not(.rimSwitch) { order: 1; }
     .watchStrip .flowSwitch[aria-pressed='true'], .watchStrip .rimSwitch[data-lit='true'] {
@@ -532,25 +502,30 @@ body:has(.river) {
       border-color: #9af9cb66;
     }
   }
-  .watch .cinemaFlow {
-    display: block;
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    overflow: clip;
-    --margin-width: calc((100vw - var(--film-width)) / 2);
-  }
-  /* Do not destroy and restart CSS clocks when a menu opens. */
-  .asi-cinema:is([data-wide='true'],:not([data-venue='desert']),:has(.asi-panel:not([hidden]))) .cinemaFlow {
-    visibility: hidden;
-  }
-  .asi-cinema:is([data-wide='true'],:not([data-venue='desert']),:has(.asi-panel:not([hidden]))) .filmPass {
-    visibility: hidden !important;
-    animation-play-state: paused;
-  }
 }
-.watch:has(.asi-screen:hover) .filmPass { filter: brightness(.75); }
+/* The same stage and CSS clocks stay alive from browsing through playback. */
+.watch .cinemaFlow {
+  display:block;
+  position:absolute;
+  inset:0;
+  z-index:1;
+  pointer-events:none;
+  overflow:clip;
+}
+.cinemaFlow[data-browse=true] .filmPass { aspect-ratio:1.55; }
+.cinemaFlow[data-paused=true] .filmPass,
+.cinemaFlow[data-off=true] .filmPass { animation-play-state:paused; }
+.cinemaFlow[data-off=true], .cinemaFlow[data-off=true] .filmPass,
+.cinemaFlow .filmPass[data-playing=true] { visibility:hidden !important; }
+.asi-cinema:has(.asi-panel:not([hidden])) .cinemaFlow .filmPass,
+.asi-cinema:is([data-wide=true],:not([data-venue=desert])) .cinemaFlow[data-browse=false] .filmPass {
+  visibility:hidden !important;
+  animation-play-state:paused;
+}
+@media (aspect-ratio < 4/3), (max-width:899px), (max-height:649px) {
+  .cinemaFlow[data-browse=false] .filmPass { visibility:hidden !important; animation-play-state:paused; }
+}
+.watch[data-room="drive-in"]:has(.asi-screen:hover) .filmPass { filter: brightness(.75); }
 @property --flight {
   syntax: '<number>';
   inherits: false;
@@ -591,6 +566,24 @@ body:has(.river) {
 .filmPass[data-pass='5'] { animation-duration: 48s; animation-delay: -30s; }
 .filmPass[data-pass='6'] { animation-duration: 50s; animation-delay: -31s; }
 .filmPass[data-pass='7'] { animation-duration: 58s; animation-delay: -47s; }
+/* Larger shelves have three evenly spaced passes per lane, small ones stagger the pairs. */
+.cinemaFlow[data-count="12"] .filmPass:nth-of-type(4n+1) { animation-duration:54s; }
+.cinemaFlow[data-count="12"] .filmPass:nth-of-type(4n+2) { animation-duration:48s; }
+.cinemaFlow[data-count="12"] .filmPass:nth-of-type(4n+3) { animation-duration:50s; }
+.cinemaFlow[data-count="12"] .filmPass:nth-of-type(4n) { animation-duration:58s; }
+.cinemaFlow[data-count="12"] .filmPass[data-pass='4'] { animation-delay:-33s; }
+.cinemaFlow[data-count="12"] .filmPass[data-pass='5'] { animation-delay:-22s; }
+.cinemaFlow[data-count="12"] .filmPass[data-pass='6'] { animation-delay:-22.67s; }
+.cinemaFlow[data-count="12"] .filmPass[data-pass='7'] { animation-delay:-37.33s; }
+.cinemaFlow[data-count="12"] .filmPass[data-pass='8'] { animation-delay:-51s; }
+.cinemaFlow[data-count="12"] .filmPass[data-pass='9'] { animation-delay:-38s; }
+.cinemaFlow[data-count="12"] .filmPass[data-pass='10'] { animation-delay:-39.33s; }
+.cinemaFlow[data-count="12"] .filmPass[data-pass='11'] { animation-delay:-56.67s; }
+.cinemaFlow[data-count="4"] .filmPass { animation-duration:45s; }
+.cinemaFlow[data-count="4"] .filmPass[data-pass="0"] { animation-delay:-11s; }
+.cinemaFlow[data-count="4"] .filmPass[data-pass="1"] { animation-delay:-4s; }
+.cinemaFlow[data-count="4"] .filmPass[data-pass="2"] { animation-delay:-33.5s; }
+.cinemaFlow[data-count="4"] .filmPass[data-pass="3"] { animation-delay:-26.5s; }
 .filmPass .sidePick {
   position: absolute;
   inset: 0;
@@ -634,7 +627,7 @@ body:has(.river) {
   from { --flight: 0; }
   to { --flight: 2; }
 }
-.filmPass:is(:hover, :has(:focus-visible)) {
+.filmPass:is(:hover, :has(:focus-visible), :has([data-dragging=true])) {
   animation-play-state: paused;
   --hold: 1;
   z-index: 1;
@@ -810,7 +803,7 @@ body:has(.river) {
   .watchBar a span { display: none; }
 }
 
-#siteNav{position:fixed;left:18px;bottom:calc(max(40px,5dvh) - 21px);display:flex;align-items:center;gap:10px;padding:6px 12px;background:#070c1dda;border:1px solid #ffffff24;border-radius:30px;z-index:18;font:600 13px system-ui}
+#siteNav{position:fixed;left:18px;bottom:max(6px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;padding:6px 12px;background:#070c1dda;border:1px solid #ffffff24;border-radius:30px;z-index:18;font:600 13px system-ui}
 #siteNav a{background:none;border:0;padding:4px 1px;color:#e4ebff;text-decoration:none;font:inherit}
 #siteNav a:hover{color:#a7ffdf;text-decoration:underline}
 body:has(.watch:not([data-room="browse"]),[aria-label="Film preview"],dialog[open],.asi-panel:not([hidden])) #siteNav{display:none}

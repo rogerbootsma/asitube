@@ -43,7 +43,7 @@
   background: #ffffff17;
   text-decoration: none;
 }
-.top .categories button[aria-pressed=true], .top .categories button[aria-pressed=true]:hover {
+.top .browseBar button[aria-pressed=true], .top .browseBar button[aria-pressed=true]:hover {
   color: #05212a;
   background: #bbffdf;
 }
@@ -87,18 +87,16 @@
   gap: 2px;
   align-items: center;
 }
-.categoryWindow { margin-left: 5px; }
+.allFilms { margin-left: 5px; }
 .categories {
   padding-inline: 2px;
   overflow-x: auto;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
 }
-.top .categoryWindow[data-overflow=false] .scrollCategories { display: none; }
-.top .categoryWindow .scrollCategories { padding: 0; width: 28px; }
-.top .categoryWindow .scrollCategories:disabled { opacity: .3; cursor: default; }
-.categoryWindow:has(.scrollCategories:first-child:enabled) { --start: transparent; }
-.categoryWindow:has(.scrollCategories:last-child:enabled) { --end: transparent; }
+.top .categoryWindow .scrollCategories { padding: 0; width: clamp(30px, 2em, 44px); color: #b7c8df; }
+.categories[data-left=true] { --start: transparent; }
+.categories[data-right=true] { --end: transparent; }
 .categories { mask-image: linear-gradient(90deg, var(--start, black), black 14px, black calc(100% - 14px), var(--end, black)); }
 .top .streamTools button {
   padding: 0 .6em;

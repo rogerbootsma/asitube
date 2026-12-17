@@ -1,10 +1,7 @@
 import { createRoot } from 'react-dom/client'
-import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useRef, useState, lazy, Suspense, type MouseEvent } from 'react'
 import SideStream, { shelf } from './commerce/SideStream'
-import { animateFlights } from './commerce/filmFlight'
 import { marquee } from './commerce/flowPoster'
-import { usePlaylists } from './commerce/LocalPlaylists'
 import { cover } from './covers'
 import { watch, source, duration } from './core/links'
 import BrowseBar from './BrowseBar'
@@ -87,9 +84,6 @@ function byRuntime(films: Item[]): Lane[] {
     }))
     .filter((l) => l.films.length)
 }
-function rotate<T>(list: T[], index: number) {
-  return index <= 0 ? list : [...list.slice(index), ...list.slice(0, index)]
-}
 function Credits({ film }: { film: Item }) {
   return (
     <div className="credits">
@@ -111,137 +105,6 @@ function Credits({ film }: { film: Item }) {
         Watch on YouTube ↗
       </a>
     </div>
-  )
-}
-function CinemaFlow({ films, current, switchFilm, upcoming, toggleNext }: {
-  films: Item[]
-  current: Item
-  switchFilm: (key: string) => void
-  upcoming: string[]
-  toggleNext: (key: string) => void
-}) {
-  const library = usePlaylists()
-  function save(key: string) {
-    const [later, ...others] = library.lists
-    const keys = later.keys.includes(key) ? later.keys.filter(k => k !== key) : [...later.keys,key]
-    library.update([{ ...later, keys }, ...others])
-  }
-  const flow = useRef<HTMLElement>(null)
-  // Place the complete flight between the WebGL scene and the screen.
-  const [stage,setStage]=useState<HTMLElement|null>(null)
-  useEffect(() => {
-    const watch=document.querySelector('.watch')
-    if (!watch) return
-    const attach=()=>setStage(watch.querySelector<HTMLElement>('.asi-stage'))
-    attach()
-    const observer=new MutationObserver(attach)
-    observer.observe(watch,{childList:true})
-    return ()=>observer.disconnect()
-  },[])
-  const count = Math.min(8, films.length - 1)
-  useEffect(() => {
-    if(!stage) return
-    const nav = flow.current!
-    const stopFlights=animateFlights(nav)
-    // Changing CSS duration would jump the cards to a new phase. Ease
-    // playback rates only during the short transition into or out of focus.
-    let raf = 0
-    function pace() {
-      cancelAnimationFrame(raf)
-      const speed = nav.closest('.watch')?.querySelector('.asi-screen:hover') ? .56 : 1
-      const passes = nav.getAnimations({ subtree: true })
-        .filter(a => a instanceof CSSAnimation && a.animationName === 'passFilm')
-        .map(animation => ({ animation, rate: animation.playbackRate }))
-      if (!passes.length) return
-      const start = performance.now()
-      function step(now: number) {
-        const t = Math.min(1, Math.max(0, now - start) / 420)
-        const ease = t*t*(3-2*t)
-        for (const { animation, rate } of passes) animation.updatePlaybackRate(rate+(speed-rate)*ease)
-        if (t < 1) raf = requestAnimationFrame(step)
-      }
-      raf = requestAnimationFrame(step)
-    }
-    const change = (e: TransitionEvent) => {
-      if (e.propertyName === 'filter' && e.target === nav.querySelector('.filmPass')) pace()
-    }
-    nav.addEventListener('transitionrun',change)
-    nav.addEventListener('animationstart',pace)
-    pace()
-    return () => {
-      stopFlights()
-      cancelAnimationFrame(raf)
-      nav.removeEventListener('transitionrun',change)
-      nav.removeEventListener('animationstart',pace)
-    }
-  }, [stage,count])
-  // Two staggered films per lane. Rotate only the slot that faded out or
-  // was just picked, keeping the other cards in motion during the switch.
-  const [queue, setQueue] = useState(() => {
-    const index = films.findIndex(f => f.video_key === current.video_key)
-    return rotate(films, index + 1)
-  })
-  function advance(slot: number) {
-    setQueue(previous => {
-      const next = previous.slice()
-      const i = next.findIndex((f, j) => j >= count && f.video_key !== current.video_key)
-      if (i !== -1) {
-        const [incoming] = next.splice(i, 1)
-        next.push(next[slot])
-        next[slot] = incoming
-      }
-      return next
-    })
-  }
-  const playing = queue.findIndex(f => f.video_key === current.video_key)
-  if (playing >= 0 && playing < count) advance(playing)
-  return (
-    <>
-    {stage && createPortal(<nav ref={flow} className="cinemaFlow" aria-label="More films">
-      {library.warning && <span className="saveWarning" role="status">{library.warning}</span>}
-          {queue.slice(0, count).map((film, slot) => {
-            const key = film.video_key
-            const later = library.lists[0].keys.includes(key)
-            const position = upcoming.indexOf(key)
-            return (
-              <div
-                key={slot}
-                data-pass={slot}
-                data-video={film.video_key}
-                className="filmPass"
-                onAnimationIteration={e => {
-                  if (e.target !== e.currentTarget) return
-                  advance(slot)
-                }}
-              >
-                <button type="button" className="sidePick"
-                  onClick={() => switchFilm(key)}
-                  aria-label={'Switch to ' + film.title + ' by ' + film.channel_title}
-                  title={film.title + ' · ' + film.channel_title}
-                  style={cover(key)}>
-                  <small>{position < 0 ? '▶　' + duration(film.duration_seconds) : position === 0 ? 'Up next' : 'Queue · ' + (position + 1)}</small>
-                  <strong dir="auto">{marquee(film.title)}</strong>
-                  <bdi>{film.channel_title}</bdi>
-                </button>
-                <div className="passActions">
-                  <button type="button" aria-pressed={later} aria-label={'Save for later · ' + film.title}
-                    title={later ? 'Remove from Watch later' : 'Save for later'} onClick={() => save(key)}>
-                    <svg viewBox="0 0 24 24" aria-hidden="true" fill={later ? 'currentColor' : 'none'}>
-                      <path d="M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4Z"/>
-                    </svg>
-                  </button>
-                  <button type="button" aria-pressed={position >= 0} aria-label={'Play next · ' + film.title}
-                    title={position >= 0 ? 'Remove from queue' : 'Play next'} onClick={() => toggleNext(key)}>
-                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none">
-                      <path d={position >= 0 ? 'M4 13l5 5L20 6' : 'M3 5h14M3 10h10M3 15h6m8-3v9m-4.5-4.5h9'}/>
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-    </nav>,stage)}
-    </>
   )
 }
 export function CinemaApp({ data }: { data: Data }) {
@@ -266,14 +129,30 @@ export function CinemaApp({ data }: { data: Data }) {
   const [sideFlow, setSideFlow] = useState(() => {
     try { return localStorage.getItem('asi:sideFlow') !== 'off' } catch { return true }
   })
-  const [lane, setLane] = useState<string>()
+  const playback = useRef<import("./core/Screen").Playback>(null)
   const categories = useMemo(() => runtime ? byRuntime(data.lanes.flatMap((l) => l.films)) : data.lanes, [runtime, data])
-  const sideFilms = useMemo(() => {
-    const group=categories.find(l=>l.id===lane)
-    return group && group.films.length>3 ? group.films : shelf(categories)
-  }, [categories,lane])
+  // Keep the two sets of toggles independent when switching the grouping menu.
+  const axis = runtime ? 'runtime' : 'genre'
+  const [filters, setFilters] = useState<{genre:number[]; runtime:number[]}>({genre:[], runtime:[]})
+  const selected = filters[axis]
+  function toggleGroup(index:number) {
+    setFilters(previous => {
+      const active = previous[axis]
+      const picked = index < 0 ? [] : active.includes(index)
+        ? active.filter(i => i !== index) : [...active, index]
+      return {...previous, [axis]: picked}
+    })
+  }
+  const all = useMemo(() => shelf(categories), [categories])
+  const mix = useMemo(() => {
+    if (!selected.length) return all
+    const lanes = selected.map(index => categories[index])
+    return lanes.length === 1 ? lanes[0].films : shelf(lanes)
+  }, [selected, categories, all])
   const films = categories.flatMap((l) => l.films)
   const current = films.find((f) => watch(f.video_key) === url.pathname)
+  const sequence = selected.length ? mix : films
+  const following = current ? sequence[(sequence.indexOf(current) + 1) % sequence.length] : undefined
   const [upcoming, setUpcoming] = useState<string[]>([])
   const next = films.find(f => f.video_key === upcoming[0])
   function toggleNext(key: string) {
@@ -346,6 +225,7 @@ export function CinemaApp({ data }: { data: Data }) {
             <Screen
               key={desktop ? 'resident' : stageFilm.video_key}
               film={stageFilm}
+              playback={playback}
               playNext={next?.video_key}
               roomMode={desktop ? roomMode : undefined}
               initialVenue="desert"
@@ -356,10 +236,6 @@ export function CinemaApp({ data }: { data: Data }) {
                   ? ({ open, consent, failed, unload, switchFilm }) =>
                       current && (
                         <>
-                          {open && sideFlow && sideFilms.length > 1 && (
-                            <CinemaFlow key={query + lane} films={sideFilms} current={current} switchFilm={switchFilm}
-                              upcoming={upcoming} toggleNext={toggleNext} />
-                          )}
                           <header className="watchStrip">
                             <a
                               className="back"
@@ -444,7 +320,7 @@ export function CinemaApp({ data }: { data: Data }) {
                                 Side Flow
                               </button>
                             )}
-                            {open && films.length>1 && <button className="skipFilm" onClick={()=>switchFilm(next?.video_key||films[(films.indexOf(current)+1)%films.length].video_key)}>Next</button>}
+                            {open && following && sequence.length>1 && <button className="skipFilm" onClick={()=>switchFilm(next?.video_key || following.video_key)}>Next</button>}
                             <a
                               className="original"
                               href={source(current.video_key)}
@@ -481,13 +357,16 @@ export function CinemaApp({ data }: { data: Data }) {
           </Suspense>
         </section>
       )}
-      {!current && (
-        <>
-          <div ref={holder} className="river">
+      <div ref={holder} className="river" hidden={!!current}>
             <SideStream
-                key={query + (first?.video_key || 'default')}
-                lanes={categories}
-                renderHeader={(group, chooseGroup, actions) => (
+                key={query}
+                current={current?.video_key}
+                sideFlow={sideFlow && roomMode !== '2d'}
+                upcoming={upcoming} toggleNext={toggleNext}
+                switchFilm={key => playback.current?.switchFilm(key)}
+                play={key => playback.current?.play(key)}
+                films={mix} all={all} toggleGroup={toggleGroup}
+                renderHeader={(chooseGroup, actions) => (
                   <header className="top">
                     <a className="brand" href={route} onClick={follow} aria-label="ASITube home">
                       <picture>
@@ -496,20 +375,15 @@ export function CinemaApp({ data }: { data: Data }) {
                       </picture>
                     </a>
                     <BrowseBar runtime={runtime} follow={follow} labels={categories.map(l => l.label)}
-                      group={group} choose={chooseGroup} />
+                      selected={selected} choose={chooseGroup} />
                     <div className="streamTools">{actions}<Fullscreen /></div>
                   </header>
                 )}
                 start={first?.video_key}
                 onSelect={(key) => choose(key, '#2d')}
-                onCinema={(key, lane) => {
-                  setLane(lane)
-                  choose(key, '#drive-in')
-                }}
+                onCinema={key => choose(key, '#drive-in')}
               />
-          </div>
-        </>
-      )}
+      </div>
     </>
   )
 }

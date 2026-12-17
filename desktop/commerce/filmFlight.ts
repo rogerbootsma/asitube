@@ -1,3 +1,4 @@
+import { cardAttention } from '../cinema/avatars/cardAttention'
 // One continuous path per film. A phase of 1 is just beyond the windshield,
 // not the end of the animation. Recycle only at 2, after the rear fade.
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
@@ -45,34 +46,71 @@ export function projectFlight(slot: number, phase: number, hold: number,
   const target = w/2 + side*(frame + wing/2)
   const inside = Math.min(w-size/2-3, Math.max(size/2+3,x))
   const cx = x + hold*(inside + centered*(target-inside) - x)
-  const turn = -.48*Math.atan2(x-w/2,focal)*(1-hold)
-  const tilt = .38*Math.atan2(y-h/2,focal)*(1-hold)
+  // Keep the poster readable as it draws alongside. Ease the perspective
+  // from the approaching card to a nearly camera-facing billboard.
+  const approach = 1 - smooth((phase - .58) / .55)
+  const turn = -(.05 + .22*approach)*Math.atan2(x-w/2,focal)*(1-hold)
+  const tilt = (.04 + .14*approach)*Math.atan2(y-h/2,focal)*(1-hold)
   return {x:cx,y,scale:size/base,turn,tilt,fade,focal}
 }
 
 export function animateFlights(nav: HTMLElement) {
   const camera = nav.closest<HTMLElement>('#root')!.dataset
+  const screen = nav.parentElement!.querySelector<HTMLElement>('.asi-screen')!
   const cards = Array.from(nav.querySelectorAll<HTMLElement>('.filmPass'), tile => ({
     tile, slot:Number(tile.dataset.pass), css:getComputedStyle(tile),
+    target:{key:'',x:0,y:0,secondsLeft:0}, last:0,
   }))
   const navStyle = getComputedStyle(nav)
-  let raf = 0
-  function draw() {
+  let raf = 0, last = 0, wing = 0, top = 0, rows = 0
+  let w = 0, h = 0, movieWidth = 0, movieTop = 0, movieHeight = 0
+  function measure() {
+    w=nav.clientWidth
+    h=nav.clientHeight
+    movieWidth=screen.offsetWidth
+    movieTop=screen.offsetTop
+    movieHeight=screen.offsetHeight
+  }
+  const resize = new ResizeObserver(measure)
+  resize.observe(nav)
+  resize.observe(screen)
+  measure()
+  function draw(now:number) {
     raf = requestAnimationFrame(draw)
-    const w=nav.clientWidth, h=nav.clientHeight
-    if (!w || !h || navStyle.visibility==='hidden') return
-    // Measure the flat movie, never its projected rectangle. Near a side
-    // view one corner can pass behind the eye, making that rectangle huge.
-    const screen=nav.parentElement?.querySelector<HTMLElement>('.asi-screen')
-    if (!screen || !screen.offsetWidth) return
-    const span=(w-screen.offsetWidth)/2, top=screen.offsetTop, rows=screen.offsetHeight
+    cardAttention.passing.length = 0
+    cardAttention.target = undefined
+    if (!w || !h || document.hidden || nav.dataset.off==='true' || navStyle.visibility==='hidden') return
+    const browse = nav.dataset.browse === 'true'
+    const home = browse || !movieWidth
+    const rate = wing ? 1 - Math.exp(-Math.max(0,now-last)/135) : 1
+    last = now
+    // Open space for the screen without resetting any card's position along its path.
+    const blend = (from:number,to:number) => Math.abs(to-from)<.15 ? to : from + (to-from)*rate
+    const previous = wing
+    wing = blend(wing,home ? w*.355 : (w-movieWidth)/2)
+    top = blend(top,home ? 72 : movieTop)
+    rows = blend(rows,home ? .615*h-72 : movieHeight)
     const yaw=Number(camera.filmYaw || 0), pitch=Number(camera.filmPitch || 0)
-    // Read every CSS clock before writing transforms. Hover pauses one
-    // clock, while player focus changes the speed of the whole stream.
     const zoom=Number(camera.filmZoom || 1)
-    const positions = cards.map(({slot,css})=>projectFlight(slot,
-      Number(css.getPropertyValue('--flight')),Number(css.getPropertyValue('--hold')),
-      w,h,span,top,yaw,pitch,zoom,rows))
+    // Read the clocks together before writing transforms. Rotation uses the cabin lens.
+    const positions = cards.map(c=>{
+      const phase = Number(c.css.getPropertyValue('--flight'))
+      const hold = Number(c.css.getPropertyValue('--hold'))
+      if (c.last > 0 && c.last < .72 && phase >= .72) cardAttention.passingSide = c.slot%2 ? 1 : -1
+      c.last = phase
+      const pose = projectFlight(c.slot,phase,hold,w,h,wing,top,yaw,pitch,zoom,rows)
+      if (pose && browse && phase < 1 && pose.fade>.3) {
+        const target = c.target
+        target.key = c.tile.dataset.video!
+        target.x = Math.max(-1,Math.min(1,(pose.x/w-.45)*2.25))
+        target.y = Math.max(-1,Math.min(1,(.46-pose.y/h)*3.2))
+        target.secondsLeft = (1-phase)*25
+        if (hold>.2) cardAttention.target = target
+        else cardAttention.passing.push(target)
+      }
+      return pose
+    })
+    if (previous!==wing) nav.style.setProperty('--margin-width',wing+'px')
     cards.forEach(({tile},i)=>{
       const p=positions[i]
       if (!p) {
@@ -85,6 +123,12 @@ export function animateFlights(nav: HTMLElement) {
       tile.style.visibility='visible'
     })
   }
-  draw()
-  return ()=>cancelAnimationFrame(raf)
+  draw(performance.now())
+  return ()=>{
+    resize.disconnect()
+    cancelAnimationFrame(raf)
+    cardAttention.passing.length=0
+    cardAttention.target=undefined
+    cardAttention.passingSide=undefined
+  }
 }

@@ -32,14 +32,14 @@ try {
       return {
         aligned:row.every(r=>Math.abs((r.top+r.bottom)/2-32)<1),
         clear:brand.right<bar.left&&bar.right<tools.left&&tools.right<=innerWidth&&nav.right<settings.left,
-        footer:nav.top>innerHeight-90&&nav.bottom<=innerHeight&&[...document.querySelectorAll('#siteNav a')].filter(a=>a.offsetWidth).length===5,
+        footer:nav.top>innerHeight-90&&nav.bottom<=innerHeight&&nav.bottom>=innerHeight-8&&[...document.querySelectorAll('#siteNav a')].filter(a=>a.offsetWidth).length===5,
         extra:rail.scrollWidth-rail.clientWidth,
         arrows:document.querySelector('.scrollCategories').offsetWidth>0
       }
     })
     console.log(width,result)
     assert(result.aligned&&result.clear&&result.footer)
-    assert.equal(result.arrows,result.extra>1)
+    assert(result.arrows)
   }
   await snap('narrow')
   await rail.hover()
@@ -81,7 +81,7 @@ try {
   await link('Runtime').waitFor({state:'hidden'})
   await btn('Pause').click()
   await page.locator('[data-slot="0"] button').first().click()
-  await btn('Watch').waitFor()
+  await btn('Play with YouTube').waitFor()
   await page.waitForTimeout(500)
   await snap('pinned')
   assert.deepEqual(errors,[])

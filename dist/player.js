@@ -2,7 +2,7 @@
 (() => {
   if (parent === window) return
   const send = data => parent.postMessage(data, location.origin)
-  let player, id, preview=false, ready=false, started=false
+  let player, id, preview=false, play=false, ready=false, started=false
   const fail=()=>send({id,error:true})
   const timeout=setTimeout(fail,18000)
   window.onYouTubeIframeAPIReady=()=>{
@@ -15,6 +15,7 @@
           clearTimeout(timeout)
           send({id,ready})
           if(preview&&target){target.mute();target.playVideo()}
+          else if(play&&target) target.playVideo()
         },
         onError:fail,
         onStateChange:({data})=>{
@@ -32,6 +33,7 @@
     if(!id){
       id=e.data.film
       preview=e.data.preview===true
+      play=e.data.play===true
       const tag=document.createElement('script')
       tag.src='https://www.youtube.com/iframe_api'
       tag.onerror=fail

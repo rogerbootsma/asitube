@@ -38,8 +38,10 @@ async function setup(width,height,options={}){
           frame.src='https://www.youtube.com/embed/test-pattern'
           document.getElementById(id).replaceWith(frame)
           window.provider=this
-          this.events.onReady()
+          this.events.onReady({target:this})
         }
+        playVideo(){this.playRequests=(this.playRequests||0)+1}
+        mute(){}
         loadVideoById(id){this.id=id}
         getVideoData(){return {video_id:this.id}}
         getCurrentTime(){return 2}

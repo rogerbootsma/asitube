@@ -16,7 +16,7 @@ try{
   await btn('Pause').click()
   await snap('browse')
   await page.locator('[data-slot="0"] button').first().click()
-  await btn('Watch').click()
+  await page.locator('[aria-label^="Film river"]').press('Enter')
   await btn('Load YouTube').waitFor()
   await btn('Driver').click()
   const frog=btn('Tree frog')

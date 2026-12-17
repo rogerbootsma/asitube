@@ -1,6 +1,6 @@
 'use client'
 import { asset } from './assets'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useImperativeHandle, type Ref, useRef, useState, type ReactNode } from 'react'
 import Cinema from '../cinema/Cinema'
 import type { CueSheet, Film, Featured, Venue } from '@contracts'
 import { watch, source } from './links'
@@ -11,7 +11,9 @@ type Player = {
   loadVideoById?(id: string): void
   destroy(): void
 }
+export type Playback = { play: (key:string) => void; switchFilm: (key:string) => void }
 export function Screen({
+  playback,
   film,
   initialVenue,
   cues,
@@ -22,6 +24,7 @@ export function Screen({
   playNext,
   renderControls,
 }: {
+  playback?: Ref<Playback>
   film: Film
   initialVenue: Venue
   cues: boolean
@@ -43,7 +46,7 @@ export function Screen({
     [provider, id] = key.split(':'),
     yt = provider === 'yt'
   const [mode, enter] = useState<'lobby' | '2d' | 'drive-in'>('lobby'),
-    [permission, setPermission] = useState<{ session: string; initialId: string } | null>(null),
+    [permission, setPermission] = useState<{ session: string; initialId: string; play?: boolean } | null>(null),
     [failed, fail] = useState(false)
   const browsing = roomMode === 'browse'
   const open = browsing || (roomMode ?? mode) === 'drive-in'
@@ -100,6 +103,15 @@ export function Screen({
       ? () => switchFilm(playNext) : null
     return () => { ended.current = null }
   })
+  useImperativeHandle(playback, () => ({
+    switchFilm,
+    play(next) {
+      // Only the explicit thumbnail button grants permission, never a URL or history entry.
+      if (!roomNavigation || !browsing || !/^yt:[\w-]{11}$/.test(next)) return
+      setPermission({session: next + '/drive-in', initialId: next.slice(3), play: true})
+      roomNavigation(next)
+    },
+  }))
   function switchFilm(next: string) {
     if (!roomNavigation || next === key) return
     const player = clock.current
@@ -162,7 +174,7 @@ export function Screen({
     frame.allow='autoplay; fullscreen; picture-in-picture; encrypted-media'
     frame.src='/player.html'
     let id=initialId, ms=0, state=-1
-    const send=()=>frame.contentWindow?.postMessage({film:id},location.origin)
+    const send=()=>frame.contentWindow?.postMessage({film:id,play:permission?.play===true},location.origin)
     const timeout=setTimeout(()=>fail(true),18000)
     const player:Player={
       getCurrentTime:()=>ms/1000,

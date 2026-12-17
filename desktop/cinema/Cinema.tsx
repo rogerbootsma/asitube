@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CinemaProps, Cue, Venue } from '../../contracts/types'
 import { useCompanions } from './avatars/Companions'
 import { cueAt, pose } from './cues'
-import { autoEco, type Mode } from './quality'
+import { autoEco, flybyBudget, type Mode } from './quality'
 import { catalog, orbitSize } from './orbits'
 import { Targets, advance } from './Targets'
 import { RoomSettings, moods } from './RoomSettings'
@@ -87,6 +87,15 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
   }, [])
   const [mode, setMode] = useState<Mode>('AUTO')
   const [eco, setEco] = useState(false)
+  const [skyPaused, setSkyPaused] = useState(false)
+  const [flybys, setFlybys] = useState(() => {
+    try { return localStorage.getItem('asi:flybys') !== 'off' } catch { return true }
+  })
+  const autoPaused = skyPaused && flybys && mode === 'AUTO'
+  function toggleFlybys() {
+    setFlybys(!flybys)
+    try { localStorage.setItem('asi:flybys', flybys ? 'off' : 'on') } catch {}
+  }
   const [still, setStill] = useState(false)
   const [viewer, setViewer] = useState(saved[3] !== '0')
   const [studio, setStudio] = useState(false)
@@ -165,6 +174,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
     venue,
     mode,
     still,
+    flybys,
     viewer,
     orbit,
     twilight,
@@ -204,6 +214,8 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
     const steering = { angle: 0, speed: 0 }
     let pollAt = 0,
       sampled: number | null = null
+    const measureFlybys = flybyBudget()
+    let suppressed = false
     let automatic = autoEco(),
       effective = false,
       active: Cue | null = null
@@ -325,6 +337,14 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
       last = now
       if (!reduced) time += Math.min(100, delta) * 0.001
       advance(steering, current.aim, delta, reduced)
+      const suppress = measureFlybys(delta,
+        !document.hidden && !reduced && !lost && !!renderer.current && v === 'desert' &&
+          !current.twilight && !p.children && width > 0 && height > 0,
+        m === 'AUTO' && current.flybys)
+      if (suppress !== suppressed) {
+        suppressed = suppress
+        setSkyPaused(suppress)
+      }
       const low = m === 'ECO' || (m === 'AUTO' && automatic)
       if (effective !== low) {
         effective = low
@@ -411,6 +431,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
           hop: current.companions.hop,
           mouth,
           watching: watching || carFilm,
+          flybys: current.flybys && !suppressed,
           screenTint: carFilm ? current.tint : undefined,
           screenZones: carFilm ? zones : null,
           frameGlow: current.halo*pulse,
@@ -911,6 +932,23 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
               ) : null,
             Settings: (
               <div className="asi-controls">
+                {desert && (
+                  <button type="button" className="skySwitch" role="switch" aria-checked={flybys} data-paused={autoPaused}
+                    aria-label="Planets and suns" onClick={toggleFlybys}
+                    title="Passing planets and suns while browsing in space">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+                      <circle cx="12" cy="12" r="7.5" />
+                      <ellipse cx="12" cy="12" rx="12" ry="3" transform="rotate(-32 12 12)" />
+                    </svg>
+                    Planets &amp; suns
+                    <span aria-hidden="true">{autoPaused ? 'Paused' : flybys ? 'On' : 'Off'}</span>
+                  </button>
+                )}
+                {desert && autoPaused && (
+                  <small role="status" className="skyStatus">
+                    Auto paused these effects for smoother motion. They’ll return when the frame rate stabilizes.
+                  </small>
+                )}
                 {true && desert && !twilight && (
                   <label className="asi-lift cinemaGlow">
                     Cinema Glow <output>{!rimEnabled ? 'Off' : halo==='Soft' ? 'Subtle' : 'Vivid'}</output>

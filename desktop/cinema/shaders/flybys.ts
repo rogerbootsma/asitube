@@ -324,10 +324,11 @@ export function flybys(scene:T.Scene, ring:T.Vector3, road:T.Object3D=scene) {
     if(active) glints(f.t,f.bend,light.cabin)
     ring.setScalar(0)
     light.color.setScalar(0)
+    // The preference affects only the discs and their light. Leave both star fields running.
     for (const i of [0,1,2] as const) {
       const obj=tracks[i]
       obj.visible=false
-      if(!active)continue
+      if(!active || f.flybys === false)continue
       const o=orbitAt(f.t,i)
       if(i===2){
         light.direction.set(o.x,o.y,o.z)

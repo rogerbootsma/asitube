@@ -4,7 +4,7 @@ type Props = {
   runtime: boolean
   follow: (e: MouseEvent<HTMLAnchorElement>) => void
   labels: string[]
-  group: number
+  selected: number[]
   choose: (index: number) => void
 }
 
@@ -30,7 +30,7 @@ function Grouping({runtime, follow}: Pick<Props, 'runtime' | 'follow'>) {
     }
   }, [])
   return (
-    <div className="grouping" ref={menu}
+    <div className="grouping" ref={menu} onWheel={close}
       onPointerEnter={e => {
         if (e.pointerType === 'mouse' && !open) hover.current = window.setTimeout(() => {
           hovered.current = true
@@ -81,69 +81,111 @@ function Grouping({runtime, follow}: Pick<Props, 'runtime' | 'follow'>) {
   )
 }
 
-export default function BrowseBar({runtime, follow, labels, group, choose}: Props) {
+export default function BrowseBar({runtime, follow, labels, selected, choose}: Props) {
+  const bar = useRef<HTMLDivElement>(null)
   const rail = useRef<HTMLDivElement>(null)
-  const [edges, setEdges] = useState({left:false, right:false})
+  const [offset, setOffset] = useState(0)
+  const order = labels.map((_, i) => (i + offset) % labels.length)
+  const motion = useRef(0)
+  function rotate(step: number) {
+    const row = rail.current!
+    const edge = step > 0 ? row.firstElementChild : row.lastElementChild
+    if (!edge || labels.length < 2) return
+    motion.current = step * (edge.getBoundingClientRect().width + 2)
+    setOffset(old => (old + step + labels.length) % labels.length)
+  }
+  useLayoutEffect(() => {
+    const dx = motion.current
+    motion.current = 0
+    if (!dx || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const row = rail.current!
+    const incoming = dx > 0 ? row.lastElementChild : row.firstElementChild
+    for (const button of row.children) {
+      button.animate([
+        {transform:'translateX('+dx+'px)', opacity:button === incoming ? 0 : 1},
+        {transform:'translateX(0)', opacity:1},
+      ], {duration:175, easing:'ease-out'})
+    }
+  }, [offset])
   useLayoutEffect(() => {
     const el = rail.current!
+    const host = bar.current!
+    let delta = 0, last = 0, lastStep = -Infinity
     function measure() {
-      // Measure against the space available without arrows, including after a resize.
-      const overflow = el.scrollWidth > el.parentElement!.clientWidth + 1
-      const left = overflow && el.scrollLeft > 1
-      const right = overflow && el.scrollLeft + el.clientWidth < el.scrollWidth - 1
-      setEdges(old => old.left === left && old.right === right ? old : {left,right})
+      el.dataset.left = String(el.scrollLeft > 1)
+      el.dataset.right = String(el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
     }
     function wheel(event: WheelEvent) {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return
-      if (el.scrollWidth <= el.clientWidth) return
+      if (event.ctrlKey || event.metaKey || (event.target as Element).closest('#grouping-options')) return
+      const value = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
+      if (!value) return
       event.preventDefault()
       const unit = event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? el.clientWidth : 1
-      el.scrollLeft += event.deltaY * unit
+      if (el.scrollWidth > el.clientWidth + 1) {
+        el.scrollLeft += value * unit
+        return
+      }
+      // When all labels fit, rotate them without changing the selected filter.
+      // Accumulate small trackpad events but ignore the momentum after a notch.
+      const now = performance.now()
+      if (now - last > 180 || Math.sign(value) !== Math.sign(delta)) delta = 0
+      last = now
+      delta += value * unit
+      if (Math.abs(delta) >= 36 && now - lastStep >= 165) {
+        rotate(Math.sign(delta))
+        lastStep = now
+        delta = 0
+      }
     }
     const size = new ResizeObserver(measure)
     size.observe(el)
-    size.observe(el.parentElement!)
     for (const button of el.children) size.observe(button)
     el.addEventListener('scroll', measure)
-    el.addEventListener('wheel', wheel, {passive:false})
+    host.addEventListener('wheel', wheel, {passive:false})
     measure()
     return () => {
       size.disconnect()
       el.removeEventListener('scroll', measure)
-      el.removeEventListener('wheel', wheel)
+      host.removeEventListener('wheel', wheel)
     }
   }, [labels.length])
   function arrow(direction: number) {
     const back = direction < 0
     return <button type="button" className="scrollCategories" aria-label={back ? 'Scroll left' : 'Scroll right'}
-      disabled={back ? !edges.left : !edges.right}
       onClick={() => {
         const el = rail.current!
-        el.scrollBy({left: direction * el.clientWidth * .72, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'})
+        const end = el.scrollWidth - el.clientWidth
+        if (end <= 1) return rotate(direction)
+        const left = back && el.scrollLeft <= 1 ? end : !back && el.scrollLeft >= end - 1 ? 0 :
+          el.scrollLeft + direction * el.clientWidth * .72
+        el.scrollTo({left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'})
       }}>
       <svg aria-hidden="true" viewBox="0 0 16 16"><path d={back ? 'm10 3-5 5 5 5' : 'm6 3 5 5-5 5'}/></svg>
     </button>
   }
   return (
-    <div className="browseBar" role="group" aria-label="Group films">
+    <div className="browseBar" ref={bar} role="group" aria-label="Group films"
+      onKeyDown={e => {
+        const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button[aria-pressed]'))
+        const index = buttons.indexOf(e.target as HTMLButtonElement)
+        if (index < 0) return
+        const next = {ArrowLeft:index-1, ArrowRight:index+1, Home:0, End:buttons.length-1}[e.key]
+        if (next === undefined) return
+        e.preventDefault()
+        buttons[next]?.focus()
+      }}>
       <Grouping runtime={runtime} follow={follow}/>
-      <div className="categoryWindow" data-overflow={edges.left || edges.right}>
+      <button type="button" className="allFilms" aria-pressed={!selected.length}
+        onClick={() => {setOffset(0); rail.current!.scrollLeft = 0; choose(-1)}}>All</button>
+      <div className="categoryWindow">
         {arrow(-1)}
-        <div className="categories" ref={rail} role="group" aria-label={runtime ? 'Runtime ranges' : 'Film genres'}
-          onKeyDown={e => {
-            const buttons = Array.from(e.currentTarget.querySelectorAll('button'))
-            const index = buttons.indexOf(e.target as HTMLButtonElement)
-            const next = {ArrowLeft:index-1, ArrowRight:index+1, Home:0, End:buttons.length-1}[e.key]
-            if (next === undefined) return
-            e.preventDefault()
-            buttons[next]?.focus()
-          }}>
-          {['All', ...labels].map((name, i) => (
-            <button type="button" key={name} aria-pressed={group === i - 1}
+        <div className="categories" ref={rail} role="group" aria-label={runtime ? 'Runtime ranges' : 'Film genres'} aria-description="Select one or more. Choose All to reset.">
+          {order.map(i => (
+            <button type="button" key={labels[i]} aria-pressed={selected.includes(i)}
               onClick={e => {
                 e.currentTarget.scrollIntoView({block:'nearest',inline:'nearest'})
-                choose(i - 1)
-              }}>{name}</button>
+                choose(i)
+              }}>{labels[i]}</button>
           ))}
         </div>
         {arrow(1)}

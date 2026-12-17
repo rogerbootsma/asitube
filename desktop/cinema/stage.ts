@@ -17,6 +17,7 @@ export type Frame = {
   mouth?: number
   actorReady?: (name: string, ok: boolean) => void
   watching?: boolean
+  flybys?: boolean
   screenTint?: number
   screenZones?: Float32Array | null
   expanded?: boolean
