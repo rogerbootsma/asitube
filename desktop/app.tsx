@@ -22,7 +22,10 @@ type Item = {
 type Lane = { label: string; id: string; films: Item[] }
 type Data = { scope: string; title: string; lanes: Lane[] }
 const channel=(id:string)=>id.startsWith('@')?'https://www.youtube.com/'+id:'https://www.youtube.com/channel/'+id
-const route = '/@ASITube/flow/'
+const route = '/'
+function readPage() {
+  return {url: new URL(location.href), resume: history.state?.resume as string | undefined}
+}
 const desktop = true
 function Fullscreen() {
   const [full, update] = useState(!!document.fullscreenElement)
@@ -242,22 +245,21 @@ function CinemaFlow({ films, current, switchFilm, upcoming, toggleNext }: {
 }
 export function CinemaApp({ data }: { data: Data }) {
   // Keep the fullscreen document alive when switching lanes or opening a screen.
-  const [url, setUrl] = useState(() => new URL(location.href))
+  const [{url, resume}, setPage] = useState(readPage)
   const hash = url.hash
   const runtime = url.searchParams.get('by') === 'runtime'
   const query = runtime ? '?by=runtime' : ''
   const collection = route + query
   const link = (f: Item) => watch(f.video_key) + query
-  const jump = (f: Item) => collection + '#film-' + f.video_key
-  function navigate(path: string) {
+  function navigate(path: string, focusFilm?: string) {
     if (!desktop) return location.assign(path)
-    history.pushState(null, '', path)
-    setUrl(new URL(location.href))
+    history.pushState(focusFilm ? {resume: focusFilm} : null, '', path)
+    setPage(readPage())
   }
-  function follow(e: MouseEvent<HTMLAnchorElement>) {
+  function follow(e: MouseEvent<HTMLAnchorElement>, focusFilm?: string) {
     if (!desktop || e.button !== 0 || e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return
     e.preventDefault()
-    navigate(e.currentTarget.href)
+    navigate(e.currentTarget.href, focusFilm)
   }
   const holder = useRef<HTMLDivElement>(null)
   const [sideFlow, setSideFlow] = useState(() => {
@@ -280,34 +282,18 @@ export function CinemaApp({ data }: { data: Data }) {
     setUpcoming(list => !current ? [] : list.includes(current.video_key)
       ? list.filter(k => k !== current.video_key) : list)
   }, [current?.video_key])
-  const first = films.find((f) => hash === '#film-' + f.video_key)
+  const first = films.find((f) => f.video_key === resume || hash === '#film-' + f.video_key)
   const stageFilm = current || (desktop ? first || films[0] : undefined)
   const roomMode = !current ? 'browse' : hash === '#2d' ? '2d' : 'drive-in'
-  const lanes = rotate(
-    categories,
-    categories.findIndex((l) => l.films.includes(first!)),
-  ).map((l) => ({
-    ...l,
-    axis: runtime ? 'custom' as const : 'genre' as const,
-    films: rotate(l.films, l.films.indexOf(first!)),
-  }))
-  const flow = {
-    scope: data.scope,
-    title: data.title,
-    source: 'curated' as const,
-    sponsor: null,
-    handle: '@ASITube',
-    lanes,
-  }
   function choose(key: string, mode: string) {
     const film = films.find((f) => f.video_key === key)
     if (!film) return
-    if (!current) history.replaceState(null, '', jump(film))
+    if (!current) history.replaceState({resume: key}, '', collection)
     navigate(link(film) + mode)
   }
   useEffect(() => {
     function change() {
-      setUrl(new URL(location.href))
+      setPage(readPage())
     }
     window.addEventListener('hashchange', change)
     if (desktop) window.addEventListener('popstate', change)
@@ -354,8 +340,8 @@ export function CinemaApp({ data }: { data: Data }) {
           </a>
           {!desktop && <span className="local">Local review</span>}
           {current ? (
-            <a className="back" href={jump(current)}>
-              ← Back to Flow
+            <a className="back" href={collection}>
+              ← Back to homepage
             </a>
           ) : (
             <>
@@ -364,14 +350,14 @@ export function CinemaApp({ data }: { data: Data }) {
                 <a
                   aria-current={!runtime ? 'page' : undefined}
                   onClick={follow}
-                  href={route + (first ? hash : '')}
+                  href={route}
                 >
                   Genre
                 </a>
                 <a
                   aria-current={runtime ? 'page' : undefined}
                   onClick={follow}
-                  href={route + '?by=runtime' + (first ? hash : '')}
+                  href={route + '?by=runtime'}
                 >
                   Runtime
                 </a>
@@ -420,10 +406,10 @@ export function CinemaApp({ data }: { data: Data }) {
                           <header className="watchStrip">
                             <a
                               className="back"
-                              aria-label="Back to Flow"
-                              title="Back to Flow"
-                              href={jump(current)}
-                              onClick={follow}
+                              aria-label="Back to homepage"
+                              title="Back to homepage"
+                              href={collection}
+                              onClick={e => follow(e, current.video_key)}
                             >
                               <svg
                                 aria-hidden="true"
@@ -438,7 +424,7 @@ export function CinemaApp({ data }: { data: Data }) {
                               >
                                 <path d="M20 12H4m7-7-7 7 7 7" />
                               </svg>
-                              <span>Flow</span>
+                              <span>Home</span>
                             </a>
                             <div className="filmLabel">
                               {failed ? (

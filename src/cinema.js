@@ -138,9 +138,9 @@ function unload(){
   lighting()
 }
 function route(){
-  const url=watch?new URL('watch/yt/'+current().id+'/#drive-in',root):new URL('@ASITube/flow/',root)
+  const url=watch?new URL('watch/yt/'+current().id+'/#drive-in',root):new URL('/',root)
   url.search=location.search
-  history.replaceState(null,'',url)
+  history.replaceState(watch?null:{resume:'yt:'+current().id},'',url)
 }
 function enter(){
   cruising=false
@@ -155,7 +155,7 @@ function enter(){
 }
 function select(f,open=false){
   if(f!==current()){
-    if(frame&&!ready)return notice('Player is loading. Try again or return to Flow.')
+    if(frame&&!ready)return notice('Player is loading. Try again or return home.')
     index=films.indexOf(f)
     resetPicture()
     if(frame)sendFilm()
@@ -387,8 +387,8 @@ function animate(now){
 }
 const deep=films.find(f=>location.pathname==='/watch/yt/'+f.id+'/')
 if(deep){index=films.indexOf(deep);watch=true}
-else if(location.hash.startsWith('#film-yt:')){
-  const selected=films.findIndex(f=>location.hash==='#film-yt:'+f.id)
+else if(history.state?.resume){
+  const selected=films.findIndex(f=>history.state.resume==='yt:'+f.id)
   if(selected!==-1){index=selected;cruising=false}
 }
 refresh()

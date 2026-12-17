@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; connect-src 'self' https://asitube-assets.pages.dev; media-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#050915">
 <title>ASITube — Video Flow</title>
-<meta name="description" content="Ride through space and explore AI films across six genres in ASITube’s free drive-in cinema.">
+<meta name="description" content="Ride through space and explore AI films and futurism in ASITube’s free drive-in cinema.">
 <meta property="og:image" content="https://asitube.com/brand/social-card-1200x630.png">
 <link rel="canonical" href="https://asitube.com/">
 <link rel="icon" href="/mark.svg">
@@ -15,7 +15,7 @@
 </head><body>
 <canvas id="car" tabindex="0" aria-label="Look around. Drag or use arrows. Home centres, End looks back."></canvas>
 <header>
-<a class="brand" href="/about.html"><img src="/mark.svg" width="38" height="38" alt="">ASITube</a>
+<a class="brand" href="/"><img src="/mark.svg" width="38" height="38" alt="">ASITube</a>
 <nav class="pill" aria-label="Cinema view"><button id="flow">Video Flow</button><button id="flat">Free 2D</button></nav>
 <div class="pill"><button id="library">My list</button><button id="motion">Pause</button><button id="fullscreen" title="Fullscreen" aria-label="Fullscreen">⛶</button></div>
 </header>
@@ -33,14 +33,14 @@
 <div id="permission">
 <small>YOUTUBE PLAYER</small>
 <h2 id="chosen"></h2>
-<p>Allow Google to load the YouTube player for this session, including queued films? Google receives viewing and device data and may use cookies. Back to Flow ends the session. <a target="_blank" rel="noopener" href="/privacy.html">Privacy</a> · <a target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/t/terms">YouTube terms</a></p>
+<p>Allow Google to load the YouTube player for this session, including queued films? Google receives viewing and device data and may use cookies. Returning home ends the session. <a target="_blank" rel="noopener" href="/privacy.html">Privacy</a> · <a target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/t/terms">YouTube terms</a></p>
 <div class="actions"><button id="allow" class="primary">Load YouTube</button><button id="decline">Cancel</button></div>
 </div>
 <div id="embed" hidden></div>
 <div class="filmHalo" hidden><div class="biasLight"></div></div><div class="filmSpill" hidden></div>
 </section>
 <div id="transport" class="pill" hidden>
-<button id="back">← Back to Flow</button><button id="next">Next ▸</button>
+<button id="back">← Home</button><button id="next">Next ▸</button>
 <a id="source" href="https://www.youtube.com/@ASI-Tube" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
 <button id="rim" aria-pressed="true">Rim Lights</button>
 </div>

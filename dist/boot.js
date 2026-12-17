@@ -1,5 +1,12 @@
 // The mobile path never downloads the desktop renderer or React.
 (() => {
+  // Keep old bookmarks working without the former channel path in the address bar.
+  if(['/','/index.html','/@ASITube/flow/','/@ASITube/flow/index.html'].includes(location.pathname)){
+    const film=location.hash.match(/^#film-(yt:[\w-]{11})$/)
+    if(location.pathname!=='/'||film){
+      history.replaceState(film?{resume:film[1]}:history.state,'','/'+location.search+(film?'':location.hash))
+    }
+  }
   const params=new URLSearchParams(location.search)
   if(/^#(worlds|studios|branching|vision|follow|contact|hero-title|enquiry-form|world|motion|.+-title)$/.test(location.hash)){
     location.replace('/about.html'+location.search+location.hash)

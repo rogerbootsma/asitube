@@ -31,7 +31,7 @@ console.log(`Validated ${files.filter(x=>x.endsWith('.html')).length} pages, ${r
 // GitHub Pages publishes every file in dist. Keep this explicit, including watch IDs.
 const catalog=JSON.parse(await readFile('src/catalog.json','utf8'));
 const ids=catalog.map(f=>f.id);
-if(ids.length!==64||new Set(ids).size!==64||createHash('sha256').update(JSON.stringify(catalog)).digest('hex')!=='2f24378769e688075c3e844e4250b70b95d0491473b0e6dab475953552b7c0e1')throw Error('Review public catalog changes');
+if(ids.length!==64||new Set(ids).size!==64||createHash('sha256').update(JSON.stringify(catalog)).digest('hex')!=='34ab69a401568ba502ac9fd0254a6ba92137b6f9b12133cb2de5031eef34e6d7')throw Error('Review public catalog changes');
 const photos=ids.flatMap(id=>['thumbnails/'+id+'.jpg','thumbnails/'+id+'-large.jpg']);
 for(const photo of photos)checkThumbnail(await readFile(resolve(root,photo)));
 const allow=new Set([

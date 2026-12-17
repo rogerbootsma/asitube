@@ -59,8 +59,8 @@
   {"id":"GvYCLc1GVFc","title":"DUSTBOUND: The Escaped Beast | Epic Sci-Fi Western short film (4K Ultra HD) Part 1","creator":"NYTHERYA","channel":"UC8w8d0BJJ6G3jDng_y23EnQ","theme":"Adventure & Survival","lane":"adventure","time":"7:48","color":"#8bd2fd"},
   {"id":"etudP5ekAYo","title":"WILD HEART | Can She Save the Last Giant? / AI Fantasy | Epic Adventure | Full Movie | 4K","creator":"Auralore Films","channel":"UCE458daII6Wk4deKqlL_ljA","theme":"Adventure & Survival","lane":"adventure","time":"70:57","color":"#ea8c55"},
   {"id":"BxCtEFsBlbI","title":"rEVOLUTION","creator":"Invictara Studio","channel":"UCw4OCeQhe9NKMg8bP5Ri-bg","theme":"Adventure & Survival","lane":"adventure","time":"27:36","color":"#fe698a"},
-  {"id":"zvCGd6u0JoM","title":"AI and Economic Collapse","theme":"Economy","time":"10:24","color":"#ff8b57","creator":"ASI Tube","channel":"@ASI-Tube","lane":"asi-tube"},
-  {"id":"82TOI8KZ9nc","title":"China After AGI: 12 Months of the Robot Takeover","theme":"Robotics","time":"11:43","color":"#ec5063","creator":"ASI Tube","channel":"@ASI-Tube","lane":"asi-tube"},
-  {"id":"5YuwpeFk_mw","title":"When Superintelligence Outgrows “Artificial” (ASI vs SI)","theme":"Intelligence","time":"6:20","color":"#73dfed","creator":"ASI Tube","channel":"@ASI-Tube","lane":"asi-tube"},
-  {"id":"0NdOPTZ0Yy4","title":"Six Months After the AI Singularity","theme":"Futures","time":"14:10","color":"#bb90ff","creator":"ASI Tube","channel":"@ASI-Tube","lane":"asi-tube"}
+  {"id":"zvCGd6u0JoM","title":"AI and Economic Collapse","theme":"AI & Futurism","time":"10:24","color":"#ff8b57","creator":"ASI Tube","channel":"@ASI-Tube","lane":"ai-futurism"},
+  {"id":"82TOI8KZ9nc","title":"China After AGI: 12 Months of the Robot Takeover","theme":"AI & Futurism","time":"11:43","color":"#ec5063","creator":"ASI Tube","channel":"@ASI-Tube","lane":"ai-futurism"},
+  {"id":"5YuwpeFk_mw","title":"When Superintelligence Outgrows “Artificial” (ASI vs SI)","theme":"AI & Futurism","time":"6:20","color":"#73dfed","creator":"ASI Tube","channel":"@ASI-Tube","lane":"ai-futurism"},
+  {"id":"0NdOPTZ0Yy4","title":"Six Months After the AI Singularity","theme":"AI & Futurism","time":"14:10","color":"#bb90ff","creator":"ASI Tube","channel":"@ASI-Tube","lane":"ai-futurism"}
 ]

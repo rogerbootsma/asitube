@@ -13,7 +13,7 @@ function channel(){
         genre:film.theme,
       }
     })
-    return {id,label:id==='asi-tube'?'ASI Tube':entries[0].genre,films:entries,axis:'genre' as const}
+    return {id,label:entries[0].genre,films:entries,axis:'genre' as const}
   })
   return {scope:'channel',title:'AI Film Night',lanes}
 }

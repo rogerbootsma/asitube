@@ -4,7 +4,7 @@
 
 ## Delivery
 
-GitHub Pages publishes the checked-in dist directory after validation on main. The homepage, /@ASITube/flow/ and 64 /watch/yt/ID/ pages start the static application. /about.html retains the original vision, contact form and links. The main domain, CNAME, redirect site and workflow stay unchanged.
+GitHub Pages publishes the checked-in dist directory after validation on main. The cinema opens at /. The former /@ASITube/flow/ path opens the same homepage and normalizes to / while preserving bookmarked selections. Home uses browser history state to bring back the last film. The 64 /watch/yt/ID/ URLs still open individual films. /about.html retains the original vision, contact form and links. The main domain, CNAME, redirect site and workflow stay unchanged.
 
 Cloudflare Pages project asitube-assets serves one content-addressed scene package. It contains the adapted Wire Wheels Club Eldorado and VFXGrace tiger, German shepherd, monkey, gorilla and tree frog. The site owner confirmed commercial website use of the five animals and written permission for web distribution of the car. Only the six runtime conversions enter the custom multiplexed format. Keep the original models, private modules, speech recordings and project files out of both deployments.
 
@@ -12,11 +12,11 @@ The desktop application requests the package without a referrer or credentials a
 
 ## Public selection and differences from the workstation
 
-The owner approved 60 YouTube selections, ten per genre in the original six lanes. The later 160-film working list is outside this release. The final lane keeps four films from the public [ASI Tube channel](https://www.youtube.com/@ASI-Tube/videos). src/catalog.json contains the release metadata and display options. Maintain titles, credits, YouTube IDs, channel links, durations and genres there. Review changes before updating the catalog digest in validate.mjs. Remove retired watch routes before rebuilding.
+The owner approved 60 YouTube selections, ten per genre in the original six lanes. The later 160-film working list is outside this release. The AI & Futurism category contains four films from the public [ASI Tube channel](https://www.youtube.com/@ASI-Tube/videos). src/catalog.json contains the release metadata and display options. Maintain titles, credits, YouTube IDs, channel links, durations and genres there. Review changes before updating the catalog digest in validate.mjs. Remove retired watch routes before rebuilding.
 
 The release job fetches the original public YouTube JPEGs by video ID on each deployment and weekly. The website serves these images from /thumbnails/ for browsing without any direct YouTube requests by visitors. Only the player requires a separate click. If thumbnail validation fails, the previous release stays online. Film details use the released metadata. Production voices use on-device English speech synthesis where available. Imported SRT files remain in memory. Desktop includes the three venues, seated cast, camera and lighting controls. Narrow screens, touch, reduced motion, low-power devices and browsers without WebGL2 start the lighter client. It has a flat player, optional procedural cabin and separate saves. Use /?lite=1 to opt into that client.
 
-Browsing uses no YouTube resources. A separate local page loads the YouTube API only when requested. A failed embed can be skipped with Next or opened directly on YouTube. Metadata checks succeeded for all 64 entries. THE CORE was unavailable during unsigned Chrome playback on desktop and mobile. Availability can vary by visitor. Returning to Flow removes the player. Picture-driven rim lighting uses two masked backdrop filters. Optional cabin reflection matching asks separately for tab capture.
+Browsing uses no YouTube resources. A separate local page loads the YouTube API only when requested. A failed embed can be skipped with Next or opened directly on YouTube. Metadata checks succeeded for all 64 entries. THE CORE was unavailable during unsigned Chrome playback on desktop and mobile. Availability can vary by visitor. Returning home removes the player. Picture-driven rim lighting uses two masked backdrop filters. Optional cabin reflection matching asks separately for tab capture.
 
 ## Build and verification
 
