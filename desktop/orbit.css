@@ -21,8 +21,29 @@ body:has(.river) {
   }
 }
 /* Fade the upper exits into the sky below the header. */
-.river [data-spatial='true'] [aria-label^='Film river'] {
+.river [data-spatial='true'] [aria-label^='Film river'] > :first-child {
   mask-image: linear-gradient(transparent, black min(10vh, 85px));
+  z-index: 1;
+}
+/* Share the stage's paint order with the selected film. The navigation
+   dock and dialogs remain above the glass and upholstery. */
+#root .watch[data-room='browse'] .asi-cinema,
+#root .watch[data-room='browse'] .river > [data-spatial='true'] {
+  isolation: auto;
+}
+#root .watch[data-room='browse'] > .river:has([data-spatial='true']) {
+  position: absolute;
+  z-index: auto;
+}
+#root .watch[data-room='browse'] > .river:has([data-spatial='false']) {
+  z-index: 5;
+}
+.asi-view .cabinLayer {
+  pointer-events: none;
+  z-index: 2;
+}
+.asi-view .cabinLayer[hidden] {
+  display: none;
 }
 @media (min-width: 2100px) {
   :root[data-rc2-desktop] .brand {

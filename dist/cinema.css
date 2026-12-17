@@ -24,6 +24,9 @@ header nav{position:absolute;left:50%;transform:translateX(-50%)}
 #fullscreen{font-size:19px;padding:5px 12px}
 #car,#stream{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 #car:active{cursor:grabbing}
+.cabinLayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+.flat .cabinLayer{display:none}
+body:not(.flat) #screen{z-index:4}
 #car:focus{outline-offset:-3px}
 #stream{pointer-events:none;overflow:hidden}
 #stream[inert]{opacity:0}

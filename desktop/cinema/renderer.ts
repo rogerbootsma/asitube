@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { createDraw } from './draw'
+import { cabinLayers } from '../../src/cabinLayers'
 import type { Venue } from '../../contracts/types'
 import { Cosmos } from './venues/Cosmos'
 import { Desert } from './venues/Desert'
@@ -9,12 +10,12 @@ import { pixelRatio } from './quality'
 
 export function start(canvas: HTMLCanvasElement, ready = () => {}) {
   const context = canvas.getContext('webgl2', {
-    alpha: false,
+    alpha: true,
     antialias: true,
     powerPreference: 'default',
   })
   if (!context) throw Error('WebGL2 unavailable')
-  const renderer = createDraw(context)
+  const renderer = cabinLayers(canvas, context, createDraw)
   const camera = new T.PerspectiveCamera(60, 1, 0.05, 280)
   const cache: Partial<Record<Venue, Stage>> = {}
   let current: Stage | undefined

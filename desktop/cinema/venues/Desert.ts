@@ -60,6 +60,9 @@ export function Desert(ready = () => {}): Stage {
         return
       }
       if (car) {
+        car.root.userData.cabinLayer = true
+        if (route?.road) route.road.userData.cabinLayer = false
+        scene.userData.hasCabin = true
         scene.add(car.root)
         scene.name = 'eldorado'
         interior = car.update
@@ -73,8 +76,12 @@ export function Desert(ready = () => {}): Stage {
       ready()
     })
   function installClassic() {
-    const guest = passenger(scene, trim),
-      classic = cockpit(scene, trim)
+    const cabin = new T.Scene()
+    cabin.userData.cabinLayer = true
+    scene.userData.hasCabin = true
+    scene.add(cabin)
+    const guest = passenger(cabin, trim),
+      classic = cockpit(cabin, trim)
     scene.name = 'starlight'
     interior = (f) => {
       classic(f)

@@ -7,7 +7,7 @@ const options={bundle:true,format:'iife',jsx:'automatic',minify:true,target:'es2
 for(const [file,entry] of [['scene','cinema/renderer.ts'],['flow','entry.tsx']]){
   const result=await build({...options,entryPoints:['desktop/'+entry],outfile:'dist/'+file+'.js',globalName:file==='scene'?'ASIScene':undefined})
   for(const path of Object.keys(result.metafile.inputs)){
-    if(!/^(desktop\/|src\/(art\.js|catalog\.json|playbackMenus\.ts)$|node_modules\/(three|react|react-dom|scheduler)\/)/.test(path)||/\.private\.|localCabin|localCast\/|^private\//.test(path))throw Error(path)
+    if(!/^(desktop\/|src\/(art\.js|catalog\.json|playbackMenus\.ts|cabinLayers\.ts)$|node_modules\/(three|react|react-dom|scheduler)\/)/.test(path)||/\.private\.|localCabin|localCast\/|^private\//.test(path))throw Error(path)
   }
   for(const output of result.outputFiles){
     const size=gzipSync(output.contents,{level:9}).length

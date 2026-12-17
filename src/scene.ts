@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {room} from './stage'
 import {createDraw} from './draw'
+import {cabinLayers} from './cabinLayers'
 import {highway} from './shaders/highway'
 import {cockpit} from './venues/Cockpit'
 import {passenger} from './avatars/Passenger'
@@ -9,16 +10,18 @@ import {pixelRatio} from './quality'
 import {pose} from './cues'
 
 export function start(canvas: HTMLCanvasElement) {
-  const gl=canvas.getContext('webgl2',{alpha:false,antialias:true})
+  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true})
   if (!gl) throw Error('WebGL2 unavailable')
-  const renderer=createDraw(gl)
+  const renderer=cabinLayers(canvas,gl,createDraw)
   const camera=new T.PerspectiveCamera(60,1,.035,280)
   const {scene,trim}=room(0x9baccf,0xffd5a5,false)
   const cabin=new T.Scene()
+  cabin.userData.cabinLayer=true
+  scene.userData.hasCabin=true
   scene.add(cabin)
   const road=highway(scene), driver=cockpit(cabin,trim), guest=passenger(cabin,trim)
   canvas.dataset.cabin='starlight'
-  return (v,w,h,t,eco,reduced,watching,zones,ms,cue)=>{
+  const frame=(v,w,h,t,eco,reduced,watching,zones,ms,cue)=>{
     const ratio=pixelRatio(eco,w*h)
     if (canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio)){
       canvas.width=Math.floor(w*ratio)
@@ -44,4 +47,5 @@ export function start(canvas: HTMLCanvasElement) {
     road.update(f)
     renderer.render(scene,camera,ratio)
   }
+  return Object.assign(frame,{dispose:renderer.dispose})
 }

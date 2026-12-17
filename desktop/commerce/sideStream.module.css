@@ -156,6 +156,13 @@
 .center[data-pinned='true'] {
   border-color: var(--ink);
 }
+/* Leave the action row above the windshield in the forward view. */
+@media (min-width: 760px) and (min-height: 650px) {
+  .shell[data-in-car='true'] .center {
+    max-height: max(250px, calc(49dvh - max(72px, 9dvh)));
+    width: clamp(320px, min(29vw, 48dvh), 760px);
+  }
+}
 .shell [data-hidden='true'] {
   opacity: 0;
   visibility: hidden;

@@ -361,13 +361,14 @@ export function createDraw(gl: WebGL2RenderingContext) {
   gl.enable(gl.DEPTH_TEST)
   gl.depthFunc(gl.LEQUAL)
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE)
-  function render(scene: T.Scene, camera: T.PerspectiveCamera, ratio: number) {
+  function render(scene: T.Scene, camera: T.PerspectiveCamera, ratio: number,
+    include?: (node: T.Object3D) => boolean, matricesReady = false) {
     if (!rooms.has(scene)) rooms.set(scene, storage(gl))
     const gpu = rooms.get(scene)!
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
     gl.depthMask(true)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-    scene.updateMatrixWorld()
+    if (!matricesReady) scene.updateMatrixWorld()
     const pass = scene.userData.flyby
     if(pass) solar.copy(pass.direction).transformDirection(scene.matrixWorld)
     if(pass) right.set(1,0,0).transformDirection(scene.matrixWorld)
@@ -377,7 +378,7 @@ export function createDraw(gl: WebGL2RenderingContext) {
     objects.length = 0
     scene.traverseVisible((obj) => {
       if (obj instanceof T.Mesh || obj instanceof T.Points) {
-        if (!obj.frustumCulled || frustum.intersectsObject(obj)) objects.push(obj)
+        if ((!include || include(obj)) && (!obj.frustumCulled || frustum.intersectsObject(obj))) objects.push(obj)
       } else if (obj instanceof T.DirectionalLight) sun = obj
       else if (obj instanceof T.HemisphereLight) hemi = obj
       else if (obj instanceof T.PointLight) lamp = obj
@@ -528,9 +529,10 @@ export function createDraw(gl: WebGL2RenderingContext) {
       else gl.enable(gl.CULL_FACE)
       if (mat.transparent) {
         gl.enable(gl.BLEND)
-        gl.blendFunc(
+        gl.blendFuncSeparate(
           gl.SRC_ALPHA,
           mat.blending === T.AdditiveBlending ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA,
+          gl.ONE, gl.ONE_MINUS_SRC_ALPHA,
         )
       } else gl.disable(gl.BLEND)
       gl.depthMask(mat.depthWrite)

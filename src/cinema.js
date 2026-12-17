@@ -277,6 +277,7 @@ on('show',()=>{cruising=false;center();layout()})
 on('flat',()=>{flat=true;center();layout()})
 on('flow',()=>{flat=false;center();layout()})
 function fallback(){
+  draw?.dispose()
   failed=true;flat=true;draw=null;lastStill=null;center();layout()
   notice('3D unavailable. Continue in Free 2D.')
 }
