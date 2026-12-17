@@ -227,6 +227,7 @@ export function CinemaApp({ data }: { data: Data }) {
               film={stageFilm}
               playback={playback}
               playNext={next?.video_key}
+              onCloseScreen={desktop && current ? () => navigate(collection, current.video_key) : undefined}
               roomMode={desktop ? roomMode : undefined}
               initialVenue="desert"
               cues={false}

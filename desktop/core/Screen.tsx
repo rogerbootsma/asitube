@@ -22,6 +22,7 @@ export function Screen({
   screenPalette,
   roomNavigation,
   playNext,
+  onCloseScreen,
   renderControls,
 }: {
   playback?: Ref<Playback>
@@ -34,6 +35,7 @@ export function Screen({
   screenPalette?: Float32Array
   roomNavigation?: (key: string) => void
   playNext?: string
+  onCloseScreen?: () => void
   renderControls?: (state: {
     open: boolean
     consent: boolean
@@ -279,7 +281,21 @@ export function Screen({
           playing={() => clock.current?.getPlayerState() === 1}
           cueSheet={sheet}
         >
-          {playerView}
+          {playerView && onCloseScreen ? (
+            <>
+              {playerView}
+              <div className="screenCorner">
+                <button type="button" className="closeScreen"
+                  aria-label="Close video and return to stream" title="Return to stream"
+                  onClick={onCloseScreen}>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    strokeWidth="2" strokeLinecap="round">
+                    <path d="M6 6l12 12M18 6 6 18"/>
+                  </svg>
+                </button>
+              </div>
+            </>
+          ) : playerView}
         </Cinema>
       ) : (
         <div className="plainScreen">{playerView}</div>
