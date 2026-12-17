@@ -2,6 +2,7 @@ import {createRoot} from 'react-dom/client'
 import {CinemaApp} from './app'
 import films from '../src/catalog.json'
 import './orbit.css'
+import './browse.css'
 
 function channel(){
   const lanes=[...new Set(films.map(f=>f.lane))].map(id=>{

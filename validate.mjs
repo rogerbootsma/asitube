@@ -11,9 +11,11 @@ for(const file of files){
   if(!file.endsWith('.html'))continue;
   const html=await readFile(resolve(root,file),'utf8');
   if(!html.includes('name="viewport"'))throw Error(`Missing viewport: ${file}`);
-  for(const match of html.matchAll(/(?:href|src)="([^"]+)"/g)){
+  if(file!=='player.html'&&['/favicon.ico?v=asit04','/art/asitube/icon-96.png','/art/asitube/apple-touch-icon.png','/site.webmanifest'].some(path=>!html.includes('href="'+path+'"')))throw Error('Missing ASIT-04 metadata in '+file);
+  for(const match of html.matchAll(/(?:href|src|srcset)="([^"]+)"/g)){
     const link=match[1];if(/^(https?:|mailto:|tel:|data:)/.test(link))continue;
-    const [path,hash]=link.split('#');
+    const [resource,hash]=link.split('#');
+    const path=resource.split('?')[0];
     const base=path.startsWith('/')?root:dirname(resolve(root,file));
     const local=path.replace(/^\//,'');
     const target=path?resolve(base,path.endsWith('/')?local+'index.html':local):resolve(root,file);
@@ -34,7 +36,23 @@ const ids=catalog.map(f=>f.id);
 if(ids.length!==64||new Set(ids).size!==64||createHash('sha256').update(JSON.stringify(catalog)).digest('hex')!=='34ab69a401568ba502ac9fd0254a6ba92137b6f9b12133cb2de5031eef34e6d7')throw Error('Review public catalog changes');
 const photos=ids.flatMap(id=>['thumbnails/'+id+'.jpg','thumbnails/'+id+'-large.jpg']);
 for(const photo of photos)checkThumbnail(await readFile(resolve(root,photo)));
+// Only the approved ASIT-04 web exports belong in the site.
+const brand={
+  "art/asitube/asitube-header.webp": "701eb3d0831d3643bd4c1e4e00513c646e23f65aa170d9e2fe06e3c63b63f853",
+  "art/asitube/asit-header.webp": "45d5ca8ab684211b795f52d1cb7f1e35936a14c295586df554d9999050807ad8",
+  "favicon.ico": "fb1caeca2510281069e3a60c46617cd83b13d2943cab525eba937f47e5c47ae0",
+  "art/asitube/icon-96.png": "91fa77c0f0522e1cc7e680420749ff7e0744ff36b687a3c62404264b4fc89aca",
+  "art/asitube/apple-touch-icon.png": "c40f45760b2c28ee07d92383ddabe3028ae930a1a6ec0b8604f36a1337a8e854",
+  "art/asitube/icon-192.png": "2cd4fa00ad833b2e29fff55e0693feca7a7d3aef208e7f227c0db4ae7848dc65",
+  "art/asitube/icon-512.png": "ee60bf604d60153033be76dc0745929dde1ae1491633e559755229a555c23c85"
+};
+for(const [name,sha] of Object.entries(brand)){
+  if(createHash('sha256').update(await readFile(resolve(root,name))).digest('hex')!==sha)throw Error('Unexpected artwork '+name);
+}
+const manifest=JSON.parse(await readFile(resolve(root,'site.webmanifest'),'utf8'));
+if(manifest.start_url!=='/'||manifest.name!=='ASITube'||manifest.icons.length!==2||[192,512].some(n=>!manifest.icons.some(i=>i.src==='/art/asitube/icon-'+n+'.png'&&i.sizes===n+'x'+n&&i.type==='image/png')))throw Error('Check ASITube app icons');
 const allow=new Set([
+  ...Object.keys(brand),'site.webmanifest',
   ...photos,
   ...'boot.js scene.js flow.js flow.css featured.json react-license.txt 404.html about.html app.js cinema.css cinema.js CNAME contact.js identity.html index.html legal.html mark.svg player.css player.html player.js privacy.html robots.txt sitemap.xml style.css three-license.txt world.js'.split(' '),
   ...'asitube-logo.svg asitube-mark-transparent.png asitube-mark.svg social-card-1200x630.png social-card.svg video-watermark-150.png youtube-avatar-800.png youtube-avatar.svg youtube-banner-2560x1440.png youtube-banner-mobile-preview.png youtube-banner.svg'.split(' ').map(name=>'brand/'+name),
@@ -57,9 +75,10 @@ if(ride.host!=='https://asitube-assets.pages.dev'||!home.includes("connect-src '
   !/^[0-9a-f]{64}$/.test(ride.hash)||ride.filename!==ride.hash.slice(0,24)+'.asi'||ride.bytes>25*1024*1024)throw Error('Check scene delivery')
 const featured=await readFile('dist/featured.json')
 if(featured.length>120000||JSON.stringify(JSON.parse(featured).films.map(f=>f.video_key))!==JSON.stringify(ids.map(id=>'yt:'+id)))throw Error('Featured index mismatch')
-const common=['index.html','boot.js','mark.svg','player.js','player.html','player.css']
+const common=['index.html','boot.js','player.js','player.html','player.css']
 for(const path of [['cinema.js','cinema.css'],['scene.js','flow.js','flow.css']]){
-  let total=0
+  // The browser selects one image according to viewport width. Budget the larger of the two.
+  let total=Math.max(...await Promise.all(['asit-header.webp','asitube-header.webp'].map(async name=>(await stat(resolve(root,'art/asitube',name))).size)))
   for(const name of [...common,...path]){
     const buf=await readFile('dist/'+name)
     const text=buf.toString()
@@ -72,6 +91,6 @@ for(const path of [['cinema.js','cinema.css'],['scene.js','flow.js','flow.css']]
     total+=bytes
   }
   if(total>350000)throw Error('Boot budget exceeded')
-  console.log(path[0],total,'bytes gzip including player shell')
+  console.log(path[0],total,'bytes including gzip code, player shell and WebP header')
 }
 console.log('Public files, CNAME, routes, scene manifest and consent markup passed.')

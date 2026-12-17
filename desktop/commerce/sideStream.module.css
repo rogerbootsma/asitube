@@ -38,7 +38,7 @@
 .shell button:hover {
   color: var(--ink);
 }
-.shell :is(.rail, .actions, .dock) {
+.shell .dock {
   background: var(--glass);
   border: 1px solid var(--line);
   padding: 3px;
@@ -51,7 +51,7 @@
   backdrop-filter: blur(16px);
   box-shadow: 0 6px 24px #02041532;
 }
-.shell :is(.rail, .actions, .dock) button {
+.shell .dock button {
   flex: none;
   border-radius: 50px;
   min-height: var(--control);
@@ -59,30 +59,18 @@
   white-space: nowrap;
   font-weight: 600;
 }
-.shell :is(.rail, .actions, .dock) button:hover {
+.shell .dock button:hover {
   background: #9cdcff1c;
 }
-.shell :is(.rail button[aria-pressed='true'], button.watch) {
+.shell button.watch {
   color: #05212a;
   background: var(--ink);
 }
-.shell :is(.rail button[aria-pressed='true'], button.watch):hover {
+.shell button.watch:hover {
   color: #041726;
   background: white;
 }
-.rail {
-  top: 70px;
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: calc(100% - 315px);
-  overflow: auto;
-  scrollbar-width: none;
-}
-.actions {
-  right: clamp(12px, 2.4vw, 48px);
-  top: 70px;
-}
-.shell :is(.actions, .dock) button[aria-label] {
+.shell .dock button[aria-label] {
   min-width: var(--control);
   padding-inline: 0.55em;
 }
@@ -355,7 +343,7 @@
 .list,
 .preview {
   position: absolute;
-  inset: 126px max(3vw, calc((100vw - 1300px) / 2)) 20px;
+  inset: 72px max(3vw, calc((100vw - 1300px) / 2)) max(80px, 10dvh);
   z-index: 72;
   pointer-events: auto;
   background: #060b19f5;
@@ -387,35 +375,9 @@
   padding: 15px;
 }
 .preview {
-  inset: 64px 3% 15px;
-}
-@media (min-width: 2100px) {
-  .shell .rail,
-  .shell .actions {
-    top: 74px;
-  }
-}
-@media (max-width: 1180px) {
-  .rail {
-    left: 12px;
-    transform: none;
-    max-width: calc(100% - 183px);
-  }
-  .shell .rail button {
-    padding-inline: 0.8em;
-    font-size: 13px;
-  }
+  inset: 68px 3% 15px;
 }
 @media (max-width: 760px) {
-  .rail {
-    max-width: calc(100% - 24px);
-  }
-  .actions {
-    top: 122px;
-  }
-  .shell .actions button {
-    min-width: 32px;
-  }
   .center {
     top: calc(30dvh + 66px);
     width: min(94vw, 420px);
@@ -427,18 +389,8 @@
   .shell .dock button {
     padding-inline: 0.8em;
   }
-  .list {
-    top: 173px;
-  }
 }
 @media (max-height: 610px) {
-  .shell .rail,
-  .shell .actions {
-    top: 64px;
-  }
-  .shell .list {
-    top: 116px;
-  }
   .center {
     top: calc(50dvh + 35px);
     max-height: calc(100dvh - 150px);

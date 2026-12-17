@@ -3,19 +3,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; connect-src 'self' https://asitube-assets.pages.dev; media-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; connect-src 'self' https://asitube-assets.pages.dev; media-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#050915">
 <title>ASITube — Video Flow</title>
 <meta name="description" content="Ride through space and explore AI films and futurism in ASITube’s free drive-in cinema.">
 <meta property="og:image" content="https://asitube.com/brand/social-card-1200x630.png">
 <link rel="canonical" href="https://asitube.com/">
-<link rel="icon" href="/mark.svg">
+<link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico?v=asit04">
+<link rel="icon" type="image/png" sizes="96x96" href="/art/asitube/icon-96.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/art/asitube/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
 <noscript><link rel="stylesheet" href="/cinema.css"></noscript>
 <script defer src="/boot.js"></script>
 </head><body>
 <canvas id="car" tabindex="0" aria-label="Look around. Drag or use arrows. Home centres, End looks back."></canvas>
 <header>
-<a class="brand" href="/"><img src="/mark.svg" width="38" height="38" alt="">ASITube</a>
+<a class="brand" href="/" aria-label="ASITube home"><picture><source media="(min-width: 900px)" srcset="/art/asitube/asitube-header.webp" width="828" height="204"><img src="/art/asitube/asit-header.webp" width="960" height="432" alt=""></picture></a>
 <nav class="pill" aria-label="Cinema view"><button id="flow">Video Flow</button><button id="flat">Free 2D</button></nav>
 <div class="pill"><button id="library">My list</button><button id="motion">Pause</button><button id="fullscreen" title="Fullscreen" aria-label="Fullscreen">⛶</button></div>
 </header>

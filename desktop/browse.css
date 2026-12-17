@@ -1,0 +1,113 @@
+/* One row, with the grouping selector and playback controls always in reach. */
+.browseBar, .streamTools {
+  --key: clamp(36px, 1.65vw, 48px);
+  display: flex;
+  align-items: center;
+  font: 600 clamp(13px, .82vw, 19px)/1.2 system-ui;
+  color: #edf2ff;
+  background: #070d1ee6;
+  border: 1px solid #cce3ff3d;
+  border-radius: 40px;
+  padding: 3px;
+  box-shadow: inset 0 1px #ffffff0f, 0 3px 14px #02081730;
+  backdrop-filter: blur(15px);
+}
+.browseBar {
+  justify-self: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.top :is(.browseBar, .streamTools) button, #grouping-options a {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--key);
+  padding: 0 clamp(10px, .91vw, 23px);
+  font: inherit;
+  color: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  background: none;
+  border: none;
+  border-radius: 30px;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.top :is(.browseBar, .streamTools) button:focus-visible, #grouping-options a:focus-visible {
+  outline: 2px solid #ffc885;
+  outline-offset: -2px;
+}
+.top :is(.browseBar, .streamTools) button:enabled:hover, #grouping-options a:hover {
+  background: #ffffff17;
+  text-decoration: none;
+}
+.top .categories button[aria-pressed=true], .top .categories button[aria-pressed=true]:hover {
+  color: #05212a;
+  background: #bbffdf;
+}
+.grouping { position: relative; }
+.top .grouping button {
+  color: #bbffdf;
+  background: #bbffdf0d;
+  padding-inline: 1.1em .85em;
+}
+.grouping button[aria-expanded=true] svg { transform: rotate(180deg); }
+.browseBar svg {
+  width: 1.12em;
+  height: 1.12em;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+#grouping-options {
+  position: absolute;
+  top: 100%;
+  left: -3px;
+  padding-top: 9px;
+  min-width: 10em;
+  z-index: 1;
+}
+#grouping-options > div {
+  padding: 5px;
+  background: #091123fa;
+  border: 1px solid #cce3ff3d;
+  border-radius: 19px;
+  box-shadow: 0 12px 30px #0008;
+}
+#grouping-options a { justify-content: space-between; }
+#grouping-options a[aria-current] { color: #bbffdf; }
+#grouping-options a[aria-current]::after { content: '✓' / ''; }
+.categoryWindow, .categories {
+  display: flex;
+  min-width: 0;
+  gap: 2px;
+  align-items: center;
+}
+.categoryWindow { margin-left: 5px; }
+.categories {
+  padding-inline: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.top .categoryWindow[data-overflow=false] .scrollCategories { display: none; }
+.top .categoryWindow .scrollCategories { padding: 0; width: 28px; }
+.top .categoryWindow .scrollCategories:disabled { opacity: .3; cursor: default; }
+.categoryWindow:has(.scrollCategories:first-child:enabled) { --start: transparent; }
+.categoryWindow:has(.scrollCategories:last-child:enabled) { --end: transparent; }
+.categories { mask-image: linear-gradient(90deg, var(--start, black), black 14px, black calc(100% - 14px), var(--end, black)); }
+.top .streamTools button {
+  padding: 0 .6em;
+  min-width: var(--key);
+  height: var(--key);
+  font-weight: 500;
+}
+.streamTools svg { width: 1.38em; height: 1.38em; }
+@media (max-width: 1100px) {
+  .top .streamTools button { min-width: 33px; padding-inline: 6px; }
+  .top .categoryWindow .scrollCategories { width: 23px; }
+}

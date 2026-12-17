@@ -1,0 +1,17 @@
+{
+  "name": "ASITube",
+  "short_name": "ASITube",
+  "start_url": "/",
+  "icons": [
+    {
+      "src": "/art/asitube/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "/art/asitube/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ]
+}

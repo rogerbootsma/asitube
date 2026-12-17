@@ -14,7 +14,7 @@ for (const path of ['', '@ASITube/flow/', ...films.map(f=>'watch/yt/'+f.id+'/')]
   await mkdir('dist/'+path,{recursive:true})
   await writeFile('dist/'+path+'index.html',html.replace('<!--films-->',links))
 }
-for (const file of ['cinema.js','cinema.css','index.html','mark.svg']) {
+for (const file of ['cinema.js','cinema.css','index.html','art/asitube/asit-header.webp','art/asitube/asitube-header.webp']) {
   const buf=await readFile('dist/'+file)
   console.log(file,buf.length,gzipSync(buf,{level:9}).length)
 }

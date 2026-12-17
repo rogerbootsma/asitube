@@ -7,6 +7,7 @@ import { marquee } from './commerce/flowPoster'
 import { usePlaylists } from './commerce/LocalPlaylists'
 import { cover } from './covers'
 import { watch, source, duration } from './core/links'
+import BrowseBar from './BrowseBar'
 import './app.css'
 
 const Screen = lazy(async () => ({ default: (await import('./core/Screen')).Screen }))
@@ -329,50 +330,6 @@ export function CinemaApp({ data }: { data: Data }) {
   }, [hash, current, runtime])
   return (
     <>
-      {(!desktop || !current) && (
-        <header className="top">
-          <a className="brand" href={route} onClick={follow} aria-label="ASITube">
-            <svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true">
-              <path fill="#ffb562" d="M0 22 13 1l13 21h-7L13 12 7 22z" />
-              <path fill="#ffb562" d="M10 22l3-5 3 5z" />
-            </svg>
-            <span>ASITube</span>
-          </a>
-          {!desktop && <span className="local">Local review</span>}
-          {current ? (
-            <a className="back" href={collection}>
-              ← Back to homepage
-            </a>
-          ) : (
-            <>
-              {!desktop && <h1>{data.title}</h1>}
-              <div className="sort" role="group" aria-label="Group films">
-                <a
-                  aria-current={!runtime ? 'page' : undefined}
-                  onClick={follow}
-                  href={route}
-                >
-                  Genre
-                </a>
-                <a
-                  aria-current={runtime ? 'page' : undefined}
-                  onClick={follow}
-                  href={route + '?by=runtime'}
-                >
-                  Runtime
-                </a>
-              </div>
-              {desktop ? (
-                <Fullscreen />
-              ) : (
-                <a className="back" href="#guide">
-                  All {films.length} films ↓
-                </a>
-              )}
-            </>
-          )}
-        </header>
-      )}
       {stageFilm && (
         <section
           className="watch"
@@ -530,6 +487,19 @@ export function CinemaApp({ data }: { data: Data }) {
             <SideStream
                 key={query + (first?.video_key || 'default')}
                 lanes={categories}
+                renderHeader={(group, chooseGroup, actions) => (
+                  <header className="top">
+                    <a className="brand" href={route} onClick={follow} aria-label="ASITube home">
+                      <picture>
+                        <source media="(min-width: 900px)" srcSet="/art/asitube/asitube-header.webp" width="828" height="204" />
+                        <img src="/art/asitube/asit-header.webp" width="960" height="432" alt="" />
+                      </picture>
+                    </a>
+                    <BrowseBar runtime={runtime} follow={follow} labels={categories.map(l => l.label)}
+                      group={group} choose={chooseGroup} />
+                    <div className="streamTools">{actions}<Fullscreen /></div>
+                  </header>
+                )}
                 start={first?.video_key}
                 onSelect={(key) => choose(key, '#2d')}
                 onCinema={(key, lane) => {

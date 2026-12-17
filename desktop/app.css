@@ -384,9 +384,9 @@ footer {
   min-height: 0;
   padding: 0 clamp(12px, 2.4vw, 48px);
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  gap: clamp(10px, 1.4vw, 32px);
   background: linear-gradient(180deg, #040712c9, #04071252 75%, transparent);
   color: #fff;
   pointer-events: none;
@@ -397,16 +397,22 @@ footer {
 }
 [data-rc2-desktop] .brand {
   justify-self: start;
-  flex-wrap: nowrap;
-  font-size: clamp(18px, 1.6vw, 23px);
-  font-weight: 800;
-  letter-spacing: -0.05em;
-  text-shadow: 0 1px 14px #000b;
+  padding: 2px 0;
+  min-height: 44px;
 }
-[data-rc2-desktop] .brand svg {
-  filter: drop-shadow(0 1px 6px #ffae4040);
+[data-rc2-desktop] .brand img {
+  display: block;
+  width: clamp(146px, 13vw, 216px);
+  filter: drop-shadow(0 1px 5px #020415bb);
+  height: auto;
 }
-[data-rc2-desktop] .sort,
+@media (max-width: 899px) {
+  [data-rc2-desktop] .brand img { width: 90px; }
+}
+[data-rc2-desktop] .brand:focus-visible {
+  outline: 2px solid #a7ffdf;
+  outline-offset: 2px;
+}
 .windowKey,
 .watchStrip .modeKey,
 .watchStrip .back {
@@ -419,19 +425,6 @@ footer {
     inset 0 1px #ffffff0f,
     0 3px 14px #02081730;
   backdrop-filter: blur(15px);
-}
-[data-rc2-desktop] .sort {
-  justify-self: center;
-  grid-column: 2;
-}
-[data-rc2-desktop] .sort a {
-  font: 650 13px/1 system-ui;
-  color: #d5ddf0;
-  padding: 11px 20px;
-}
-[data-rc2-desktop] .sort a[aria-current] {
-  background: #bbffdf;
-  color: #09221b;
 }
 .windowKey,
 .watchStrip .modeKey,
@@ -450,7 +443,6 @@ footer {
   justify-self: end;
   font-size: 23px;
 }
-[data-rc2-desktop] .sort a:not([aria-current]):hover,
 .windowKey:hover,
 .watchStrip .modeKey:hover,
 .watchStrip .back:hover {
@@ -605,19 +597,6 @@ footer {
   .watchStrip .original {
     margin-left: auto;
     font-size: 13px;
-  }
-}
-@media (max-width: 465px) {
-  [data-rc2-desktop] .brand span {
-    display: none;
-  }
-  [data-rc2-desktop] .brand {
-    min-height: 44px;
-    width: 44px;
-    justify-content: center;
-  }
-  [data-rc2-desktop] .sort a {
-    padding: 12px 14px;
   }
 }
 @media (max-width: 355px) {

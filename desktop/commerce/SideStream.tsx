@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type PointerEvent,
+  type ReactNode,
 } from 'react'
 import type { Film } from '../../contracts/types'
 import { duration } from '../core/links'
@@ -79,13 +80,14 @@ type Grab = {
 }
 const laneCapacity = () => (innerWidth <= 760 ? 2 : 3)
 type Props = {
+  renderHeader: (group: number, choose: (index: number) => void, actions: ReactNode) => ReactNode
   lanes: Lane[]
   start?: string
   onCinema: (key: string, lane?: string) => void
   onSelect: (key: string) => void
 }
 
-export default function SideStream({ lanes, start, onCinema: watch, onSelect }: Props) {
+export default function SideStream({ renderHeader, lanes, start, onCinema: watch, onSelect }: Props) {
   const library = usePlaylists()
   const [all] = useState(() => {
     const items = shelf(lanes)
@@ -405,49 +407,13 @@ export default function SideStream({ lanes, start, onCinema: watch, onSelect }: 
   }
   const f = active
   return (
-    <section
-      className={css.shell}
-      data-spatial={!list}
-      data-in-car="true"
-      aria-label="In-car film discovery"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          if (preview) dismissPreview()
-          else if (grab.current) {
-            grab.current = null
-            dragging(null)
-            clear()
-          } else if (list) setList(false)
-          else clear()
-          return
-        }
-        if (e.target !== stage.current) return
-        if (e.key === 'Enter' && visible) onCinema(f.video_key)
-        else if (e.key === 'Enter') move(1)
-        else if (e.key === ' ') pause(!paused)
-        else if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key)) move(1)
-        else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) move(-1)
-        else return
-        e.preventDefault()
-      }}
-    >
-      <div className={css.rail} role="group" aria-label="Choose a lane">
-        {['All', ...lanes.map((l) => l.label)].map((name, i) => (
-          <button
-            type="button"
-            key={name}
-            aria-pressed={group === i - 1}
-            onClick={() => {
-              changeGroup(i - 1)
-              clear()
-              stage.current?.focus()
-            }}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-      <div className={css.actions}>
+    <>
+    {renderHeader(group, (index) => {
+      changeGroup(index)
+      clear()
+      if (!document.activeElement?.matches('.categories button:focus-visible')) stage.current?.focus({preventScroll:true})
+    }, (
+      <>
         <button
           type="button"
           title="Playlists"
@@ -478,7 +444,34 @@ export default function SideStream({ lanes, start, onCinema: watch, onSelect }: 
         >
           <Icon name={list ? 'close' : 'list'} />
         </button>
-      </div>
+      </>
+    ))}
+    <section
+      className={css.shell}
+      data-spatial={!list}
+      data-in-car="true"
+      aria-label="In-car film discovery"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          if (preview) dismissPreview()
+          else if (grab.current) {
+            grab.current = null
+            dragging(null)
+            clear()
+          } else if (list) setList(false)
+          else clear()
+          return
+        }
+        if (e.target !== stage.current) return
+        if (e.key === 'Enter' && visible) onCinema(f.video_key)
+        else if (e.key === 'Enter') move(1)
+        else if (e.key === ' ') pause(!paused)
+        else if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key)) move(1)
+        else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) move(-1)
+        else return
+        e.preventDefault()
+      }}
+    >
       {list ? (
         <section className={css.list} aria-label="Film list">
           {films.map((item) => (
@@ -684,5 +677,6 @@ export default function SideStream({ lanes, start, onCinema: watch, onSelect }: 
       )}
       <PlaylistDialog library={library} films={all} onWatch={onCinema} />
     </section>
+    </>
   )
 }

@@ -138,3 +138,7 @@ noscript section{position:fixed;inset:0;z-index:10;background:#080e1c;padding:8%
 .flat #feature .details{padding:4% 5%}
 #permission{isolation:isolate;position:relative;background-size:cover;background-position:center;overflow:hidden}
 #permission::before{content:"";position:absolute;inset:0;background:linear-gradient(125deg,#040918df,#04091894);z-index:-1}
+header .brand{min-height:44px;padding:2px 0}
+header .brand img{display:block;width:90px;height:auto;filter:drop-shadow(0 1px 5px #020415bb)}
+@media(min-width:900px){header .brand img{width:clamp(146px,13vw,216px)}}
+header .brand:focus-visible{outline:2px solid #a7ffdf;outline-offset:2px}
