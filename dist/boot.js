@@ -1,0 +1,46 @@
+// The mobile path never downloads the desktop renderer or React.
+(() => {
+  const params=new URLSearchParams(location.search)
+  if(/^#(worlds|studios|branching|vision|follow|contact|hero-title|enquiry-form|world|motion|.+-title)$/.test(location.hash)){
+    location.replace('/about.html'+location.search+location.hash)
+    return
+  }
+  const compact=matchMedia('(max-width: 899px), (max-height: 649px), (pointer:coarse), (prefers-reduced-motion: reduce)').matches
+  const weak=navigator.connection?.saveData||(navigator.deviceMemory??8)<=4||navigator.hardwareConcurrency<=4
+  function supports3D(){
+    try{
+      const gl=document.createElement("canvas").getContext("webgl2")
+      gl?.getExtension("WEBGL_lose_context")?.loseContext()
+      return !!gl
+    }catch{return false}
+  }
+  const light=params.has('lite')||compact||weak||!supports3D()
+  function script(src){
+    const tag=document.createElement('script')
+    tag.async=false
+    tag.src=src
+    tag.onerror=()=>{if(!light)location.replace(location.pathname+'?lite=1'+location.hash)}
+    document.head.append(tag)
+  }
+  const style=document.createElement('link')
+  style.rel='stylesheet'
+  style.href=light?'/cinema.css':'/flow.css'
+  document.head.append(style)
+  if(light){
+    document.body.hidden=false
+    script('/cinema.js')
+    return
+  }
+  const root=document.createElement('main')
+  root.id='root'
+  const nav=document.createElement('nav')
+  nav.id='siteNav'
+  for(const [label,path] of [['About','/about.html'],['Contact','/about.html#contact'],['Legal','/legal.html'],['Privacy','/privacy.html'],['Lite','/?lite=1']]){
+    const a=document.createElement('a')
+    a.href=path;a.textContent=label;nav.append(a)
+  }
+  document.body.replaceChildren(root,nav)
+  document.body.hidden=false
+  script('/scene.js')
+  script('/flow.js')
+})()

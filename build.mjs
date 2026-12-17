@@ -8,8 +8,8 @@ const result=await build({alias:{three:'three/src/Three.Core.js'},entryPoints:['
 for (const name of Object.keys(result.metafile.inputs)) {
   if(!/^(src\/|node_modules\/three\/)/.test(name)||/private|localCast|localCabin/i.test(name))throw Error(name)
 }
-if(!films.length||films.some(f=>!/^[-\w]{11}$/.test(f.id)||/[<>&]/.test(f.title))) throw Error('Invalid public film entry')
-const links=films.map(f=>'<li><a href="https://www.youtube.com/watch?v='+f.id+'">'+f.title+'</a></li>').join('')
+if(!films.length||films.some(f=>!/^[-\w]{11}$/.test(f.id)||/[<>]/.test(f.title))) throw Error('Invalid public film entry')
+const links=films.map(f=>'<li><a href="https://www.youtube.com/watch?v='+f.id+'">'+f.title.replaceAll('&','&amp;')+'</a></li>').join('')
 for (const path of ['', '@ASITube/flow/', ...films.map(f=>'watch/yt/'+f.id+'/')]) {
   await mkdir('dist/'+path,{recursive:true})
   await writeFile('dist/'+path+'index.html',html.replace('<!--films-->',links))
@@ -18,3 +18,5 @@ for (const file of ['cinema.js','cinema.css','index.html','mark.svg']) {
   const buf=await readFile('dist/'+file)
   console.log(file,buf.length,gzipSync(buf,{level:9}).length)
 }
+
+await import('./desktop/build.mjs')

@@ -1,56 +1,7 @@
-import assert from 'node:assert/strict'
-import {chromium} from 'playwright-core'
-import sharp from 'sharp'
-import {readFile} from 'node:fs/promises'
-import {gzipSync} from 'node:zlib'
-const films=JSON.parse(await readFile('src/catalog.json'))
-const origin='http://127.0.0.1:4178'
-const browser=await chromium.launch({channel:'chrome'})
-const poster=await sharp({create:{width:480,height:360,channels:3,background:'#ff4500'}}).jpeg().toBuffer()
-const errors=[]
-async function setup(width,height,options={}){
-  const page=await browser.newPage({viewport:{width,height},...options})
-  page.setDefaultTimeout(7500)
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',m=>{if(/Content Security Policy|shader link failed/i.test(m.text())) errors.push(m.text())})
-  await page.addInitScript(()=>{
-    window.permissionRequests=0
-    navigator.mediaDevices.getDisplayMedia=async()=>{window.permissionRequests++;throw Error('No capture')}
-  })
-  const requests=[]
-  await page.route('**/*',r=>{
-    const url=r.request().url()
-    if(url.startsWith(origin+'/'))return r.continue()
-    requests.push(url)
-    if(url.startsWith('https://i.ytimg.com/vi/'))return r.fulfill({contentType:'image/jpeg',body:poster,headers:{'Access-Control-Allow-Origin':'*'}})
-    if(url==='https://www.youtube.com/iframe_api')return r.fulfill({contentType:'application/javascript',body:`
-      window.YT={Player:class {
-        constructor(id,opts){
-          this.id=opts.videoId
-          this.events=opts.events
-          const frame=document.createElement('iframe')
-          frame.id=id
-          frame.src='https://www.youtube.com/embed/test-pattern'
-          document.getElementById(id).replaceWith(frame)
-          window.provider=this
-          this.events.onReady()
-        }
-        loadVideoById(id){this.id=id}
-        getVideoData(){return {video_id:this.id}}
-        getCurrentTime(){return 2}
-        getPlayerState(){return 1}
-      }}
-      window.onYouTubeIframeAPIReady()
-    `})
-    if(url==='https://www.youtube.com/embed/test-pattern')return r.fulfill({contentType:'text/html',body:'<body style="margin:0;background:#ff2200"><script>onmessage=e=>document.body.style.background=e.data</script>'})
-    errors.push(url)
-    return r.abort()
-  })
-  return {page,requests}
-}
+import {browser,films,origin,errors,setup,sharp,readFile,gzipSync,assert} from './fixtures.mjs'
 try{
   const {page,requests}=await setup(1600,900)
-  await page.goto(origin+'/@ASITube/flow/')
+  await page.goto(origin+'/@ASITube/flow/?lite=1')
   await page.waitForSelector('canvas[data-cabin=starlight]')
   const click=id=>page.click('#'+id)
   const metrics=await page.evaluate(()=>[...performance.getEntriesByType('navigation'),...performance.getEntriesByType('resource')].map(e=>[e.name.split('/').pop()||'index.html',e.encodedBodySize,e.transferSize]))
@@ -76,7 +27,7 @@ try{
   await click('save');await click('queue');await click('prev')
   await click('watch');await click('decline');await click('watch')
   assert.deepEqual(requests,[])
-  assert(page.url().endsWith('/watch/yt/'+films[0].id+'/#drive-in'))
+  assert(page.url().replace('?lite=1','').endsWith('/watch/yt/'+films[0].id+'/#drive-in'))
   await click('allow')
   const film=page.frameLocator('#embed iframe').locator('iframe')
   await film.waitFor()
@@ -142,7 +93,7 @@ try{
   assert.equal(await page.textContent('#chosen'),films[1].title)
   assert(await original.evaluate(el=>el.isConnected))
   assert.equal(await page.evaluate(()=>window.permissionRequests),0)
-  assert(page.url().endsWith('/watch/yt/'+films[1].id+'/#drive-in'))
+  assert(page.url().replace('?lite=1','').endsWith('/watch/yt/'+films[1].id+'/#drive-in'))
   await click('back')
   assert.equal(await page.locator('iframe').count(),0)
   await page.reload()
@@ -155,8 +106,11 @@ try{
       const old=HTMLCanvasElement.prototype.getContext
       HTMLCanvasElement.prototype.getContext=function(t,...a){return t==='webgl2'?null:old.call(this,t,...a)}
     })
-    await page.goto(origin)
+    await page.goto(origin+'/@ASITube/flow/#film-yt:v3jtZYGOrWw')
     await page.waitForSelector('.flat #list')
+    assert.equal(await page.locator('#list button').count(),64)
+    assert((await page.textContent('#title')).includes('POISON IVY'))
+    assert(!await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>/\.asi$|scene\.js|flow\.js/.test(r.name))))
     await page.locator('#list button').last().click()
     await page.click('#watch')
     assert.deepEqual(requests,[])
@@ -164,7 +118,7 @@ try{
     await page.click('#allow')
     await page.frameLocator('#embed iframe').locator('iframe').waitFor()
     await page.click('#back')
-    await page.goto(origin+'/watch/yt/'+films[1].id+'/#drive-in')
+    await page.goto(origin+'/watch/yt/'+films[1].id+'/?lite=1#drive-in')
     assert.equal(await page.textContent('#chosen'),films[1].title)
     assert.equal(await page.locator('iframe').count(),0)
     await page.click('#decline')

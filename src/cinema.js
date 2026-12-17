@@ -36,7 +36,7 @@ function notice(text){
   clearTimeout(noticeTimer)
   noticeTimer=setTimeout(()=>$('notice').hidden=true,3600)
 }
-const art=films.map(print)
+const art=[]
 const current=()=>films[index]
 function title(f){return f.theme+'  /  '+f.time}
 function button(label,fn){
@@ -44,12 +44,16 @@ function button(label,fn){
   b.textContent=label;b.onclick=fn
   return b
 }
-function poster(el,f){el.style.backgroundImage='url("'+art[films.indexOf(f)]+'")'}
+function poster(el,f){
+  const n=films.indexOf(f) % 12
+  art[n]??=print(films[n],n%4)
+  el.style.backgroundImage='url("'+art[n]+'")'
+}
 function refresh(){
   const f=current()
   $('title').textContent=$('chosen').textContent=f.title
-  $('meta').textContent='ASI TUBE  /  '+title(f)
-  $('counter').textContent='0'+(index+1)+'  /  04'
+  $('meta').textContent=f.creator+'  /  '+title(f)
+  $('counter').textContent=String(index+1).padStart(2,'0')+'  /  '+films.length
   $('save').textContent=saved.includes(f)?'♥ Saved':'♡ Save'
   $('queue').textContent=queue.includes(f)?'✓ Queued':'+ Queue'
   $('library').textContent='My list'+(queue.length?' · '+queue.length:'')
@@ -89,7 +93,7 @@ on('library',library)
 for(const close of document.querySelectorAll('.close'))close.onclick=()=>close.parentElement.close()
 on('settings',()=>{$('camera').hidden=flat;$('captions').hidden=!watch;$('options').showModal()})
 for(const f of films){
-  const card=button(f.title,()=>{select(f,watch);if(!watch)scrollTo(0,0)})
+  const card=button(f.title+" · "+f.creator,()=>{select(f,watch);if(!watch)scrollTo(0,0)})
   poster(card,f)
   $('list').append(card)
 }
@@ -175,8 +179,9 @@ addEventListener('message',e=>{
   if(data?.init)return sendFilm()
   if(data?.id!==current().id)return
   if(data.error){
-    unload()
-    return notice('Playback unavailable. Retry or use the YouTube link.')
+    if(!ready)unload()
+    else resetPicture()
+    return notice('Playback unavailable. Choose Next or use the YouTube link.')
   }
   if(data.ready)ready=true
   if(data.ended&&queue.length)next()
@@ -311,7 +316,7 @@ function project(el,width,h){
 }
 const flights=Array.from({length:8},(_,slot)=>{
   const tile=document.createElement('article')
-  const film=films[(slot+1+Math.floor(slot/4))%4]
+  let pos=slot+1,film=films[pos]
   const pick=button(film.title,()=>select(film,watch))
   pick.className='pick'
   pick.tabIndex=-1
@@ -325,7 +330,14 @@ const flights=Array.from({length:8},(_,slot)=>{
   for(const b of bar.children)b.tabIndex=-1
   tile.append(pick,bar);tile.className='pass';tile.dataset.slot=slot
   $('stream').append(tile)
-  return {tile,phase:[.66,.35,.32,.69,1.66,1.35,1.32,1.69][slot],hover:false,hold:0}
+  return {tile,advance(){
+    pos=(pos+8)%films.length
+    film=films[pos]
+    pick.textContent=film.title
+    info.textContent=title(film)
+    pick.prepend(info)
+    poster(pick,film)
+  },phase:[.66,.35,.32,.69,1.66,1.35,1.32,1.69][slot],hover:false,hold:0}
 })
 for(const item of flights){
   item.tile.onpointerenter=()=>item.hover=true
@@ -336,7 +348,7 @@ function streams(w,h,width,dt){
   flights.forEach((card,slot)=>{
     const {tile}=card
     if(card.hover&&!tile.matches(':hover'))card.hover=false
-    if(!card.hover&&!paused)card.phase=(card.phase+dt/(watch?36:24))%2
+    if(!card.hover&&!paused){card.phase+=dt/(watch?36:24);if(card.phase>=2){card.phase-=2;card.advance()}}
     card.hold+=((card.hover?1:0)-card.hold)*Math.min(1,dt*12)
     const p=projectFlight(slot,card.phase,card.hold,w,h,wing,.13*h,v.yaw,v.pitch,v.lens/26,.51*h)
     tile.hidden=!p
@@ -371,6 +383,10 @@ function animate(now){
 }
 const deep=films.find(f=>location.pathname==='/watch/yt/'+f.id+'/')
 if(deep){index=films.indexOf(deep);watch=true}
+else if(location.hash.startsWith('#film-yt:')){
+  const selected=films.findIndex(f=>location.hash==='#film-yt:'+f.id)
+  if(selected!==-1){index=selected;cruising=false}
+}
 refresh()
 layout()
 requestAnimationFrame(animate)

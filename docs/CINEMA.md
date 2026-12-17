@@ -1,59 +1,35 @@
-# ASITube Video Flow candidate
+# ASITube Video Flow
 
-17 December 2026 · local branch `feature/video-flow` · base `07c95b948da604d5d50e7d8fb53232aa0621c51a`
+17 December 2026 · feature/video-flow · baseline 07c95b948da604d5d50e7d8fb53232aa0621c51a
 
-## Release status
+## Delivery
 
-Local review only. The public homepage still matched the base revision after testing (HTTP 200, SHA-256 `B52AD7939AB4C88E6FF0A923436221F7DC0162A80594D4BD3D128C78DB2ED7BD`). The existing GitHub Pages workflow validates and publishes all of `dist/` on main pushes and also supports manual dispatch. The RC2 workflow is separate. Neither workflow, domain configuration nor redirect repository was changed.
+GitHub Pages publishes the checked-in dist directory after validation on main. The homepage, /@ASITube/flow/ and 64 /watch/yt/ID/ pages start the static application. /about.html retains the original vision, contact form and links. The main domain, CNAME, redirect site and workflow stay unchanged.
 
-Review the four proposed channel selections, original posters, procedural cast, privacy and consent copy before approving public cutover. No public catalog was supplied by RC2. The public featured file contained zero films, there was no opt-in Flow manifest, and the workstation catalog is explicitly local review only. No private collection, metadata export, animal pack, licensed Cadillac, reference art or video file is bundled.
+Cloudflare Pages project asitube-assets serves one content-addressed scene package. It contains the adapted Wire Wheels Club Eldorado and VFXGrace tiger, German shepherd, monkey, gorilla and tree frog. The site owner confirmed commercial website use of the five animals and written permission for web distribution of the car. Only the six runtime conversions enter the custom multiplexed format. Keep the original models, private modules, speech recordings and project files out of both deployments.
 
-## Review and rebuild
+The desktop application requests the package without a referrer or credentials and verifies SHA-256 before decoding it. The Pages response restricts cross-origin browser reads to https://asitube.com, requests no indexing and permits immutable caching for one year. These measures do not make a publicly served resource confidential. No cookies, accounts or server application are required.
 
-- Run `node preview.mjs` at the repository root for the checked-in candidate. Open [Video Flow](http://127.0.0.1:4178/), [a direct watch page](http://127.0.0.1:4178/watch/yt/zvCGd6u0JoM/#drive-in) or [About](http://127.0.0.1:4178/about.html). Serve from the domain root. Port 8782 belongs to the separate desktop experience.
-- Hover a card, select its artwork, then Watch and Load YouTube. Click Play in YouTube. Next uses the queue first. Back to Flow removes the player. Show film brings up the stationary selection. Drag the sky, use Home or End, or try Settings for seat, lens, greeting, lights and a local SRT. The SRT control appears after selecting Watch.
-- For development use Node 22+ with npm. Install with `npm ci`, then `node build.mjs` and `node validate.mjs`. Build writes the bundle and six entry pages. Edit their sources under `src/`. CSS and the isolated player document are maintained in `dist/`. The GitHub workflow needs no dependencies. This workstation used the matching installed dependency versions and registry integrity entries from the reference lock. A fresh npm installation was not tested.
-- With the preview running and Chrome installed, `node tests/cinema.mjs` intercepts every external request with test fixtures or blocks it. `node tests/provider.mjs` and `node tests/provider.mjs --mobile` deliberately connect to YouTube after consent in fresh muted Chrome sessions.
-- To revise the lineup, review public provenance, authorisation and embeddability first. Update `src/catalog.json`, the ID allowlist in `validate.mjs`, artwork and the film count. Remove retired watch routes. Rebuild and run all checks. The validator rejects unexpected release files, desktop dependencies, divergent entry pages and excess payload.
+## Public selection and differences from the workstation
 
-## Sources and delivery
+The owner approved 60 YouTube selections, ten per genre in the original six lanes. The later 160-film working list is outside this release. The final lane keeps four films from the public [ASI Tube channel](https://www.youtube.com/@ASI-Tube/videos). src/catalog.json contains the release metadata and display options. Maintain titles, credits, YouTube IDs, channel links, durations and genres there. Review changes before updating the catalog digest in validate.mjs. Remove retired watch routes before rebuilding.
 
-The lineup comes directly from the [public ASI Tube Videos tab](https://www.youtube.com/@ASI-Tube/videos), inspected in Chrome on 17 December. Public availability and successful playback establish technical suitability. Owner approval for featuring these films remains open.
+Original Canvas landscapes replace the review artwork. Film details use the released metadata. Production voices use on-device English speech synthesis where available. Imported SRT files remain in memory. Desktop includes the three venues, seated cast, camera and lighting controls. Narrow screens, touch, reduced motion, low-power devices and browsers without WebGL2 start the lighter client. It has a flat player, optional procedural cabin and separate saves. Use /?lite=1 to opt into that client.
 
-| Public film | Watch ID | Duration |
-| --- | --- | --- |
-| AI and Economic Collapse | zvCGd6u0JoM | 10:24 |
-| China After AGI: 12 Months of the Robot Takeover | 82TOI8KZ9nc | 11:43 |
-| When Superintelligence Outgrows “Artificial” (ASI vs SI) | 5YuwpeFk_mw | 6:20 |
-| Six Months After the AI Singularity | 0NdOPTZ0Yy4 | 14:10 |
+Browsing uses no YouTube resources. A separate local page loads the YouTube API only when requested. A failed embed can be skipped with Next or opened directly on YouTube. Metadata checks succeeded for all 64 entries. THE CORE was unavailable during unsigned Chrome playback on desktop and mobile. Availability can vary by visitor. Returning to Flow removes the player. Picture-driven rim lighting uses two masked backdrop filters. Optional cabin reflection matching asks separately for tab capture.
 
-Existing site brand graphics remain unchanged. The four local illustrations are deterministic Canvas drawings in `src/art.js`. Three.js 0.187.0 core ships with its MIT notice. The renderer, Starlight geometry, robot avatars, glass highway, flybys, flight projection, thumbnail colour analysis and local subtitle processing derive from the project's procedural RC2 sources. The camera, resident player and CSS lighting adapt the desktop review flow, Screen, Cinema and orbit styles. No Next runtime or desktop server is used.
+## Build and verification
 
-The main page loads local code only. Load YouTube creates a child document with a separate script policy. That document owns the [YouTube IFrame API](https://developers.google.com/youtube/iframe_api_reference) and switches films by ID. The main page can request a YouTube thumbnail only after consent. Poster colours help light the cabin. After playback starts the two masked backdrop filters follow the composited picture and suppress the poster on black frames. Screen sharing is absent. Local saves persist by film ID. Queue, reactions and permission stay in memory.
+Use Node 22.12 or newer, npm ci and node build.mjs to rebuild from src and desktop. The release validator needs Node alone. The boot script, lightweight stylesheet and player shell are maintained directly in dist. A fresh npm installation was not tested on the authoring machine.
 
-All site resources fit GitHub Pages. The apex responded from GitHub with GoDaddy nameservers. DNS for the proposed Cloudflare hostname `assets.asitube.com` returned NXDOMAIN. No Cloudflare account or plan was inspected. There are no heavy approved assets to offload. Before adding any, verify rights, configure and test that host, review CORS and CSP, publish immutable assets first and retain prior authorised versions for rollback.
+- Run node validate.mjs to check all public files, allowed catalog, routes, consent markup, CNAME, script syntax, links, scene identity and payloads.
+- Run node preview.mjs and open [Video Flow](http://127.0.0.1:4179/) or [the direct test film](http://127.0.0.1:4179/watch/yt/v3jtZYGOrWw/#drive-in). The local preview maps the exact asset path to the separately generated package under ignored qa/cloudflare. The studio preview remains separate.
+- Run npm test against the preview with Chrome installed. The tests use isolated cross-origin fixtures for consent, recovery, cinema controls, glow, camera projection, local SRT, mobile and navigation.
+- Run node tests/desktop.mjs --cdn to test the built site at the production origin in a routed browser context with the real Cloudflare resource. Run node tests/provider.mjs and repeat with --mobile to test real YouTube playback. Add --live for production smoke tests.
+- The desktop renderer is 81,681 bytes gzip -9, including Three core. The desktop entry, styles, renderer and player shell total about 220 KB gzip. The Lite path totals about 91 KB gzip. Only the full desktop client also fetches the 12,245,153-byte runtime package.
 
-## Measurements and tests
+## Asset release and rollback
 
-| Component | Raw bytes | gzip -9 bytes |
-| --- | ---: | ---: |
-| Scene with Three.js, isolated measurement | 216,027 | 65,003 |
-| Complete cinema JS including scene | 237,264 | 74,780 |
-| CSS | 9,633 | 3,150 |
-| Home HTML | 6,038 | 2,369 |
-| Mark | 436 | 261 |
-| Unique boot files including JS | 253,371 | 80,560 |
+Use node desktop/pack.mjs with the licensed studio project root as the argument only when refreshing approved runtime conversions. The tool writes the manifest and an ignored staging directory using the hash prefix. Inspect the files before uploading. Keep previous active package versions available in the Pages deployment when changing the package. Update the headers for retained packages. Publish to asitube-assets first. Verify the served digest and CORS response, rebuild the site and repeat QA before publishing main.
 
-The standalone scene is a subset of the full bundle. Combined first-party cinema plus the lazy player shell measured 81,794 bytes gzip. The uncompressed preview's cold Chrome navigation recorded 253,807 body bytes, 255,307 transfer bytes including the second mark request. Gzip figures are measured locally on files. Live CDN transfer remains unmeasured.
-
-- Node validation passed on 12 HTML files and 131 local references. The explicit distribution list covers 36 files. Build SHA-256 for cinema.js was `8BAC71CFFA93CBD5C36B6E4BC731C0F7F03DE42B03BC06E910BFC65F2D192388` with LF endings.
-- Desktop 1600×900 Chrome tested motion, hover hold, save across reload, queue, selection, cancel, player reuse, SRT reaction and clearing, consent and return. Zero third-party requests before consent. No capture request. No unexpected console policy errors.
-- With a warm poster and controlled cross-origin moving picture, blackout at 5 px measured RGB (4,4,7). Cyan band blue-minus-red readings at upper/lower rows changed from 159/4 to 7/156 at 5 px and from 47/7 to 8/46 at 42 px. Angle checks sampled painted pixels in both directions at 18, 26 and 40 mm across three seats. End hid the player and Home restored the view.
-- Touch viewports 320, 390 and 768 px and a forced WebGL failure at 1440 px passed list, playback, direct route, return and legacy contact checks. Computer Use in Chrome verified the reference, public lineup and candidate selection and cancellation.
-- Real embeds on fresh desktop and emulated mobile Chrome each reached playing state for all four IDs in the same iframe. The short four-start samples measured 93 external requests and 6,639,608 completed response body bytes on desktop, 89 and 4,810,903 on mobile. Provider buffering varies. These are brief playback checks, not whole-film traffic estimates.
-
-## Remaining differences and rollback
-
-The public candidate uses the procedural convertible and two robots. The private cast, full-detail Cadillac, genre and runtime lanes, private credits, named playlists, speech and optional capture-based cabin sync are excluded. The four titles repeat in the two streams. Free 2D omits the moving scene and rim. Mobile QA used emulation. Physical phones, Safari and Firefox compositing, sustained frame rates, full-length playback and production-origin YouTube behaviour remain unverified.
-
-Before release, confirm main is unchanged or rebase and retest, review the exact diff and stage only the intended candidate. Do not include the separate deployment notes edit. A merge to main publishes. After approval, monitor the Pages run and smoke-test the apex, case-sensitive Flow and watch routes, consent, real playback, About, contact, legal and privacy. If a release fails, revert the release commit on main through the same review path, validate, redeploy and compare the prior homepage hash. Revert only the cinema changes if intervening work exists. Preserve any content withdrawals. No DNS rollback is needed.
+For an immediate homepage rollback, use a clean branch from current main, restore only dist from 07c95b948da604d5d50e7d8fb53232aa0621c51a together with the matching validate.mjs, review the diff and publish a new commit. This preserves history and leaves unrelated documentation alone. Recheck HTTPS and the About/contact links after any deployment. Keep Cloudflare assets available to cached clients.

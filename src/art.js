@@ -1,4 +1,4 @@
-// Four deterministic prints. No external fonts, images or thumbnail requests.
+// Deterministic prints. No external fonts, images or thumbnail requests.
 export function print(film,index){
   const c=document.createElement('canvas'),g=c.getContext('2d')
   c.width=960;c.height=540

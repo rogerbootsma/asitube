@@ -1,6 +1,7 @@
 import {readdir,readFile,stat} from 'node:fs/promises';
 import {resolve,dirname} from 'node:path';
 import {gzipSync} from 'node:zlib';
+import {createHash} from 'node:crypto';
 import {Script} from 'node:vm';
 const root=resolve('dist');let refs=0;
 const files=await readdir(root,{recursive:true});
@@ -27,11 +28,11 @@ if(!about.includes('IN DEVELOPMENT')||!about.includes('PLANNED EXPERIENCE'))thro
 console.log(`Validated ${files.filter(x=>x.endsWith('.html')).length} pages, ${refs} local references and anchors, JavaScript syntax, channel link, and project status.`);
 
 // GitHub Pages publishes every file in dist. Keep this explicit, including watch IDs.
-const ids=['zvCGd6u0JoM','82TOI8KZ9nc','5YuwpeFk_mw','0NdOPTZ0Yy4'];
 const catalog=JSON.parse(await readFile('src/catalog.json','utf8'));
-if(JSON.stringify(catalog.map(f=>f.id))!==JSON.stringify(ids))throw Error('Review public catalog changes');
+const ids=catalog.map(f=>f.id);
+if(ids.length!==64||new Set(ids).size!==64||createHash('sha256').update(JSON.stringify(catalog)).digest('hex')!=='2f24378769e688075c3e844e4250b70b95d0491473b0e6dab475953552b7c0e1')throw Error('Review public catalog changes');
 const allow=new Set([
-  ...'404.html about.html app.js cinema.css cinema.js CNAME contact.js identity.html index.html legal.html mark.svg player.css player.html player.js privacy.html robots.txt sitemap.xml style.css three-license.txt world.js'.split(' '),
+  ...'boot.js scene.js flow.js flow.css featured.json react-license.txt 404.html about.html app.js cinema.css cinema.js CNAME contact.js identity.html index.html legal.html mark.svg player.css player.html player.js privacy.html robots.txt sitemap.xml style.css three-license.txt world.js'.split(' '),
   ...'asitube-logo.svg asitube-mark-transparent.png asitube-mark.svg social-card-1200x630.png social-card.svg video-watermark-150.png youtube-avatar-800.png youtube-avatar.svg youtube-banner-2560x1440.png youtube-banner-mobile-preview.png youtube-banner.svg'.split(' ').map(name=>'brand/'+name),
   '@ASITube/flow/index.html',...ids.map(id=>'watch/yt/'+id+'/index.html')
 ]);
@@ -47,14 +48,26 @@ if(!home.includes('Load YouTube')||!home.includes('href="/about.html"')||
 for(const route of ['@ASITube/flow',...ids.map(id=>'watch/yt/'+id)]){
   if(await readFile('dist/'+route+'/index.html','utf8')!==home)throw Error('Stale route '+route);
 }
-let total=0;
-for(const name of ['cinema.js','cinema.css','index.html','mark.svg','player.css','player.js','player.html']){
-  const buf=await readFile('dist/'+name);
-  if(/localhost|127\.0\.0\.1|localCabin|localCast|\.private\.|RC2_DESKTOP|file:\/\/|getDisplayMedia/i.test(buf.toString()))throw Error('Unexpected desktop dependency in '+name);
-  const bytes=gzipSync(buf,{level:9}).length;
-  if(name==='cinema.js'&&bytes>=150000)throw Error('Scene budget exceeded');
-  if(name==='cinema.js'&&ids.some(id=>!buf.includes(id)))throw Error('Outdated cinema bundle');
-  total+=bytes;
+const ride=JSON.parse(await readFile('desktop/asset-manifest.json','utf8'))
+if(ride.host!=='https://asitube-assets.pages.dev'||!home.includes("connect-src 'self' "+ride.host+";")||
+  !/^[0-9a-f]{64}$/.test(ride.hash)||ride.filename!==ride.hash.slice(0,24)+'.asi'||ride.bytes>25*1024*1024)throw Error('Check scene delivery')
+const featured=await readFile('dist/featured.json')
+if(featured.length>120000||JSON.stringify(JSON.parse(featured).films.map(f=>f.video_key))!==JSON.stringify(ids.map(id=>'yt:'+id)))throw Error('Featured index mismatch')
+const common=['index.html','boot.js','mark.svg','player.js','player.html','player.css']
+for(const path of [['cinema.js','cinema.css'],['scene.js','flow.js','flow.css']]){
+  let total=0
+  for(const name of [...common,...path]){
+    const buf=await readFile('dist/'+name)
+    const text=buf.toString()
+    if(/localhost|127\.0\.0\.1|localCabin|localCast|\.private\.|RC2_DESKTOP|file:\/\/|local_review_only|genres\.avif|review\.json|[A-Za-z0-9+/]{4096}/i.test(text)||
+      name!=='flow.js'&&text.includes('getDisplayMedia'))throw Error('Unexpected dependency in '+name)
+    const bytes=gzipSync(buf,{level:9}).length
+    if((name==='scene.js'||name==='cinema.js')&&bytes>=150000)throw Error('Scene budget exceeded')
+    if(name==='scene.js'&&(!text.includes(ride.hash)||!text.includes(ride.host)))throw Error('Outdated scene manifest')
+    if(['flow.js','cinema.js'].includes(name)&&ids.some(id=>!text.includes(id)))throw Error('Outdated cinema bundle')
+    total+=bytes
+  }
+  if(total>350000)throw Error('Boot budget exceeded')
+  console.log(path[0],total,'bytes gzip including player shell')
 }
-if(total>350000)throw Error('Boot budget exceeded');
-console.log('Public file list, consent markup, CNAME, routes and bundle budgets passed. Cinema including player shell (gzip -9): '+total+' B.');
+console.log('Public files, CNAME, routes, scene manifest and consent markup passed.')

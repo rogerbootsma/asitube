@@ -1,0 +1,176 @@
+.shell {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto minmax(200px, 1fr) auto;
+  background: radial-gradient(ellipse at 50% 45%, #202e46, #070913 84%);
+  color: #fafcff;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px clamp(6px, 2cqw, 26px);
+  gap: 4px;
+  font:
+    500 14px/1.35 system-ui,
+    sans-serif;
+}
+.heading,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.heading {
+  justify-content: space-between;
+}
+.heading a {
+  color: #baffdb;
+  font-weight: 650;
+  text-underline-offset: 3px;
+}
+.heading a:focus-visible {
+  outline: 2px solid #ffdc92;
+  outline-offset: -1px;
+}
+.heading span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+  color: #d0d5e0;
+}
+.actions {
+  justify-content: center;
+}
+.shell button {
+  font: inherit;
+  font-weight: 650;
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-height: 44px;
+  background: #191e31;
+  color: white;
+  border: 1px solid #444d61;
+  border-radius: 30px;
+  padding: 5px 14px;
+  cursor: pointer;
+}
+.shell button.enter,
+.shell .notice button {
+  color: #031414;
+  background: #baffdb;
+  border-color: transparent;
+}
+.shell button.enter:hover:not(:disabled),
+.shell .notice button:hover:not(:disabled) {
+  background: white;
+}
+.shell button:focus-visible {
+  outline: 2px solid #ffdc92;
+  outline-offset: 1px;
+}
+.frame {
+  display: grid;
+  place-items: center;
+  min-height: 200px;
+  min-width: 0;
+  container-type: size;
+}
+.player,
+.scene {
+  position: relative;
+  width: min(100%, 178cqh);
+  min-width: 200px;
+  height: min(100%, 56.25cqw);
+  min-height: 200px;
+  background: #050609;
+}
+.player iframe {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 0;
+}
+.notice {
+  width: min(92%, 460px);
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  text-align: center;
+  color: #e3e7f3;
+}
+.notice a {
+  color: #baffdb;
+  text-decoration: underline;
+}
+.scene {
+  overflow: hidden;
+  background: linear-gradient(180deg, #04051a 1%, #211943 32%, currentColor 72%, #151528 100%);
+  box-shadow: 0 12px 55px #0007;
+  border-radius: 6px;
+}
+.scene svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.scene strong {
+  position: absolute;
+  inset: auto 7% 15%;
+  display: block;
+  color: white;
+  text-shadow: 0 2px 16px #000;
+  font:
+    850 clamp(21px, 6cqw, 64px)/1.05 system-ui,
+    sans-serif;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+@keyframes rise {
+  from {
+    transform: translateY(25px);
+  }
+  to {
+    transform: translateY(-21px);
+  }
+}
+@keyframes drift {
+  from {
+    transform: translateX(-22px);
+  }
+  to {
+    transform: translateX(21px);
+  }
+}
+@keyframes shimmer {
+  0% {
+    opacity: 0.55;
+    transform: translateX(-14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(12px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sky {
+    animation: rise 4.8s ease-out both;
+  }
+  .ridge,
+  .city {
+    animation: drift 4.8s ease-out both;
+  }
+  .water {
+    animation: shimmer 1.6s ease-in-out alternate 3;
+  }
+}
+@media (max-width: 440px) {
+  .shell {
+    font-size: 13px;
+  }
+  .shell button {
+    padding-inline: 10px;
+  }
+}

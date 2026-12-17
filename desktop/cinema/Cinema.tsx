@@ -1,0 +1,973 @@
+'use client'
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { CinemaProps, Cue, Venue } from '../../contracts/types'
+import { useCompanions } from './avatars/Companions'
+import { cueAt, pose } from './cues'
+import { autoEco, type Mode } from './quality'
+import { catalog, orbitSize } from './orbits'
+import { Targets, advance } from './Targets'
+import { RoomSettings, moods } from './RoomSettings'
+import { Dock } from './Dock'
+import { initialRide, privateRide, CabinLights, RimSwitch, SeatMenu } from './CabinMenu'
+import { defaultLens, useView } from './view'
+import { cardAttention } from './avatars/cardAttention'
+import { WatchBar } from './WatchBar'
+import { startGlow } from './liveGlow'
+import { edgeGradient, sampleThumbnail } from './thumbnailGlow'
+import { lightBeat } from './avatars/subtitles'
+import { defaultHalo, haloRanges, readHalo, type HaloSettings } from './frameGlow'
+import './cinema.css'
+
+const venues = {
+  desert: 'Desert Open-Sky Drive-In',
+  cosmos: 'Deep Space Cosmos',
+  yacht: 'Tropical Sea Classical Wooden Yacht',
+}
+type Renderer = ReturnType<typeof import('./renderer').start>
+
+export default function Cinema(input: CinemaProps & { screenPalette?: Float32Array }) {
+  const [track, setTrack] = useState<CinemaProps['cueSheet']>(null)
+  const [hiddenBar, hideBar] = useState(false)
+  const [glow, setGlow] = useState('Artwork')
+  const [halo,setHalo] = useState(() => {
+    if (true) {
+      try {
+        const preset=localStorage.getItem('asi:frameGlow')
+        if (preset === 'Soft' || preset === 'Off') return preset
+      } catch {}
+    }
+    return 'Vivid'
+  })
+  const [haloSettings,setHaloSettings]=useState(() =>
+    true ? readHalo() : defaultHalo)
+  function tuneHalo(next:HaloSettings) {
+    setHaloSettings(next)
+    try { localStorage.setItem('asi:haloSettings',JSON.stringify(next)) } catch {}
+  }
+  const [lightStatus, lightMessage] = useState('')
+  const [connected, setConnected] = useState(false)
+  const rimEnabled = halo!=='Off' && haloSettings.intensity>0
+  const haloNode = useRef<HTMLDivElement>(null)
+  const [thumbnail,setThumbnail] = useState<{key:string;zones:Float32Array;gradient:string} | null>(null)
+  const liveZones = useRef<Float32Array | null>(null)
+  const stopLight = useRef<(() => void) | null>(null)
+  const matching = ['Live','Choosing tab','Panned','Waiting','Black'].includes(lightStatus)
+  const props = track && track.video_key === input.initialVideoKey && input.children
+    ? { ...input, cueSheet: track } : input
+  useEffect(() => { setTrack(null) }, [input.initialVideoKey, !!input.children])
+  // The host navigates to a different static page for each film.
+  const [saved] = useState(() => {
+    try {
+      return sessionStorage.getItem('asi.cabin')?.split(',') ?? []
+    } catch {
+      return []
+    }
+  })
+  const [venue, setVenue] = useState(props.initialVenue)
+  const view = useView(privateRide)
+  const [ride, setRide] = useState(initialRide)
+  const change = (patch: Partial<typeof ride>) => setRide(prev => ({ ...prev, ...patch }))
+  const driving = privateRide && ride.seat === 1
+  const frontSeat = privateRide && (ride.seat === 1 || ride.seat === 2)
+  const raised = frontSeat && view.raised
+  const [wide, setWide] = useState(false)
+  const filmSelected = !!props.children
+  useEffect(() => {
+    if (true) {
+      if (filmSelected) view.center()
+      else setWide(false)
+    }
+  }, [filmSelected, props.initialVideoKey])
+  const [full, setFull] = useState(false)
+  useEffect(() => {
+    const update = () => setFull(document.fullscreenElement === canvas.current?.closest('.asi-cinema'))
+    document.addEventListener('fullscreenchange', update)
+    return () => document.removeEventListener('fullscreenchange', update)
+  }, [])
+  const [mode, setMode] = useState<Mode>('AUTO')
+  const [eco, setEco] = useState(false)
+  const [still, setStill] = useState(false)
+  const [viewer, setViewer] = useState(saved[3] !== '0')
+  const [studio, setStudio] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [hover, setHover] = useState<string | null>(null)
+  const [caption, setCaption] = useState<{ key: string | null; sheet: CinemaProps['cueSheet']; cue: Cue } | null>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const renderer = useRef<Renderer | null>(null)
+  const [drive, setDrive] = useState(moods.desert.includes(saved[4]) ? saved[4] : moods.desert[0])
+  const [yacht, setYacht] = useState(moods.yacht.includes(saved[5]) ? saved[5] : moods.yacht[0])
+  const twilight = drive === 'Twilight'
+  const movieKey = true && connected && venue==='desert' &&
+    !twilight && filmSelected ? props.initialVideoKey : null
+  const edges = thumbnail && thumbnail.key===movieKey ? thumbnail : null
+  useEffect(()=>{
+    if (!movieKey || !rimEnabled || edges) return
+    return sampleThumbnail(movieKey,zones=>setThumbnail({key:movieKey,zones,gradient:edgeGradient(zones)}))
+  },[movieKey,rimEnabled,edges])
+  const [passenger, seat] = useState(saved[2] === '1')
+  const [hello, wave] = useState(0)
+  const [reply, say] = useState('')
+  useEffect(() => {
+    if (!hello) return
+    say(['I saved you a seat.', 'Ready for the next turn?', 'Pass the popcorn!'][(hello - 1) % 3])
+    const timer = setTimeout(() => say(''), 3200)
+    return () => {
+      clearTimeout(timer)
+      say('')
+    }
+  }, [hello])
+  useEffect(() => {
+    if (!viewer || venue !== 'desert') say('')
+  }, [venue, viewer])
+  const [interior, setInterior] = useState(Number(saved[0]) || 0xedd3a9)
+  const [trippy, setTrippy] = useState(saved[1] === '1')
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(
+        'asi.cabin',
+        [interior, +trippy, +passenger, +viewer, drive, yacht].join(','),
+      )
+    } catch {
+      /* storage can be disabled */
+    }
+  }, [interior, trippy, passenger, viewer, drive, yacht])
+  const [glance, requestGlance] = useState(0)
+  const greet = () => requestGlance((x) => x + 1)
+  const companions = useCompanions(
+    props.cueSheet,
+    props.initialVideoKey,
+    venue === 'desert' && viewer && !failed,
+    greet,
+    () => props.currentTimeMs(),
+    driving, privateRide ? ride.guests : undefined,
+  )
+  const [aim, setAim] = useState(0)
+  const [genre, setGenre] = useState('')
+  const [query, search] = useState('')
+  const [offset, setOffset] = useState<number | null>(null)
+  const films = props.featured.films
+  const results = useMemo(() => catalog(films, studio, query), [films, studio, query])
+  const match = results.findIndex((r) => r.film.video_key === props.initialVideoKey)
+  const pages = Math.max(1, Math.ceil(results.length / orbitSize))
+  const page = Math.min(pages - 1, offset ?? Math.floor(Math.max(0, match) / orbitSize))
+  const orbit = useMemo(() => results.slice(page * orbitSize, (page + 1) * orbitSize), [results, page])
+  const state = {
+    raised,
+    companions,
+    ride,
+    view,
+    props,
+    wide,
+    tint: glow === 'Artwork' ? 0x9dcfff : glow === 'Warm' ? 0xffaa61 : glow === 'Cool' ? 0x77bdff : 0,
+    palette: glow === 'Artwork' ? (rimEnabled && edges ? edges.zones : input.screenPalette) : null,
+    halo: rimEnabled ? (halo==='Soft' ? .48 : 1)*haloSettings.intensity/100 : 0,
+    venue,
+    mode,
+    still,
+    viewer,
+    orbit,
+    twilight,
+    atmosphere:
+      venue === 'yacht'
+        ? moods.yacht.indexOf(yacht)
+        : venue === 'desert' && !twilight
+          ? moods.desert.indexOf(drive)
+          : 0,
+    aim,
+    glance,
+    interior,
+    trippy,
+    passenger,
+    hello,
+  }
+  const latest = useRef(state)
+  useEffect(() => {
+    latest.current = state
+  })
+  useEffect(() => {
+    setVenue(props.initialVenue)
+  }, [props.initialVenue])
+  useEffect(() => {
+    setHover(null)
+  }, [venue, orbit])
+  useEffect(() => {
+    const target = canvas.current!
+    const motion = matchMedia('(prefers-reduced-motion: reduce)')
+    let stopped = false,
+      lost = false,
+      request = 0,
+      time = 0,
+      last = 0,
+      previousDraw = 0,
+      slow = 0
+    const steering = { angle: 0, speed: 0 }
+    let pollAt = 0,
+      sampled: number | null = null
+    let automatic = autoEco(),
+      effective = false,
+      active: Cue | null = null
+    let previousState: typeof state | undefined,
+      wasReduced = false
+    let width = target.clientWidth,
+      height = target.clientHeight
+    const resize = new ResizeObserver(() => {
+      width = target.clientWidth
+      height = target.clientHeight
+      previousDraw = 0
+    })
+    resize.observe(target)
+    const screen = target.closest('.asi-stage')!.querySelector<HTMLElement>('.asi-screen')!
+    // Both desktop layers are siblings of the WebGL canvas. Match its 60°
+    // vertical lens and the inverse XYZ view rotation in CSS (Y points down).
+    // Publish only on a view change and on the same frame as the scene draw.
+    const root = true
+      ? target.closest<HTMLElement>('[data-rc2-desktop] #root') : null
+    let lastYaw = 0, lastPitch = 0, lastHeight = 0, lastZoom = 1
+    let filmWidth = screen.offsetWidth, lastFilmWidth = 0
+    const filmSize = root && new ResizeObserver(([entry]) => {
+      filmWidth = entry.contentRect.width
+      previousDraw = 0
+    })
+    filmSize?.observe(screen)
+    let approach = 0
+    let pulse = 1
+    let pictureKey: string | null = null
+    function projectFilms(car: boolean, yaw: number, pitch: number, zoom = 1) {
+      if (!root) return
+      if (!car) yaw = pitch = 0
+      if (yaw === lastYaw && pitch === lastPitch && height === lastHeight &&
+        zoom === lastZoom && filmWidth === lastFilmWidth) return
+      lastFilmWidth = filmWidth
+      lastZoom = zoom
+      root.dataset.filmZoom = String(zoom)
+      lastYaw = yaw
+      lastPitch = pitch
+      lastHeight = height
+      root.dataset.filmYaw = String(yaw)
+      root.dataset.filmPitch = String(pitch)
+      if (!yaw && !pitch) {
+        root.style.removeProperty('--film-view')
+        screen.style.removeProperty('--player-view')
+        return
+      }
+      const d = height * zoom / (2 * Math.tan(Math.PI / 6))
+      root.style.setProperty('--film-view',
+        `perspective(${d}px) translateZ(${d}px) rotateX(${pitch}rad) rotateY(${-yaw}rad) translateZ(${-d}px)`)
+      // The far corner of an eye-centred plane can pass behind the eye.
+      // Chrome then drops the entire iframe, especially with a filtered
+      // halo. Project the visible edge through the lens, but keep the
+      // local tilt shallow enough for the whole layer to stay in front.
+      const pivot = -filmWidth / 2 * Math.sin(Math.max(-Math.PI/2, Math.min(Math.PI/2, yaw*4)))
+      const x = d * projectAngle(yaw + Math.atan2(pivot, d))
+      const y = d * projectAngle(pitch)
+      const depth = Math.max(filmWidth * 2.4, height * 2)
+      const tilt = .55 * Math.sin(pitch), turn = -.65 * Math.sin(yaw)
+      screen.style.setProperty('--player-view',
+        `translate3d(${x}px,${y}px,0) perspective(${depth}px) rotateX(${tilt}rad) rotateY(${turn}rad) translateX(${-pivot}px)`)
+    }
+    // Continue tangentially past the field of view, never wrap at ±90°.
+    function projectAngle(angle: number) {
+      const a = Math.max(-1.2, Math.min(1.2, angle))
+      const t = Math.tan(a)
+      return t + (angle - a) * (1 + t*t)
+    }
+    let watching = !!screen.querySelector('iframe,.embed')
+    if (root) setConnected(watching)
+    const watch = new MutationObserver(() => {
+      const next = !!screen.querySelector('iframe,.embed')
+      if (next !== watching) {
+        watching = next
+        if (root) setConnected(next)
+        previousDraw = 0
+      }
+    })
+    watch.observe(screen, { childList: true, subtree: true })
+    function fallback() {
+      projectFilms(false, 0, 0)
+      lost = true
+      renderer.current?.dispose()
+      renderer.current = null
+      setFailed(true)
+      setHover(null)
+    }
+    function init() {
+      Promise.resolve(window.ASIScene)
+        .then(({ start }) => {
+          if (stopped || lost || renderer.current) return
+          renderer.current = start(target, () => {
+            previousDraw = 0
+          })
+          previousDraw = 0
+          setFailed(false)
+        })
+        .catch(() => {
+          if (!stopped) fallback()
+        })
+    }
+    function restore() {
+      lost = false
+      init()
+    }
+    function contextLost(e: Event) {
+      e.preventDefault()
+      fallback()
+    }
+    target.addEventListener('webglcontextlost', contextLost)
+    target.addEventListener('webglcontextrestored', restore)
+    init()
+    function tick(now: number) {
+      request = requestAnimationFrame(tick)
+      const current = latest.current
+      const { props: p, venue: v, mode: m, still: freeze, viewer: show, orbit } = current
+      const reduced = motion.matches || freeze
+      const delta = last ? now - last : 0
+      last = now
+      if (!reduced) time += Math.min(100, delta) * 0.001
+      advance(steering, current.aim, delta, reduced)
+      const low = m === 'ECO' || (m === 'AUTO' && automatic)
+      if (effective !== low) {
+        effective = low
+        setEco(low)
+      }
+      let ms: number | null = null,
+        playing = false
+      const lit = !!root && watching && v==='desert' && current.halo>0 && !current.twilight
+      const animateGlow = lit && !reduced
+      const hasSheet = p.cueSheet?.video_key === p.initialVideoKey
+      if (lit || (show && hasSheet)) {
+        try {
+          playing = p.playing()
+          // Poll paused clocks too. A seek can occur without a play event.
+          if (previousState !== current || now >= pollAt || playing) {
+            sampled = p.currentTimeMs()
+            pollAt = now + 50
+          }
+          ms = sampled
+        } catch {
+          sampled = null
+          playing = false
+        }
+      }
+      // Keep using the actual picture through pauses, seeks and buffering.
+      // Re-arm the poster on unload or when the resident player changes film.
+      if (!watching || pictureKey !== p.initialVideoKey) pictureKey = null
+      if (lit && (playing || (ms != null && ms > 0))) pictureKey = p.initialVideoKey
+      if (haloNode.current) haloNode.current.toggleAttribute('data-picture', !!pictureKey)
+      const cue = show ? cueAt(p.cueSheet, p.initialVideoKey, ms) : null
+      const changed = active !== cue
+      if (changed) {
+        active = cue
+        setCaption(cue ? { key: p.initialVideoKey, sheet: p.cueSheet, cue } : null)
+      }
+      const mouth = current.companions.frame(now, show && hasSheet ? ms : null, cue, show && hasSheet && playing, reduced)
+      const engine = renderer.current
+      if (!engine || !width || !height) return
+      if (previousState === current && !changed && previousDraw) {
+        if (reduced && wasReduced) return
+        if (low && !reduced && !wasReduced && now - previousDraw < 32) return
+      }
+      previousState = current
+      wasReduced = reduced
+      if (!low && !reduced && m === 'AUTO' && delta > 27 && delta < 250) {
+        if (++slow >= 45) automatic = true
+      } else slow = Math.max(0, slow - 1)
+      // The private desk keeps the same room and player from selection
+      // through consent. Move the lens once and preserve manual look-around.
+      const carFilm = !!root && v === 'desert' && !!p.children
+      const close = carFilm && width >= 760 && height >= 650
+      const step = reduced ? 1 : Math.min(100, previousDraw ? now-previousDraw : delta) / 850
+      const before = approach
+      approach = Math.min(1, Math.max(0, approach + (close ? step : -step)))
+      const travel = approach * approach * (3 - 2 * approach)
+      // Reframe the windshield at the lens extremes while keeping the movie
+      // fitted to its reserved area. Manual pitch is always additive.
+      const lensLift = .8*(Math.atan(Math.tan(.28)/current.view.zoom)-.28)
+      const viewingPitch = current.raised ? Math.atan(.57/current.view.zoom) : .147+lensLift
+      if (before !== approach && root) {
+        if (close && travel < 1) {
+          const out = 1 - travel
+          root.style.setProperty('--film-entry',
+            `translateY(${-.17*height*out}px) perspective(${1.3*height}px) rotateX(${5*out}deg) scale(${1-.38*out})`)
+        } else root.style.removeProperty('--film-entry')
+      }
+      // Use the media clock, including after a seek. Ease both the CSS
+      // backlight and the reflected lower-edge light with one envelope.
+      const beat = animateGlow && playing && ms!=null
+        ? .055*Math.sin(ms*Math.PI/3400) + (hasSheet ? lightBeat(p.cueSheet,ms) : 0) : 0
+      const dt = Math.min(100,previousDraw ? now-previousDraw : delta)
+      pulse = animateGlow ? pulse+(1+beat-pulse)*(1-Math.exp(-dt/180)) : 1
+      const level=pulse.toFixed(3)
+      const style=haloNode.current?.style
+      if (style && style.getPropertyValue('--pulse')!==level) style.setProperty('--pulse',level)
+      previousDraw = now
+      try {
+        const zones = carFilm && watching && !reduced ? liveZones.current ?? current.palette : current.palette
+        engine.draw(v, width, height, {
+          ride: privateRide ? current.ride : undefined,
+          actor: current.companions.actor,
+          actorReady: current.companions.actorReady,
+          frog: current.companions.frog,
+          hop: current.companions.hop,
+          mouth,
+          watching: watching || carFilm,
+          screenTint: carFilm ? current.tint : undefined,
+          screenZones: carFilm ? zones : null,
+          frameGlow: current.halo*pulse,
+          expanded: current.wide,
+          zoom: current.view.zoom,
+          yaw: current.view.yaw,
+          pitch: current.view.pitch + travel * (viewingPitch + (7-current.view.height)*.008) *
+            Math.max(0, Math.cos(current.view.yaw)) ** 2 * Math.cos(current.view.pitch),
+          eye: current.view.height / 100,
+          atmosphere: current.atmosphere,
+          t: reduced ? 0 : time,
+          aspect: width / height,
+          eco: low,
+          selected: p.initialVideoKey,
+          reduced,
+          glance: current.glance,
+          interior: current.interior,
+          trippy: current.trippy,
+          passenger: current.passenger && current.ride.seat !== 2 && !current.ride.guests[0],
+          focusCard: cardAttention.target,
+          passingCards: cardAttention.passing,
+          passingSide: cardAttention.passingSide,
+          hello: current.hello,
+          bend: steering.angle,
+          twilight: current.twilight,
+          orbit,
+          viewer: show,
+          reaction: pose(cue, ms, reduced),
+        })
+        projectFilms(v === 'desert', current.view.yaw, current.view.pitch, current.view.zoom)
+      } catch (error) {
+        console.warn('Cinema draw failed', error)
+        fallback()
+      }
+    }
+    request = requestAnimationFrame(tick)
+    return () => {
+      stopped = true
+      cancelAnimationFrame(request)
+      resize.disconnect()
+      filmSize?.disconnect()
+      watch.disconnect()
+      root?.style.removeProperty('--film-view')
+      screen.style.removeProperty('--player-view')
+      if (root) {
+        delete root.dataset.filmYaw
+        delete root.dataset.filmZoom
+        delete root.dataset.filmPitch
+      }
+      root?.style.removeProperty('--film-entry')
+      target.removeEventListener('webglcontextlost', contextLost)
+      target.removeEventListener('webglcontextrestored', restore)
+      renderer.current?.dispose(true)
+      renderer.current = null
+    }
+  }, [])
+  const pick = (event: React.PointerEvent<HTMLCanvasElement> | React.MouseEvent<HTMLCanvasElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    return (
+      renderer.current?.pick(
+        (2 * (event.clientX - rect.left)) / rect.width - 1,
+        1 - (2 * (event.clientY - rect.top)) / rect.height,
+      ) ?? null
+    )
+  }
+  const hovered = films.find((f) => f.video_key === hover)
+
+  const desert = venue === 'desert'
+  const dashboard = true && desert && filmSelected &&
+    !failed && props.initialVideoKey?.startsWith('yt:')
+  const canMatch = dashboard && connected && !still && !twilight
+  const lastHalo = useRef(halo==='Off' ? 'Vivid' : halo)
+  function setFrameMode(mode:string) {
+    if (mode!=='Off') lastHalo.current=mode
+    if (mode!=='Off' && !haloSettings.intensity) tuneHalo({...haloSettings,intensity:100})
+    setHalo(mode)
+    try { localStorage.setItem('asi:frameGlow',mode) } catch {}
+  }
+  function enableRim() {
+    if (halo==='Off') setFrameMode(lastHalo.current)
+    if (!haloSettings.intensity) tuneHalo({...haloSettings,intensity:100})
+  }
+  function toggleRim() {
+    if (rimEnabled) setFrameMode('Off')
+    else enableRim()
+  }
+  const frameControls = <>
+    <label>Frame glow{' '}
+      <select aria-label="Frame glow" value={halo} onChange={e=>setFrameMode(e.target.value)}>
+        <option>Off</option><option value="Soft">Subtle</option><option>Vivid</option>
+      </select>
+    </label>
+    {haloRanges.map(([key,label,min,max])=>(
+      <label key={key}>{label}<output>{haloSettings[key]}%</output>
+        <input type="range" min={min} max={max} step="5" aria-label={'Frame '+label.toLowerCase()}
+          value={haloSettings[key]} aria-valuetext={haloSettings[key]+'%'}
+          onChange={e=>{
+            if (halo==='Off') setFrameMode(lastHalo.current)
+            tuneHalo({...haloSettings,[key]:+e.target.value})
+          }} />
+      </label>
+    ))}
+    <button type="button" onClick={()=>tuneHalo(defaultHalo)}>Reset frame sliders</button>
+  </>
+  const lightHint = lightStatus === 'Live' ? 'Light follows the player. Stop matching to end tab capture.'
+    : lightStatus === 'Choosing tab' ? 'Choose this ASITube tab in the browser picker.'
+    : lightStatus === 'Panned' ? 'Cabin reflections paused while looking around. Press Home to recenter.'
+    : lightStatus === 'Waiting' ? 'Waiting for a picture from the shared player.'
+    : lightStatus === 'Black' ? 'The shared picture is black. Some videos block capture.'
+    : lightStatus || (!canMatch ? 'Load YouTube and enable motion to match the video.'
+      : 'Optional for the 3D cabin only. Share this ASITube tab to match the seats and driver to the film. No audio or recording.')
+  const lightAction = lightStatus === 'Live' ? 'Stop cabin sync ×' : lightStatus === 'Panned' ? 'Recenter cabin'
+    : lightStatus === 'Waiting' ? 'Waiting ×' : lightStatus === 'Black' ? 'Black picture ×'
+    : matching ? 'Cancel ×' : lightStatus ? 'Retry sync' : 'Sync glow'
+  useEffect(() => {
+    const motion = matchMedia('(prefers-reduced-motion: reduce)')
+    const stop = () => { stopLight.current?.(); stopLight.current = null }
+    motion.addEventListener('change',stop)
+    if (!canMatch) lightMessage('')
+    return () => {
+      motion.removeEventListener('change',stop)
+      stop()
+    }
+  }, [canMatch])
+  function matchPicture() {
+    if (matching) return stopLight.current?.()
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches)
+      return lightMessage('Reduced motion keeps the light steady.')
+    const embed = canvas.current?.closest('.asi-stage')?.querySelector<HTMLElement>('.asi-screen .embed')
+    if (!canMatch || !embed) return
+    if (glow==='Off') setGlow('Artwork')
+    view.center()
+    stopLight.current = startGlow(embed,liveZones,lightMessage)
+  }
+  return (
+    <section className="asi-cinema" data-venue={venue} aria-label="Screening room" data-wide={wide}
+      data-front-screen={raised ? 'raised' : undefined}>
+      <div className="asi-stage">
+        <div className="asi-view">
+          <canvas
+            ref={canvas}
+            {...(desert && !failed
+              ? view.events
+              : {
+                  'aria-hidden': true,
+                  style: { cursor: hover ? 'pointer' : 'default' },
+                  onPointerMove: (e: React.PointerEvent<HTMLCanvasElement>) => {
+                    if (venue === 'cosmos') setHover(pick(e))
+                  },
+                  onPointerLeave: () => setHover(null),
+                  onClick: (e: React.MouseEvent<HTMLCanvasElement>) => {
+                    if (venue === 'cosmos') {
+                      const key = pick(e)
+                      if (key) props.onSelect(key)
+                    }
+                  },
+                })}
+          />
+          {hovered && (
+            <span className="asi-hover">
+              {hovered.title} · {hovered.studio_slug}
+            </span>
+          )}
+
+          <div className="asi-status" data-muted={dashboard && hiddenBar}>
+            <span aria-live="polite">
+              {failed
+                ? '3D unavailable'
+                : reply && viewer && passenger && desert && ride.seat !== 2
+                  ? 'Passenger · ' + reply
+                  : companions.pending || companions.response}
+            </span>
+            <span role="status" aria-atomic="true">
+              {viewer && !driving &&
+                caption &&
+                caption.key === props.initialVideoKey &&
+                caption.sheet === props.cueSheet &&
+                props.cueSheet?.video_key === props.initialVideoKey && (
+                  <>
+                    {dashboard && companions.actor !== 'robot'
+                      ? <strong>{companions.actor[0].toUpperCase() + companions.actor.slice(1)} · </strong>
+                      : 'Co-Viewer · ' + caption.cue.reaction + ' — '}
+                    {companions.line(caption.cue)}
+                  </>
+                )}
+            </span>
+          </div>
+        </div>
+        <Dock
+          extra={
+            <>
+              {desert && (view.pitch !== 0 || view.yaw !== 0) && (
+                <button className="asi-center" type="button" onClick={view.center}>
+                  Center view
+                </button>
+              )}
+              <button
+                className="asi-expand"
+                type="button"
+                title={wide ? 'Restore video' : 'Enlarge video'}
+                aria-label={wide ? 'Restore video' : 'Enlarge video'}
+                aria-pressed={wide}
+                onClick={() => setWide(!wide)}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <path
+                    d={
+                      wide
+                        ? 'M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6'
+                        : 'M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5'
+                    }
+                  />
+                </svg>
+              </button>
+              <span className="asi-room-name">{venues[venue]}</span>
+              {privateRide && dashboard && !twilight &&
+                <RimSwitch anchor={canvas} active={rimEnabled} toggle={toggleRim}
+                  controls={frameControls} />}
+              {canMatch && matching && (
+                <button type="button" className="stopLight" data-live={lightStatus==='Live'}
+                  onClick={lightStatus==='Panned' ? view.center : matchPicture}
+                  aria-label={matching && lightStatus!=='Panned' ? 'Stop live light' : lightAction}
+                  title={lightHint}>{lightAction}</button>
+              )}
+              {true && dashboard && !wide && !hiddenBar && (
+                <WatchBar key={props.initialVideoKey + companions.actor + driving}
+                  film={props.initialVideoKey!}
+                  animal={viewer && !driving && companions.actor !== 'robot' ? companions.actor : null}
+                  ask={companions.ask} close={() => hideBar(true)}
+                  hasTrack={!!track} setTrack={setTrack} />
+              )}
+            </>
+          }
+          sections={{
+            Venue: (
+              <>
+                <div className="asi-controls">
+                  <div role="group" aria-label="Venue">
+                    {(Object.keys(venues) as Venue[]).map((v) => (
+                      <button
+                        type="button"
+                        key={v}
+                        title={venues[v]}
+                        aria-pressed={venue === v}
+                        onClick={() => setVenue(v)}
+                      >
+                        {v}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <RoomSettings
+                  venue={venue}
+                  unavailable={failed}
+                  mood={venue === 'yacht' ? yacht : drive}
+                  change={venue === 'yacht' ? setYacht : setDrive}
+                />
+              </>
+            ),
+            Driver: (
+              <>
+                <div className="asi-controls">
+                  {dashboard && hiddenBar && (
+                    <button type="button" data-dismiss onClick={() => hideBar(false)}>Show reaction bar</button>
+                  )}
+                  <button type="button" onClick={() => setViewer(!viewer)} aria-pressed={viewer}>
+                    Co-Viewer
+                  </button>
+                  {desert && viewer && !failed && (
+                    <>
+                      <button
+                        type="button"
+                        data-dismiss
+                        disabled={driving}
+                        onClick={greet}
+                        title="Ask the driver to look back"
+                      >
+                        Glance
+                      </button>
+                      <button
+                        type="button"
+                        data-dismiss={companions.actor !== 'robot' && !passenger ? '' : undefined}
+                        disabled={ride.seat === 2 || !!ride.guests[0]}
+                        aria-pressed={passenger && ride.seat !== 2 && !ride.guests[0]}
+                        onClick={() => {
+                          seat(!passenger)
+                          say('')
+                        }}
+                      >
+                        {privateRide ? 'Robot passenger' : 'Passenger'}
+                      </button>
+                      {passenger && ride.seat !== 2 && !ride.guests[0] && (
+                        <button type="button" data-dismiss={companions.actor !== 'robot' ? '' : undefined}
+                          onClick={() => wave((x) => x + 1)}>
+                          Say hi
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+                {companions.controls}
+              </>
+            ),
+            View: desert && (
+              <>
+                {privateRide && !failed && <>
+                  <div className="frameSettings">
+                    <div><strong>Camera &amp; seats</strong>
+                      <button type="button" onClick={()=>view.focus(defaultLens)}>Reset lens</button>
+                    </div>
+                    <label className="asi-lift">
+                      Focal length <output>{view.lens} mm</output>
+                      <input type="range" min="18" max="40" step="1" value={view.lens}
+                        aria-label="Focal length" aria-valuetext={view.lens+' millimetres'}
+                        onChange={e=>view.focus(+e.target.value)} />
+                    </label>
+                  </div>
+                  <SeatMenu ride={ride} change={change} center={view.center} reverse={view.reverse}
+                    frontSeat={frontSeat} raised={raised} frontScreen={view.frontScreen}
+                    actor={companions.actor} viewer={viewer} robot={passenger} loaded={companions.loaded}
+                    clearRobot={() => { seat(false); say('') }} />
+                </>}
+                {dashboard && (
+                  <div className="frameSettings">
+                    <div><strong>Rim Lights</strong>
+                      <span data-live={rimEnabled}>{!rimEnabled ? 'Off' : connected ? 'Video' : 'Poster'}</span>
+                    </div>
+                    {!twilight && frameControls}
+                    <div><strong>Cabin reflections</strong><span>{matching ? lightStatus : glow}</span></div>
+                    <label>{connected ? 'Cabin fallback' : 'Screen glow'}{' '}
+                      <select aria-label="Screen glow" value={glow} onChange={(e) => {
+                        if (!matching || e.target.value==='Off') {
+                          stopLight.current?.()
+                          lightMessage('')
+                        }
+                        setGlow(e.target.value)
+                      }}>
+                        {['Artwork','Warm','Cool','Off'].map(option => <option key={option}>{option}</option>)}
+                      </select>
+                    </label>
+                  {true && dashboard && !twilight && (
+                    <>
+                      <button type="button" disabled={!canMatch} aria-pressed={matching}
+                        onClick={matchPicture}>{matching ? 'Stop matching' : 'Share tab for cabin reflections'}</button>
+                      <small role="status">{lightHint}</small>
+                    </>
+                  )}
+                  </div>
+                )}
+                {privateRide && !failed && <>
+                  <CabinLights ride={ride} change={change} />
+                </>}
+                <div className="asi-controls">
+                  <label className="asi-lift">
+                    Seat height <output>+{view.height} cm</output>
+                    <input
+                      aria-label="Seat height"
+                      aria-valuetext={view.height + ' centimetres higher'}
+                      type="range"
+                      min="0"
+                      max="20"
+                      value={view.height}
+                      onChange={(e) => view.lift(+e.target.value)}
+                    />
+                  </label>
+                  <small>
+                    Drag the scene or use arrow keys to look around. Double-click or press Home to face
+                    forward. {privateRide && 'Press End to look back.'}
+                  </small>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      view.center()
+                      view.lift(7)
+                      if (privateRide) { view.focus(defaultLens); view.frontScreen(false) }
+                      if (privateRide) change({ seat: 0, guests: ride.guests.map(id => id === companions.actor ? '' : id) })
+                    }}
+                  >
+                    Reset view
+                  </button>
+                  <label>
+                    Interior
+                    <select
+                      aria-label="Interior color"
+                      value={interior}
+                      onChange={(e) => setInterior(+e.target.value)}
+                    >
+                      {Object.entries({
+                        Oxblood: 0x80162b,
+                        Cognac: 0xad592e,
+                        Ivory: 0xedd3a9,
+                        Petrol: 0x10716e,
+                        Midnight: 0x202c49,
+                        Orchid: 0x752791,
+                      }).map(([label, n]) => (
+                        <option key={label} value={n}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button type="button" aria-pressed={trippy} onClick={() => setTrippy(!trippy)}>
+                    Trippy
+                  </button>
+                </div>
+              </>
+            ),
+            Films:
+              desert && films.length ? (
+                <Targets
+                  films={films}
+                  aim={setAim}
+                  genre={genre}
+                  greet={viewer && !failed ? greet : undefined}
+                  select={setGenre}
+                  twilight={twilight}
+                  switchSky={() => setDrive(twilight ? 'Space' : 'Twilight')}
+                  onSelect={props.onSelect}
+                />
+              ) : venue === 'cosmos' ? (
+                <div className="asi-orbits">
+                  <select
+                    aria-label="Orbit grouping"
+                    value={studio ? 'studio' : 'genre'}
+                    onChange={(e) => {
+                      setStudio(e.target.value === 'studio')
+                      setOffset(null)
+                    }}
+                  >
+                    <option value="genre">Genre</option>
+                    <option value="studio">Studio</option>
+                  </select>
+                  <select
+                    aria-label="Choose a film"
+                    value={match >= 0 ? props.initialVideoKey! : ''}
+                    disabled={!results.length}
+                    onChange={(e) => {
+                      setOffset(null)
+                      props.onSelect(e.target.value)
+                    }}
+                  >
+                    <option value="" disabled>
+                      {!films.length
+                        ? 'No films yet'
+                        : !results.length
+                          ? 'No matches'
+                          : 'Choose a film'}
+                    </option>
+                    {results.map(({ film: f }) => (
+                      <option key={f.video_key} value={f.video_key}>
+                        {f.title} · {studio ? f.studio_slug : f.genre}
+                      </option>
+                    ))}
+                  </select>
+                  {films.length > orbitSize && (
+                    <>
+                      <input
+                        type="search"
+                        aria-label="Find film, studio or genre"
+                        placeholder="Find films…"
+                        value={query}
+                        onChange={(e) => {
+                          search(e.target.value)
+                          setOffset(0)
+                        }}
+                      />
+                      <div className="asi-pages">
+                        <button
+                          type="button"
+                          aria-label="Previous orbit"
+                          disabled={!page}
+                          onClick={() => setOffset(page - 1)}
+                        >
+                          ‹
+                        </button>
+                        <span aria-live="polite">
+                          {results.length ? page * orbitSize + 1 : 0}–{page * orbitSize + orbit.length}{' '}
+                          /{results.length}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="Next orbit"
+                          disabled={page + 1 >= pages}
+                          onClick={() => setOffset(page + 1)}
+                        >
+                          ›
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ) : null,
+            Settings: (
+              <div className="asi-controls">
+                {true && desert && !twilight && (
+                  <label className="asi-lift cinemaGlow">
+                    Cinema Glow <output>{!rimEnabled ? 'Off' : halo==='Soft' ? 'Subtle' : 'Vivid'}</output>
+                    <input type="range" min="0" max="2" step="1" aria-label="Cinema Glow"
+                      value={!rimEnabled ? 0 : halo==='Soft' ? 1 : 2}
+                      aria-valuetext={!rimEnabled ? 'Off' : halo==='Soft' ? 'Subtle' : 'Vivid'}
+                      onChange={e=>setFrameMode(['Off','Soft','Vivid'][+e.target.value])} />
+                    <span aria-hidden="true"><span>Off</span><span>Subtle</span><span>Vivid</span></span>
+                  </label>
+                )}
+                <select
+                  aria-label="Graphics quality"
+                  value={mode}
+                  onChange={(e) => setMode(e.target.value as Mode)}
+                >
+                  <option value="AUTO">Auto · {eco ? 'ECO' : 'HIGH'}</option>
+                  <option>HIGH</option>
+                  <option>ECO</option>
+                </select>
+                <button type="button" onClick={() => setStill(!still)} aria-pressed={still}>
+                  Still
+                </button>
+                {typeof document !== 'undefined' && document.fullscreenEnabled && (
+                  <button
+                    type="button"
+                    data-dismiss
+                    aria-pressed={full}
+                    onClick={async (e) => {
+                      const room = e.currentTarget.closest('.asi-cinema')
+                      if (full) await document.exitFullscreen()
+                      else await room?.requestFullscreen().catch(() => {})
+                    }}
+                  >
+                    {full ? 'Exit full screen' : 'Full screen'}
+                  </button>
+                )}
+                <div className="asi-extras" />
+              </div>
+            ),
+          }}
+        >
+          {props.children}
+          {true && dashboard && !twilight && rimEnabled && <>
+            <div ref={haloNode} className="filmHalo" aria-hidden="true" style={{
+              opacity:(halo==='Soft' ? .48 : 1)*Math.min(1,haloSettings.intensity/100),
+              '--spread':haloSettings.distance/100, '--color':haloSettings.saturation/100,
+              '--gain':Math.max(1,haloSettings.intensity/100),
+            } as React.CSSProperties}>
+              {edges && <div className="biasLight" style={{'--edges':edges.gradient} as React.CSSProperties} />}
+            </div>
+            <div className="filmSpill" aria-hidden="true" style={{
+              opacity:(halo==='Soft' ? .48 : 1)*Math.min(1,haloSettings.intensity/100)*.7,
+              backdropFilter:`blur(${haloSettings.distance*.052}cqw) saturate(${haloSettings.saturation}%) brightness(${2.1*Math.max(1,haloSettings.intensity/100)})`,
+            }} />
+          </>}
+        </Dock>
+      </div>
+    </section>
+  )
+}

@@ -1,0 +1,645 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: dark;
+  --text: #f7f8ff;
+  --muted: #b4bdd2;
+  --mint: #baffdb;
+  --amber: #ffbc70;
+  font:
+    16px/1.45 system-ui,
+    sans-serif;
+  color: var(--text);
+  background: #070913;
+}
+body {
+  margin: 0;
+  background: radial-gradient(ellipse at 12% 0%, #15243a 0, transparent 35%), #070913;
+  min-height: 100svh;
+}
+main {
+  width: min(96%, 1390px);
+  margin: auto;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--amber);
+  outline-offset: 3px;
+}
+.top,
+.brand,
+.credits,
+.guideTitle,
+.choices,
+.viewMode,
+nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.top {
+  min-height: 62px;
+  padding: 8px 10px;
+}
+.brand {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+  gap: 6px;
+}
+.local {
+  color: var(--amber);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.top h1 {
+  font-size: 21px;
+  letter-spacing: -0.03em;
+  margin: 0 0 0 auto;
+}
+.back,
+nav a,
+.choices a,
+.line,
+.guideTitle a {
+  color: var(--mint);
+  font-size: 14px;
+  font-weight: 650;
+  padding: 9px 14px;
+  border: 1px solid #42536b;
+  border-radius: 22px;
+}
+.back {
+  margin-left: auto;
+}
+.sort {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  border: 1px solid #42536b;
+  border-radius: 32px;
+  font-size: 14px;
+}
+.sort a {
+  border-radius: 24px;
+  padding: 10px 15px;
+}
+.sort a[aria-current] {
+  background: var(--mint);
+  color: #082217;
+  font-weight: 650;
+}
+:root:not([data-rc2-desktop]) .river [aria-label^='Film river'] {
+  height: clamp(365px, calc(100svh - 410px), 620px);
+}
+:root:not([data-rc2-desktop]) .river [aria-live] strong {
+  font-size: clamp(18px, 1.8vw, 25px);
+}
+:root:not([data-rc2-desktop]) .river [aria-label='Choose a lane'] {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+:root:not([data-rc2-desktop]) .river [aria-label='Choose a lane'] button {
+  min-height: 38px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 6px 12px;
+}
+#guide {
+  padding: 10px 12px;
+}
+.guideTitle {
+  justify-content: space-between;
+}
+#guide h2 {
+  margin: 16px 0 6px;
+  font-size: 30px;
+  letter-spacing: -0.04em;
+}
+#guide p,
+footer,
+.viewMode small,
+.credits {
+  color: var(--muted);
+  font-size: 14px;
+}
+nav a small {
+  margin-left: 5px;
+}
+.sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 18px;
+  margin-block: 22px;
+}
+.lane {
+  padding: 0 20px;
+  background: #0f1524;
+  border: 1px solid #293148;
+  border-radius: 16px;
+  scroll-margin-top: 12px;
+  min-width: 0;
+}
+.lane h3 {
+  color: var(--mint);
+  font-size: 20px;
+}
+article {
+  border-top: 1px solid #2b3349;
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+}
+.pick {
+  font-weight: 680;
+  display: block;
+  margin-bottom: 8px;
+}
+.credits {
+  gap: 6px 14px;
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.by {
+  color: var(--mint);
+  font-weight: 600;
+}
+.original {
+  color: var(--amber);
+  font-weight: 600;
+}
+.choices a {
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.watch {
+  padding-inline: 10px;
+}
+.watch h1 {
+  font-size: clamp(18px, 2.1vw, 30px);
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.watch .asi-stage {
+  --view-height: clamp(420px, calc(100svh - 232px), 900px);
+}
+.plainScreen,
+.lobby {
+  width: min(100%, 1100px);
+  aspect-ratio: 16/9;
+  min-height: 212px;
+  margin: auto;
+  background: #11182a;
+  display: grid;
+  place-items: stretch;
+}
+.lobby {
+  position: relative;
+  place-items: center;
+  align-content: center;
+  gap: 20px;
+  isolation: isolate;
+}
+.art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.5;
+}
+.player,
+.embed,
+.embed iframe {
+  height: 100%;
+  width: 100%;
+  border: 0;
+}
+.player {
+  display: grid;
+  place-items: center;
+  color: white;
+  background: #060813;
+  text-align: center;
+  overflow: auto;
+}
+.player p {
+  max-width: 38ch;
+  margin: 0 auto 12px;
+}
+.cta,
+.disconnect,
+.flatChoice {
+  font: 650 15px system-ui;
+  color: #09111c;
+  background: var(--amber);
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 22px;
+  cursor: pointer;
+}
+.viewMode {
+  padding-block: 14px;
+}
+.viewMode small a,
+[role='alert'] a {
+  text-decoration: underline;
+}
+footer {
+  padding: 28px 12px;
+}
+@media (max-width: 800px) {
+  .top {
+    min-height: 50px;
+    padding: 5px 3px;
+    gap: 8px;
+  }
+  .top h1 {
+    display: none;
+  }
+  .sort {
+    font-size: 13px;
+    margin: 0;
+  }
+  .sort a {
+    padding: 9px 13px;
+  }
+  .top:has(.sort) .local {
+    margin-right: auto;
+  }
+  .top:has(.sort) .back {
+    margin-left: 0;
+  }
+  .brand {
+    font-size: 17px;
+  }
+  .local {
+    font-size: 10px;
+  }
+  .back {
+    font-size: 13px;
+    padding: 9px;
+  }
+  .watch {
+    padding-inline: 2px;
+  }
+  .watch .asi-stage {
+    --view-height: clamp(420px, calc(100svh - 265px), 850px);
+  }
+  #guide {
+    padding-inline: 4px;
+  }
+  .lane {
+    padding-inline: 12px;
+  }
+  :root:not([data-rc2-desktop]) .river [aria-label^='Film river'] {
+    height: clamp(270px, calc(100svh - 555px), 390px);
+  }
+  :root:not([data-rc2-desktop]) .river [aria-label^='Film river']:has([aria-label='Film preview']) {
+    height: 380px;
+  }
+  :root:not([data-rc2-desktop]) .river [aria-label='Choose a lane'] {
+    padding: 2px 8px 8px;
+    justify-content: center;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  :root:not([data-rc2-desktop]) .river [aria-label='Choose a lane'] button {
+    font-size: 12px;
+    max-width: none;
+    padding: 5px 2px;
+  }
+  :root:not([data-rc2-desktop]) .river [aria-live] strong {
+    font-size: 17px;
+  }
+}
+@media (max-width: 525px) {
+  .top:has(.sort) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .top:has(.sort) .local {
+    margin: 0 0 0 auto;
+  }
+  .sort {
+    justify-self: start;
+  }
+}
+@media (max-width: 365px) {
+  .top .local {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+  .top .back {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .brand {
+    gap: 3px;
+  }
+}
+
+/* Only the full-window review. Leave the space artwork on body visible. */
+:root[data-rc2-desktop],
+[data-rc2-desktop] body,
+[data-rc2-desktop] main {
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  margin: 0;
+  overscroll-behavior: none;
+}
+[data-rc2-desktop] .river,
+[data-rc2-desktop] .watch {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+}
+[data-rc2-desktop] header.top,
+.watchStrip {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 20;
+  height: 64px;
+  min-height: 0;
+  padding: 0 clamp(12px, 2.4vw, 48px);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(180deg, #040712c9, #04071252 75%, transparent);
+  color: #fff;
+  pointer-events: none;
+}
+[data-rc2-desktop] header.top > *,
+.watchStrip > * {
+  pointer-events: auto;
+}
+[data-rc2-desktop] .brand {
+  justify-self: start;
+  flex-wrap: nowrap;
+  font-size: clamp(18px, 1.6vw, 23px);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  text-shadow: 0 1px 14px #000b;
+}
+[data-rc2-desktop] .brand svg {
+  filter: drop-shadow(0 1px 6px #ffae4040);
+}
+[data-rc2-desktop] .sort,
+.windowKey,
+.watchStrip .modeKey,
+.watchStrip .back {
+  margin: 0;
+  padding: 3px;
+  border: 1px solid #cce3ff3d;
+  border-radius: 32px;
+  background: #090f21bf;
+  box-shadow:
+    inset 0 1px #ffffff0f,
+    0 3px 14px #02081730;
+  backdrop-filter: blur(15px);
+}
+[data-rc2-desktop] .sort {
+  justify-self: center;
+  grid-column: 2;
+}
+[data-rc2-desktop] .sort a {
+  font: 650 13px/1 system-ui;
+  color: #d5ddf0;
+  padding: 11px 20px;
+}
+[data-rc2-desktop] .sort a[aria-current] {
+  background: #bbffdf;
+  color: #09221b;
+}
+.windowKey,
+.watchStrip .modeKey,
+.watchStrip .back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 42px;
+  min-width: 42px;
+  color: white;
+  font: 650 14px/1 system-ui;
+  cursor: pointer;
+}
+.windowKey {
+  justify-self: end;
+  font-size: 23px;
+}
+[data-rc2-desktop] .sort a:not([aria-current]):hover,
+.windowKey:hover,
+.watchStrip .modeKey:hover,
+.watchStrip .back:hover {
+  text-decoration: none;
+  background: #29334e;
+}
+[data-rc2-desktop] .watch {
+  --controls: 64px;
+  background: #050811;
+}
+.watchStrip {
+  display: flex;
+  flex-wrap: nowrap;
+  height: var(--controls);
+  gap: 12px;
+  padding: 0 16px;
+}
+.watchStrip .back,
+.watchStrip .modeKey {
+  padding-inline: 13px;
+}
+.watchStrip .modeKey {
+  color: var(--mint);
+}
+.watchStrip .original {
+  font-weight: 650;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.filmLabel {
+  min-width: 0;
+  flex: 1;
+  line-height: 1.2;
+  text-shadow: 0 1px 6px #000;
+}
+.watchStrip .filmLabel h1,
+.filmLabel .by,
+.filmLabel [role='alert'] {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  margin: 0;
+}
+.filmLabel [role='alert'] {
+  color: #ffdc91;
+}
+.filmLabel > div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: #c6cfe1;
+}
+.filmLabel a,
+.filmLabel .by {
+  font-size: 12px;
+}
+.filmLabel .by {
+  font-weight: 600;
+  letter-spacing: normal;
+}
+[data-rc2-desktop] .watch .asi-cinema {
+  border-radius: 0;
+}
+[data-rc2-desktop] .watch .asi-cinema .asi-stage {
+  --view-height: 100dvh;
+}
+[data-rc2-desktop]
+  .watch
+  .asi-controls:has([aria-label='Graphics quality'])
+  > button[data-dismiss][aria-pressed] {
+  display: none;
+}
+/* The header never crosses a real player, including the enlarged venue view. */
+[data-rc2-desktop] .watch:has(.embed) .asi-cinema,
+[data-rc2-desktop] .watch .plainScreen {
+  margin-top: var(--controls);
+}
+[data-rc2-desktop] .watch:has(.embed) .asi-cinema .asi-stage {
+  --view-height: calc(100dvh - var(--controls));
+}
+[data-rc2-desktop] .watch .asi-screen:has(.embed) {
+  min-width: 200px;
+  min-height: 200px;
+}
+/* When the landscape frame is short, center the player between the two rails. */
+@container (max-height: 400px) {
+  [data-rc2-desktop] #root .watch .asi-dock .asi-screen:has(.embed) {
+    top: calc((100cqh - var(--rail)) / 2) !important;
+  }
+}
+@container (min-width: 500px) and (max-width: 730px) and (max-height: 400px) {
+  [data-rc2-desktop] #root .watch .asi-dock:has(.asi-screen .embed) .asi-panel:not([hidden]) {
+    width: 46cqw;
+    max-height: calc(100cqh - var(--rail) - 16px);
+    left: auto;
+    right: 6px;
+  }
+  [data-rc2-desktop]
+    .watch
+    .asi-cinema[data-venue]
+    .asi-stage:has(canvas)
+    .asi-dock:has(.asi-panel:not([hidden]))
+    .asi-screen:has(.embed) {
+    left: 26cqw;
+    width: min(49cqw, calc((100cqh - var(--rail)) * 1.7));
+  }
+}
+[data-rc2-desktop] .watch .plainScreen {
+  width: 100%;
+  height: calc(100dvh - var(--controls));
+  aspect-ratio: auto;
+  min-height: 200px;
+  grid-template-rows: minmax(0, 1fr);
+}
+[data-rc2-desktop] .watch:has(.embed, .plainScreen) .watchStrip {
+  background: #090c17;
+}
+@media (max-width: 680px) {
+  [data-rc2-desktop] .watch {
+    --controls: 96px;
+  }
+  .watchStrip {
+    padding: 5px 9px;
+    gap: 4px 8px;
+    align-content: center;
+    flex-wrap: wrap;
+  }
+  .watchStrip .filmLabel {
+    order: 5;
+    flex: 1 0 100%;
+    padding-inline: 4px;
+  }
+  .watchStrip .filmLabel h1,
+  .filmLabel [role='alert'] {
+    font-size: 14px;
+  }
+  .watchStrip .back span {
+    display: none;
+  }
+  .watchStrip .back,
+  .watchStrip .windowKey {
+    padding: 0;
+  }
+  .watchStrip .modeKey {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  .watchStrip .original {
+    margin-left: auto;
+    font-size: 13px;
+  }
+}
+@media (max-width: 465px) {
+  [data-rc2-desktop] .brand span {
+    display: none;
+  }
+  [data-rc2-desktop] .brand {
+    min-height: 44px;
+    width: 44px;
+    justify-content: center;
+  }
+  [data-rc2-desktop] .sort a {
+    padding: 12px 14px;
+  }
+}
+@media (max-width: 355px) {
+  .watchStrip {
+    column-gap: 4px;
+    padding-inline: 5px;
+  }
+}
+@media (max-height: 400px) and (orientation: landscape) {
+  [data-rc2-desktop] .watch {
+    --controls: 50px;
+  }
+  .watchStrip {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .watchStrip .filmLabel {
+    order: 0;
+    flex: 1 1 0;
+  }
+  .watchStrip .filmLabel h1,
+  .filmLabel [role='alert'] {
+    font-size: 12px;
+  }
+}
