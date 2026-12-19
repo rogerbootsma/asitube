@@ -11,7 +11,8 @@ import {names,seated,clean,toy,type Loader} from './objects'
 import {dome} from './dome'
 import {controls} from './menu'
 
-export type Options={onPresets?:(list:[string,string][])=>void,onPreset?:(id:string)=>void,hostQuality?:boolean,eco?:boolean,reduced?:boolean,watching?:boolean,gathered?:boolean,controls?:boolean,preset?:string,animals?:string[],resource?:Loader,retry?:number,onFriends?:(s:'loading'|'ready'|'missing')=>void,onError?:(e:unknown)=>void}
+export type Options={onPresets?:(list:[string,string][])=>void,onPreset?:(id:string)=>void,hostQuality?:boolean,eco?:boolean,reduced?:boolean,watching?:boolean,gathered?:boolean,controls?:boolean,preset?:string,animals?:string[],resource?:Loader,retry?:number,onFriends?:(s:'loading'|'ready'|'missing')=>void,onError?:(e:unknown)=>void,
+ calm?:boolean,raised?:boolean,center?:number,onLook?:(yaw:number,pitch:number,fov:number,zoomed:boolean)=>void}
 export function mountOcean(host:HTMLElement,initial:Options={}){
  const options:Options={controls:true,preset:'lagoon',reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,...initial}
  const renderer=createDraw()
@@ -68,6 +69,8 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
  })
  let frameCount=0,alive=true,elapsed=0,stamp=0,req=0,yaw=0,tilt=0,zoom=0,paused=false,first=true
  let approach=0,framing=options.watching?1:0
+ let calmMix=0,lift=options.raised?1:0
+ let lastYaw=NaN,lastTilt=NaN,lastFov=NaN,lastHeight=0
  let riders:string[]=[],state:Record<string,number>={},time=0
  function reportFriends(){
    const status=riders.some(id=>missing.has(id))?'missing':
@@ -135,11 +138,17 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
    // As the group comes together, ease the largest breakers down. Keep
    // short ripples, wind direction and phase intact. The shader and every
    // buoy sample must see the same amplitudes, including after a preset change.
-   const shelter=1-(.137+.486*u.rolling.value)*T.MathUtils.smootherstep(approach,0,.92)
+   const calmTarget=options.gathered && options.calm!==false ? 1 : 0
+   calmMix=options.reduced?calmTarget:T.MathUtils.damp(calmMix,calmTarget,1.35,dt)
+   const shelter=1-(.65+.19*u.rolling.value)*T.MathUtils.smootherstep(calmMix,0,1)
    for(let j=3;j<amplitudes.length;j+=4){
      u.wave.value[j]=amplitudes[j]*(amplitudes[j-1]<2.52?shelter:1)
    }
    const lens=67+(1-w)*15
+   lift=options.reduced?Number(!!options.raised):T.MathUtils.damp(lift,Number(!!options.raised),4,dt)
+   // Keep the horizon just below the movie and clear its corners on narrow screens.
+   const watchPitch=.36+.105*lift+.075*T.MathUtils.smoothstep(1.75-camera.aspect,0,.55)
+   const screenHeight=.916+8.7*Math.tan(watchPitch+.11)
    const cone=Math.min(1,camera.aspect*Math.tan(lens*Math.PI/360)/.92)
    wakes.begin(elapsed)
    for(let i=0;i<boats.length;i++){
@@ -164,7 +173,7 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
        const distance=viewer.z-sim.pos.z-.89*sim.normal.z-.096
        const lateral=side*(sim.pos.x-viewer.x+.89*sim.normal.x)+(far?.09:.062)
        const narrow=T.MathUtils.smoothstep(1.7-camera.aspect,0,.32)
-       const bearing=cone*(far?.856-.047*narrow:.625-.009*narrow)
+       const bearing=cone*(far?.91-.047*narrow:.77-.009*narrow)
        const freedom=cone*((far?.087:.103)-narrow*.065)
        const center=bearing*distance
        const slack=Math.max(.06,freedom*distance)
@@ -196,14 +205,18 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
      const actor=pools.get(id)
      if(!actor)continue
      const friend=boats.find((boat,n)=>n>0 && boat.g.visible && boat.g!==actor.root.parent)
-     attention(actor,names.indexOf(id),boats[0].sim.pos,friend?.g,elapsed,approach)
+     attention(actor,names.indexOf(id),boats[0].sim.pos,friend?.g,elapsed,approach,screenHeight)
    }
-   const viewer=boats[0].sim,level=options.watching?.055:.19
+   const viewer=boats[0].sim,level=T.MathUtils.lerp(.19,.055,framing)*(1-.75*calmMix)
    camera.position.copy(viewer.pos)
    camera.position.y+=.916
-   const target=options.watching?-.108:-.302
+   const target=T.MathUtils.lerp(-.302,watchPitch,framing)
    camera.rotation.set(T.MathUtils.clamp(target+tilt-level*viewer.normal.z,-1.47,1.46),yaw,-level*viewer.normal.x,'YXZ')
    camera.fov=T.MathUtils.clamp(lens+zoom,36,95)
+   if(yaw!==lastYaw||tilt!==lastTilt||camera.fov!==lastFov||canvas.height!==lastHeight){
+     lastYaw=yaw;lastTilt=tilt;lastFov=camera.fov;lastHeight=canvas.height
+     options.onLook?.(Math.atan2(Math.sin(yaw),Math.cos(yaw)),tilt,camera.fov,!!zoom)
+   }
    camera.updateProjectionMatrix()
    const sun=u.sun.value as T.Vector3,day=T.MathUtils.smoothstep(sun.y,-.3,.15)
    const weight=sea.w<0?0:Math.max(state.cover,T.MathUtils.smoothstep(sun.y,.06,.3),1-T.MathUtils.smoothstep(sun.y,-.3,-.016))
@@ -238,6 +251,7 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
    if(!alive)return
    if(p.preset!==undefined&&!Object.hasOwn(all,p.preset))return
    const mode=options.eco!==p.eco&&p.eco!==undefined,look=p.preset!==undefined&&p.preset!==options.preset
+   if(p.center!==undefined||p.watching!==undefined && p.watching!==options.watching)yaw=tilt=zoom=0
    Object.assign(options,p)
    if(look||mode)change(look)
    if(look)options.onPreset?.(options.preset!)
@@ -261,6 +275,7 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
    lx=e.clientX;ly=e.clientY;paint(0)
  }
  canvas.onlostpointercapture=()=>pointer=-1
+ canvas.ondblclick=home
  canvas.onwheel=e=>{e.preventDefault();zoom=T.MathUtils.clamp(zoom+e.deltaY*.034,-28,20);paint(0)}
  canvas.onkeydown=e=>{
    if(e.key==='Home')home()
@@ -282,5 +297,5 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
    allocate();change(true);menu.sync(options,state,paused);resize();observer.observe(host);play()
    document.addEventListener('visibilitychange',play)
  }catch(e){dispose();throw e}
- return {canvas,set,dispose,inspect:()=>({frameCount,time,approach,sight:riders.map(id=>pools.has(id)?sightline(pools.get(id)!,boats[0].sim.pos):null),draws:renderer.info.render.calls,triangles:renderer.info.render.triangles,resources:{...renderer.info.memory},boats:boats.filter(v=>v.g.visible).map(({sim})=>[...sim.pos.toArray(),...sim.normal.toArray(),sim.error]),view:camera.rotation.toArray(),state:{...state}})}
+ return {canvas,set,dispose,inspect:()=>({frameCount,time,approach,calmMix,sight:riders.map(id=>pools.has(id)?sightline(pools.get(id)!,boats[0].sim.pos):null),draws:renderer.info.render.calls,triangles:renderer.info.render.triangles,resources:{...renderer.info.memory},boats:boats.filter(v=>v.g.visible).map(({sim})=>[...sim.pos.toArray(),...sim.normal.toArray(),sim.error]),view:camera.rotation.toArray(),state:{...state}})}
 }

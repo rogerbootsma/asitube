@@ -381,14 +381,6 @@ body:has(.river) {
   }
 }
 
-/* Leave room on either side for the nearest two riders. Keep the wide player intact. */
-@media (min-width: 900px) and (min-height: 650px) {
-  #root .watch[data-room='drive-in'] .asi-cinema[data-venue='ocean'][data-wide='false']
-    .asi-dock:not(:has(.asi-panel:not([hidden]))) .asi-screen:is(:has(.cta),:has(.embed)) {
-    width: min(54vw, max(480px, 59dvh));
-  }
-}
-
 /* Project the poster and the live player about the center of the canvas.
    The controls and the explicitly enlarged player stay in screen space. */
 #root .watch[data-room='drive-in'] .asi-cinema[data-venue='desert'] .asi-screen:has(.cta),
@@ -421,7 +413,7 @@ body:has(.river) {
   #root .watch[data-room='drive-in']:has(.asi-cinema[data-front-screen='raised']) {
     --film-bottom: 78dvh;
   }
-  #root .watch[data-room='drive-in'] .asi-cinema[data-venue='desert'][data-wide='false']
+  #root .watch[data-room='drive-in'] .asi-cinema:is([data-venue='desert'],[data-venue='ocean'])[data-wide='false']
     .asi-dock:not(:has(.asi-panel:not([hidden]))) .asi-screen:has(.player) {
     top: var(--film-top) !important;
     width: var(--film-width);

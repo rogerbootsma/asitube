@@ -19,11 +19,29 @@ uniform mat4 viewMatrix;
 vec4 displayRGB(vec4 c){return sRGBTransferOETF(vec4(ACESFilmicToneMapping(c.rgb),c.a));}
 `
 const modelVS=`
+layout(location=4) in float neck;
+uniform vec3 neckAngle,neckOffset;
 out vec3 n,wp,rgb;
 out vec2 st;
+mat2 swivel(float a){float s=sin(a),c=cos(a);return mat2(c,s,-s,c);}
+vec3 turn(vec3 v,vec3 r){
+ v.xy=swivel(r.z)*v.xy;
+ v.yz=swivel(r.x)*v.yz;
+ v.zx=swivel(r.y)*v.zx;
+ return v;
+}
 void main(){
- wp=(modelMatrix*vec4(position,1.)).xyz;
- n=mat3(modelMatrix)*normal;
+ vec3 p=position;
+ n=normal;
+ if(neck>0.){
+   // Match the head's YXZ transform at the seam. Ease into the shoulders.
+   vec3 r=neckAngle*neck;
+   r.y+=.64*neckAngle.y*neck*(1.-neck)/(neck+.19)*smoothstep(.35,2.1,abs(neckAngle.y));
+   p=turn(p,r)+neckOffset*neck;
+   n=turn(n,r);
+ }
+ wp=(modelMatrix*vec4(p,1.)).xyz;
+ n=mat3(modelMatrix)*n;
  st=uv;rgb=color;
  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
 }`
@@ -45,12 +63,15 @@ float shadeFrom(vec3 offset,float radius){
  return (1.-smoothstep(.15,1.14,dot(miss,miss)/(extent*extent)))*smoothstep(-radius,0.,dot(offset,lightDir));
 }
 void main(){
- if(textureMode==2){outColor=displayRGB(vec4(rgb,alpha));return;}
  vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.);
  vec3 V=normalize(cameraPosition-wp),H=normalize(lightDir+V);
  vec3 alb=diffuse*(textureMode==1?texture(decal,st).rgb:rgb);
  float nl=max(0.,dot(N,lightDir));
  vec3 hemi=mix(lower,upper,.5+.5*N.y);
+ if(textureMode==2){
+   outColor=displayRGB(vec4(rgb*(hemi+nl*lightRGB)*.318309886,alpha));
+   return;
+ }
  float h=max(.0,dot(N,H)),v=clamp(dot(V,H),.0,1.);
  vec3 fresnel=mix(specular,vec3(1.),exp2((-5.55473*v-6.98316)*v));
  vec3 lobe=.25*fresnel*(.5*gloss+1.)*pow(h,gloss);
@@ -132,14 +153,15 @@ export function createDraw(){
  function geometry(g:T.BufferGeometry){
    const vao=gl.createVertexArray()!,buffers:WebGLBuffer[]=[]
    gl.bindVertexArray(vao)
-   const attrs=['position','normal','uv','color','index']
+   const attrs=['position','normal','uv','color','neck','index']
    for(let i=0;i<attrs.length;i++){
-     const a=i===4?g.index:g.getAttribute(attrs[i])
+     const indexed=attrs[i]==='index'
+     const a=indexed?g.index:g.getAttribute(attrs[i])
      if(!a)continue
-     const target=i===4?gl.ELEMENT_ARRAY_BUFFER:gl.ARRAY_BUFFER
+     const target=indexed?gl.ELEMENT_ARRAY_BUFFER:gl.ARRAY_BUFFER
      const b=gl.createBuffer()!
      buffers.push(b);gl.bindBuffer(target,b);gl.bufferData(target,a.array as BufferSource,gl.STATIC_DRAW)
-     if(i!==4){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,a.itemSize,gl.FLOAT,false,0,0)}
+     if(!indexed){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,a.itemSize,gl.FLOAT,false,0,0)}
    }
    info.memory.geometries++
    function release(){
@@ -217,6 +239,12 @@ export function createDraw(){
        }else{
          const color=(k:string,v:T.Color,p=1)=>gl.uniform3f(l[k],v.r*p,v.g*p,v.b*p)
          gl.uniformMatrix4fv(l.modelMatrix,false,obj.matrixWorld.elements)
+         const head=obj.userData.neckJoint as T.Group|undefined
+         if(head){
+           const r=head.rotation,p=head.position
+           gl.uniform3f(l.neckAngle,r.x,r.y,r.z)
+           gl.uniform3f(l.neckOffset,p.x,p.y,p.z)
+         }
          gl.uniform3f(l.lightDir,lightDir.x,lightDir.y,lightDir.z)
          color('upper',hemi.color,hemi.intensity);color('lower',hemi.groundColor,hemi.intensity)
          color('lightRGB',key.color,key.intensity);color('diffuse',mat.color)

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { resource } from './ride'
+import { projectPlayer } from './playerView'
 import { names } from './avatars/dialogue'
 
 type Classic = typeof import('./renderer')
@@ -46,9 +47,10 @@ export function rememberSea() {
   try { return sessionStorage.getItem('asi:seaPreset') || 'lagoon' } catch { return 'lagoon' }
 }
 
-type Options = { preset: string, retry: number, animals: string[], eco: boolean, reduced: boolean, watching: boolean, gathered: boolean, controls: boolean }
+type Options = { preset: string, retry: number, animals: string[], eco: boolean, reduced: boolean, watching: boolean, gathered: boolean, controls: boolean, calm: boolean, raised: boolean, center: number }
 type Sea = { set: (options: Partial<Options>) => void, dispose: () => void, canvas: HTMLCanvasElement }
 type Props = Omit<Options, 'controls'> & {
+  onPanned: (moved: boolean) => void
   fallback: () => void
   onFriends: (state: FriendsState) => void
   onPresets: (list: [string, string][]) => void
@@ -62,6 +64,18 @@ export function Ocean(props: Props) {
   useEffect(() => { latest.current = props; update.current() })
   useEffect(() => {
     const element = host.current!
+    const screen = element.closest('.asi-stage')!.querySelector<HTMLElement>('.asi-screen')!
+    let width = screen.offsetWidth, yaw = 0, pitch = 0, lens = 67, moved = false
+    latest.current.onPanned(false)
+    function project() {
+      const height = element.clientHeight
+      projectPlayer(screen, width, height, yaw, pitch, height / (2 * Math.tan(lens * Math.PI / 360)))
+    }
+    const size = new ResizeObserver(([entry]) => {
+      width = entry.contentRect.width
+      project()
+    })
+    size.observe(screen)
     const media = matchMedia('(prefers-reduced-motion: reduce)')
     let sea: Sea | undefined, previous: Options, closed = false
     const fail = (error?: unknown) => {
@@ -70,8 +84,8 @@ export function Ocean(props: Props) {
       latest.current.fallback()
     }
     const read = () => {
-      const { animals, eco, reduced, watching, gathered, retry, preset } = latest.current
-      return { animals, eco, retry, preset, reduced: reduced || media.matches, watching, gathered, controls: !watching }
+      const { animals, eco, reduced, watching, gathered, retry, preset, calm, raised, center } = latest.current
+      return { animals, eco, retry, preset, reduced: reduced || media.matches, watching, gathered, controls: !watching, calm, raised, center }
     }
     function sync() {
       if (!sea || closed) return
@@ -105,6 +119,15 @@ export function Ocean(props: Props) {
       previous = read()
       sea = mountOcean(element, {
         ...previous, hostQuality: true, onError: fail,
+        onLook: (turn: number, tilt: number, fov: number, zoomed: boolean) => {
+          if (closed) return
+          yaw = turn
+          pitch = tilt
+          lens = fov
+          const offCenter = !!(turn || tilt || zoomed)
+          if (offCenter !== moved) latest.current.onPanned(moved = offCenter)
+          project()
+        },
         onPresets: (list: [string, string][]) => {
           latest.current.onPresets(list)
           if (!list.some(([key]) => key === previous.preset)) latest.current.onPreset('lagoon')
@@ -118,6 +141,8 @@ export function Ocean(props: Props) {
     }).catch(fail)
     return () => {
       closed = true
+      size.disconnect()
+      screen.style.removeProperty('--player-view')
       media.removeEventListener('change', sync)
       sea?.canvas.removeEventListener('webglcontextlost', fail)
       sea?.dispose()

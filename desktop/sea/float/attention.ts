@@ -15,7 +15,7 @@ function bearing(x:number,z:number,side:number){
   return Math.abs(angle)>2.24 && angle*side<0 ? angle+side*2*Math.PI : angle
 }
 
-export function attention(actor:Actor,index:number,viewer:T.Vector3,partner:T.Group|undefined,t:number,approach:number) {
+export function attention(actor:Actor,index:number,viewer:T.Vector3,partner:T.Group|undefined,t:number,approach:number,screenHeight:number) {
   const {root,head}=actor, raft=root.parent!
   const frog=root.name==='frog', side=frog?-1:raft.position.x<viewer.x?1:-1
   const tempo=t*(.248+.027*index)+index*2.37+.123*Math.sin(.82*t+index)
@@ -44,7 +44,8 @@ export function attention(actor:Actor,index:number,viewer:T.Vector3,partner:T.Gr
   // The screen is ahead of the back pair. Aim in each raft's moving
   // coordinate system so head pitch compensates for swell and heel.
   aim.copy(viewer)
-  aim.y+=2.72
+  aim.y+=screenHeight
+  root.userData.screenHeight=screenHeight
   aim.z-=8.7
   local.copy(aim).sub(origin).applyQuaternion(inverse)
   const heading=bearing(local.x,local.z,side)
@@ -67,6 +68,6 @@ export function sightline(actor:Actor,viewer:T.Vector3){
   actor.head.getWorldPosition(origin)
   actor.head.getWorldDirection(look)
   aim.copy(viewer)
-  aim.y+=2.72;aim.z-=8.7
+  aim.y+=actor.root.userData.screenHeight;aim.z-=8.7
   return look.dot(aim.sub(origin).normalize())
 }

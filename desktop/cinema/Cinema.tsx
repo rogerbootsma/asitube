@@ -11,6 +11,7 @@ import { RoomSettings, moods } from './RoomSettings'
 import { Dock } from './Dock'
 import { initialRide, privateRide, CabinLights, RimSwitch, SeatMenu } from './CabinMenu'
 import { defaultLens, useView } from './view'
+import { projectPlayer } from './playerView'
 import { cardAttention } from './avatars/cardAttention'
 import { WatchBar } from './WatchBar'
 import { startGlow } from './liveGlow'
@@ -71,6 +72,12 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
   const room = useRef<HTMLElement>(null)
   const [seaFocus, setSeaFocus] = useState(() => new URLSearchParams(location.search).has('sea'))
   const [weather, setWeather] = useState(rememberSea)
+  const [calm, setCalm] = useState(() => {
+    try { return sessionStorage.getItem('asi:calmSea') !== 'off' } catch { return true }
+  })
+  const [seaRaised, setSeaRaised] = useState(false)
+  const [seaPanned, setSeaPanned] = useState(false)
+  const [centerSea, resetSea] = useState(0)
   const [presets, setPresets] = useState<[string, string][]>([])
   function updateWeather(id: string) {
     setWeather(id)
@@ -103,7 +110,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
   const change = (patch: Partial<typeof ride>) => setRide(prev => ({ ...prev, ...patch }))
   const driving = privateRide && ride.seat === 1
   const frontSeat = privateRide && (ride.seat === 1 || ride.seat === 2)
-  const raised = frontSeat && view.raised
+  const raised = ocean ? seaRaised : frontSeat && view.raised
   const [wide, setWide] = useState(false)
   const filmSelected = !!props.children
   useEffect(() => {
@@ -306,23 +313,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
       const d = height * zoom / (2 * Math.tan(Math.PI / 6))
       root.style.setProperty('--film-view',
         `perspective(${d}px) translateZ(${d}px) rotateX(${pitch}rad) rotateY(${-yaw}rad) translateZ(${-d}px)`)
-      // The far corner of an eye-centred plane can pass behind the eye.
-      // Chrome then drops the entire iframe, especially with a filtered
-      // halo. Project the visible edge through the lens, but keep the
-      // local tilt shallow enough for the whole layer to stay in front.
-      const pivot = -filmWidth / 2 * Math.sin(Math.max(-Math.PI/2, Math.min(Math.PI/2, yaw*4)))
-      const x = d * projectAngle(yaw + Math.atan2(pivot, d))
-      const y = d * projectAngle(pitch)
-      const depth = Math.max(filmWidth * 2.4, height * 2)
-      const tilt = .55 * Math.sin(pitch), turn = -.65 * Math.sin(yaw)
-      screen.style.setProperty('--player-view',
-        `translate3d(${x}px,${y}px,0) perspective(${depth}px) rotateX(${tilt}rad) rotateY(${turn}rad) translateX(${-pivot}px)`)
-    }
-    // Continue tangentially past the field of view, never wrap at ±90°.
-    function projectAngle(angle: number) {
-      const a = Math.max(-1.2, Math.min(1.2, angle))
-      const t = Math.tan(a)
-      return t + (angle - a) * (1 + t*t)
+      projectPlayer(screen, filmWidth, height, yaw, pitch, d)
     }
     let watching = !!screen.querySelector('iframe,.embed')
     if (root) setConnected(watching)
@@ -612,6 +603,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
       <div className="asi-stage">
         <div className="asi-view">
           {ocean ? <Ocean animals={viewer ? animals : []} watching={filmSelected} gathered={filmSelected && !!props.gathered}
+            calm={calm} raised={seaRaised} center={centerSea} onPanned={setSeaPanned}
             onFriends={reportFriends} retry={attempt}
             preset={weather} onPreset={updateWeather} onPresets={setPresets}
             reduced={still} eco={mode === 'AUTO' ? autoEco() : mode === 'ECO'}
@@ -673,8 +665,8 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
           driverLabel={ocean ? 'Friends' : 'Driver'}
           extra={
             <>
-              {desert && (view.pitch !== 0 || view.yaw !== 0) && (
-                <button className="asi-center" type="button" onClick={view.center}>
+              {(ocean ? seaPanned : desert && (view.pitch !== 0 || view.yaw !== 0)) && (
+                <button className="asi-center" type="button" onClick={ocean ? () => resetSea(n => n+1) : view.center}>
                   Center view
                 </button>
               )}
@@ -740,13 +732,27 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
                   </div>
                 </div>
                 {seaError && <p role="status">Open Sea is unavailable. Try again or choose another venue.</p>}
-                {ocean && filmSelected && presets.length > 0 && (
+                {ocean && (
                   <div className="asi-settings">
-                    <label>Sea conditions
+                    {filmSelected && presets.length > 0 && <label>Sea conditions
                       <select value={weather} onChange={(e) => updateWeather(e.target.value)}>
                         {presets.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
                       </select>
+                    </label>}
+                    <label>Film view
+                      <select value={seaRaised ? 'raised' : 'standard'} onChange={e => setSeaRaised(e.target.value==='raised')}>
+                        <option value="standard">Standard</option>
+                        <option value="raised">Large · look higher</option>
+                      </select>
                     </label>
+                    <button className="skySwitch" type="button" role="switch" aria-checked={calm}
+                      onClick={() => {
+                        setCalm(!calm)
+                        try { sessionStorage.setItem('asi:calmSea', calm ? 'off' : 'on') } catch {}
+                      }}>
+                      Calm sea during playback
+                      <span aria-hidden="true">{calm ? 'On' : 'Off'}</span>
+                    </button>
                   </div>
                 )}
                 {!ocean && <RoomSettings
