@@ -1,6 +1,6 @@
 'use client'
 import { asset } from './assets'
-import { useCallback, useEffect, useImperativeHandle, type Ref, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useImperativeHandle, type Ref, useRef, useState, type ReactNode } from 'react'
 import Cinema from '../cinema/Cinema'
 import type { CueSheet, Film, Featured, Venue } from '@contracts'
 import { watch, source } from './links'
@@ -14,13 +14,6 @@ type Player = {
   destroy(): void
 }
 export type Playback = { play: (key:string) => void; switchFilm: (key:string) => void }
-function recalledRoom(key: string): Venue | undefined {
-  try {
-    const [last, room] = JSON.parse(sessionStorage.getItem('asi:venue') || '[]')
-    if (last === key && ['ocean', 'desert', 'yacht', 'cosmos'].includes(room)) return room
-  } catch { /* Storage is optional. */ }
-}
-
 export function Screen({
   playback,
   film,
@@ -67,13 +60,11 @@ export function Screen({
   const consent = !browsing && permission?.session === session
   const initialId = permission?.initialId ?? ''
   const allow = (value: boolean) => setPermission(value ? { session, initialId: id } : null)
-  const [venue, setVenue] = useState(() => recalledRoom(key) ?? initialVenue)
+  const [venue, setVenue] = useState<Venue>(initialVenue)
   // Hold the group together during a pause, seek or buffering event.
   const [gathered, gather] = useState(false)
   const [poster, showPoster] = useState(false)
   useEffect(() => {
-    const remembered = recalledRoom(key)
-    if (remembered) setVenue(remembered)
     const follow = (event?: HashChangeEvent) => {
       setPermission((p) => !event && p?.session === session ? p : null)
       fail(false)
@@ -84,25 +75,6 @@ export function Screen({
     window.addEventListener('hashchange', follow)
     return () => window.removeEventListener('hashchange', follow)
   }, [key, previewArt, roomMode, session])
-  // The cinema exposes its current venue through the room element. Keep
-  // only this tab's last room and film without touching the player subtree.
-  const rememberVenue = useCallback(
-    (element: HTMLDivElement | null) => {
-      const root = element?.closest<HTMLElement>('.asi-cinema')
-      if (!root) return
-      const observer = new MutationObserver(() => {
-        const room = root.dataset.venue
-        if (room !== 'ocean' && room !== 'desert' && room !== 'yacht' && room !== 'cosmos') return
-        setVenue(room)
-        try {
-          sessionStorage.setItem('asi:venue', JSON.stringify([key, room]))
-        } catch {}
-      })
-      observer.observe(root, { attributeFilter: ['data-venue'] })
-      return () => observer.disconnect()
-    },
-    [key],
-  )
   const [featured, set] = useState<Featured>({ schema_version: '1.0.0', films: [film] })
   const [sheet, update] = useState<CueSheet | null>(null)
   const target = useRef<HTMLDivElement>(null),
@@ -246,7 +218,7 @@ export function Screen({
     )
   const name = yt ? 'YouTube' : 'X'
   const playerView = browsing ? null : (
-    <div className="player" ref={rememberVenue}>
+    <div className="player">
       {previewArt !== undefined ? (
         poster ? (
           <div className="embed previewPrint">
@@ -285,6 +257,7 @@ export function Screen({
           screenPalette={screenPalette}
           featured={featured}
           initialVenue={venue}
+          onVenue={setVenue}
           initialVideoKey={key}
           onSelect={(k) => {
             if (k !== key && featured.films.some((f) => f.video_key === k)) {

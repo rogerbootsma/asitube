@@ -23,11 +23,9 @@ type Props = {
   aim: (direction: number) => void
   genre: string
   select: (g: string) => void
-  twilight: boolean
-  switchSky: () => void
   onSelect: (key: string) => void
 }
-export function Targets({ greet, films, aim, genre, select, twilight, switchSky, onSelect }: Props) {
+export function Targets({ greet, films, aim, genre, select, onSelect }: Props) {
   const genres = useMemo(() => [...new Set(films.map((f) => f.genre))], [films])
   const [start, move] = useState(0)
   const visible = genres.slice(start, start + 3)
@@ -65,7 +63,6 @@ export function Targets({ greet, films, aim, genre, select, twilight, switchSky,
                   steer(direction)
                   select(name)
                   greet?.()
-                  if (twilight) switchSky()
                 }}
               >
                 <span>{name}</span>

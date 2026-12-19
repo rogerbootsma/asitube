@@ -12,8 +12,7 @@ type Ride = typeof initialRide
 type Controls = { ride: Ride; change: (patch: Partial<Ride>) => void }
 
 export function SeatMenu({ ride, change, center, reverse, viewer, actor, robot, clearRobot, loaded,
-  frontSeat, raised, frontScreen }: Controls & {
-  frontSeat: boolean
+  raised, frontScreen }: Controls & {
   raised: boolean
   frontScreen: (above:boolean) => void
   center: () => void
@@ -37,13 +36,13 @@ export function SeatMenu({ ride, change, center, reverse, viewer, actor, robot, 
           {places.map((label, i) => <option value={i} key={label}>{label}</option>)}
         </select>
       </label>
-      {frontSeat && <label>Front view
-        <select aria-label="Front view" value={raised ? 'raised' : 'standard'}
+      <label>Film view
+        <select aria-label="Film view" value={raised ? 'raised' : 'standard'}
           onChange={e=>frontScreen(e.target.value==='raised')}>
           <option value="standard">Standard</option>
-          <option value="raised">Large · above windshield</option>
+          <option value="raised">Large · look higher</option>
         </select>
-      </label>}
+      </label>
       <button type="button" data-dismiss onClick={reverse}>Look back</button>
       <button type="button" data-dismiss onClick={center}>Face forward</button>
       {viewer ? <>

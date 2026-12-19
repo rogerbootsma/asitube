@@ -21,7 +21,7 @@ try{
   const btn=name=>page.getByRole('button',{name,exact:true})
   const lite=mobile||await page.locator('#watch').isVisible()
   if(!lite){
-    await page.waitForSelector('.oceanHost canvas[data-riders*="tiger"]')
+    await page.waitForSelector('canvas[data-cabin="eldorado"]')
     await btn('Pause').click()
     await page.locator('[data-slot="0"] button').first().click()
     if(!direct)await page.locator('[aria-label^="Film river"]').press('Enter')

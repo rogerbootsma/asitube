@@ -1,10 +1,7 @@
 import { useState } from 'react'
-import type { Venue } from '../../contracts/types'
 
-// Index 0 preserves each original shader. Twilight has its own roadside scene.
 export const moods = {
-  desert: ['Space', 'Milky Way', 'Meteor Shower', 'Twilight'],
-  yacht: ['Calm Sunset', 'Night Storm Waves & Rain'],
+  desert: ['Space', 'Milky Way', 'Meteor Shower'],
 }
 const policies = {
   Locked: 'No guest entry.',
@@ -18,7 +15,7 @@ export function RoomSettings({
   mood,
   change,
 }: {
-  venue: Venue
+  venue: keyof typeof moods
   unavailable: boolean
   mood: string
   change: (value: string) => void
@@ -28,7 +25,6 @@ export function RoomSettings({
   const [open, toggle] = useState(false)
   return (
     <div className="asi-settings">
-      {venue !== 'cosmos' && (
         <label>
           Mood
           <select
@@ -42,7 +38,6 @@ export function RoomSettings({
             ))}
           </select>
         </label>
-      )}
       <button type="button" aria-expanded={open} onClick={() => toggle(!open)}>
         Seat preview <span aria-hidden="true">{open ? '−' : '+'}</span>
       </button>

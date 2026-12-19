@@ -7,6 +7,7 @@
       history.replaceState(film?{resume:film[1]}:history.state,'','/'+location.search+(film?'':location.hash))
     }
   }
+  const version=new URL(document.currentScript.src).search
   const params=new URLSearchParams(location.search)
   if(/^#(worlds|studios|branching|vision|follow|contact|hero-title|enquiry-form|world|motion|.+-title)$/.test(location.hash)){
     location.replace('/about.html'+location.search+location.hash)
@@ -25,13 +26,13 @@
   function script(src){
     const tag=document.createElement('script')
     tag.async=false
-    tag.src=src
+    tag.src=src+version
     tag.onerror=()=>{if(!light)location.replace(location.pathname+'?lite=1'+location.hash)}
     document.head.append(tag)
   }
   const style=document.createElement('link')
   style.rel='stylesheet'
-  style.href=light?'/cinema.css':'/flow.css'
+  style.href=(light?'/cinema.css':'/flow.css')+version
   document.head.append(style)
   if(light){
     document.body.hidden=false

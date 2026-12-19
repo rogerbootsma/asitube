@@ -21,7 +21,7 @@ try {
   }
   const genres=(...names)=>films.filter(f=>names.includes(f.theme))
   await page.goto(origin+'/')
-  await page.waitForSelector('.oceanHost canvas[data-riders*="tiger"]')
+  await page.waitForSelector('canvas[data-cabin="eldorado"]')
   await btn('Pause').click()
   await active()
   await btn('Drama').click()

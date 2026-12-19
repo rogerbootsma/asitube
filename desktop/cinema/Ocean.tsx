@@ -3,12 +3,13 @@ import { resource } from './ride'
 import { projectPlayer } from './playerView'
 import { names } from './avatars/dialogue'
 
+const version = document.currentScript instanceof HTMLScriptElement ? new URL(document.currentScript.src).search : ''
 type Classic = typeof import('./renderer')
 let classic: Promise<Classic> | undefined
 export function loadClassic() {
   return classic ??= new Promise<Classic>((resolve, reject) => {
     const script = document.createElement('script')
-    script.src = '/scene.js'
+    script.src = '/scene.js' + version
     script.onload = () => window.ASIScene ? resolve(window.ASIScene) : reject(Error('Scene unavailable'))
     script.onerror = () => reject(Error('Scene unavailable'))
     document.head.append(script)
@@ -99,7 +100,7 @@ export function Ocean(props: Props) {
     }
     update.current = sync
     media.addEventListener('change', sync)
-    const file = '/ocean.js'
+    const file = '/ocean.js' + version
     // Overlap the module download and shader setup with the approved cast.
     // Keep an early failure for the normal Retry friends path, without
     // issuing a second pack request or retaining decoded bytes after mount.

@@ -1,11 +1,10 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CinemaProps, Cue, Venue } from '../../contracts/types'
 import { useCompanions } from './avatars/Companions'
 import { cueAt, pose } from './cues'
 import { autoEco, flybyBudget, type Mode } from './quality'
-import { catalog, orbitSize } from './orbits'
 import { Targets, advance } from './Targets'
 import { RoomSettings, moods } from './RoomSettings'
 import { Dock } from './Dock'
@@ -21,15 +20,10 @@ import { defaultHalo, haloRanges, readHalo, type HaloSettings } from './frameGlo
 import { loadClassic, Ocean, SeaCast, seaGuests, rememberSea, type FriendsState } from './Ocean'
 import './cinema.css'
 
-const venues = {
-  ocean: 'Open Sea',
-  desert: 'Desert Open-Sky Drive-In',
-  cosmos: 'Deep Space Cosmos',
-  yacht: 'Tropical Sea Classical Wooden Yacht',
-}
+const venues = { desert: 'Cadillac in Space', ocean: 'Open Sea' } as const
 type Renderer = ReturnType<typeof import('./renderer').start>
 
-export default function Cinema(input: CinemaProps & { screenPalette?: Float32Array; gathered?: boolean }) {
+export default function Cinema(input: CinemaProps & { screenPalette?: Float32Array; gathered?: boolean; onVenue: (venue: Venue) => void }) {
   const [track, setTrack] = useState<CinemaProps['cueSheet']>(null)
   const [hiddenBar, hideBar] = useState(false)
   const [glow, setGlow] = useState('Artwork')
@@ -67,10 +61,12 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
       return []
     }
   })
-  const [venue, setVenue] = useState(props.initialVenue)
+  // The internal desert ID is retained for the cabin renderer and existing CSS.
+  const venue = props.initialVenue === 'ocean' ? 'ocean' : 'desert'
+  const setVenue = props.onVenue
   const ocean = venue === 'ocean'
   const room = useRef<HTMLElement>(null)
-  const [seaFocus, setSeaFocus] = useState(() => new URLSearchParams(location.search).has('sea'))
+  const [seaFocus, setSeaFocus] = useState(() => !props.children && new URLSearchParams(location.search).has('sea'))
   const [weather, setWeather] = useState(rememberSea)
   const [calm, setCalm] = useState(() => {
     try { return sessionStorage.getItem('asi:calmSea') !== 'off' } catch { return true }
@@ -109,8 +105,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
   const [ride, setRide] = useState(initialRide)
   const change = (patch: Partial<typeof ride>) => setRide(prev => ({ ...prev, ...patch }))
   const driving = privateRide && ride.seat === 1
-  const frontSeat = privateRide && (ride.seat === 1 || ride.seat === 2)
-  const raised = ocean ? seaRaised : frontSeat && view.raised
+  const raised = ocean ? seaRaised : view.raised && !!props.gathered
   const [wide, setWide] = useState(false)
   const filmSelected = !!props.children
   useEffect(() => {
@@ -138,17 +133,13 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
   }
   const [still, setStill] = useState(false)
   const [viewer, setViewer] = useState(saved[3] !== '0')
-  const [studio, setStudio] = useState(false)
   const [failed, setFailed] = useState(false)
-  const [hover, setHover] = useState<string | null>(null)
   const [caption, setCaption] = useState<{ key: string | null; sheet: CinemaProps['cueSheet']; cue: Cue } | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const renderer = useRef<Renderer | null>(null)
   const [drive, setDrive] = useState(moods.desert.includes(saved[4]) ? saved[4] : moods.desert[0])
-  const [yacht, setYacht] = useState(moods.yacht.includes(saved[5]) ? saved[5] : moods.yacht[0])
-  const twilight = drive === 'Twilight'
   const movieKey = venue==='desert' &&
-    !twilight && filmSelected ? props.initialVideoKey : null
+    filmSelected ? props.initialVideoKey : null
   const edges = thumbnail && thumbnail.key===movieKey ? thumbnail : null
   useEffect(()=>{
     if (!movieKey || !rimEnabled || edges) return
@@ -175,12 +166,12 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
     try {
       sessionStorage.setItem(
         'asi.cabin',
-        [interior, +trippy, +passenger, +viewer, drive, yacht].join(','),
+        [interior, +trippy, +passenger, +viewer, drive].join(','),
       )
     } catch {
       /* storage can be disabled */
     }
-  }, [interior, trippy, passenger, viewer, drive, yacht])
+  }, [interior, trippy, passenger, viewer, drive])
   const [glance, requestGlance] = useState(0)
   const greet = () => requestGlance((x) => x + 1)
   const companions = useCompanions(
@@ -194,14 +185,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
   const animals = crew ?? seaGuests(companions.actor, ride.guests, companions.frog)
   const [aim, setAim] = useState(0)
   const [genre, setGenre] = useState('')
-  const [query, search] = useState('')
-  const [offset, setOffset] = useState<number | null>(null)
   const films = props.featured.films
-  const results = useMemo(() => catalog(films, studio, query), [films, studio, query])
-  const match = results.findIndex((r) => r.film.video_key === props.initialVideoKey)
-  const pages = Math.max(1, Math.ceil(results.length / orbitSize))
-  const page = Math.min(pages - 1, offset ?? Math.floor(Math.max(0, match) / orbitSize))
-  const orbit = useMemo(() => results.slice(page * orbitSize, (page + 1) * orbitSize), [results, page])
   const state = {
     raised,
     companions,
@@ -217,14 +201,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
     still,
     flybys,
     viewer,
-    orbit,
-    twilight,
-    atmosphere:
-      venue === 'yacht'
-        ? moods.yacht.indexOf(yacht)
-        : venue === 'desert' && !twilight
-          ? moods.desert.indexOf(drive)
-          : 0,
+    atmosphere: moods.desert.indexOf(drive),
     aim,
     glance,
     interior,
@@ -237,14 +214,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
     latest.current = state
   })
   useEffect(() => {
-    setVenue(props.initialVenue)
-  }, [props.initialVenue])
-  useEffect(() => {
-    setHover(null)
-  }, [venue, orbit])
-  useEffect(() => {
     if (ocean) {
-      setHover(null)
       setFailed(false)
       setEco(autoEco())
       return
@@ -289,7 +259,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
       previousDraw = 0
     })
     filmSize?.observe(screen)
-    let approach = 0
+    let approach = 0, lift = 0
     let pulse = 1
     let pictureKey: string | null = null
     function projectFilms(car: boolean, yaw: number, pitch: number, zoom = 1) {
@@ -332,7 +302,6 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
       renderer.current?.dispose()
       renderer.current = null
       setFailed(true)
-      setHover(null)
     }
     function init() {
       loadClassic()
@@ -362,7 +331,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
     function tick(now: number) {
       request = requestAnimationFrame(tick)
       const current = latest.current
-      const { props: p, venue: v, mode: m, still: freeze, viewer: show, orbit } = current
+      const { props: p, venue: v, mode: m, still: freeze, viewer: show } = current
       const reduced = motion.matches || freeze
       const delta = last ? now - last : 0
       last = now
@@ -370,7 +339,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
       advance(steering, current.aim, delta, reduced)
       const suppress = measureFlybys(delta,
         !document.hidden && !reduced && !lost && !!renderer.current && v === 'desert' &&
-          !current.twilight && !p.children && width > 0 && height > 0,
+          !p.children && width > 0 && height > 0,
         m === 'AUTO' && current.flybys)
       if (suppress !== suppressed) {
         suppressed = suppress
@@ -383,7 +352,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
       }
       let ms: number | null = null,
         playing = false
-      const lit = !!root && watching && v==='desert' && current.halo>0 && !current.twilight
+      const lit = !!root && watching && v==='desert' && current.halo>0
       const animateGlow = lit && !reduced
       const hasSheet = p.cueSheet?.video_key === p.initialVideoKey
       if (lit || (show && hasSheet)) {
@@ -434,7 +403,13 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
       // Reframe the windshield at the lens extremes while keeping the movie
       // fitted to its reserved area. Manual pitch is always additive.
       const lensLift = .8*(Math.atan(Math.tan(.28)/current.view.zoom)-.28)
-      const viewingPitch = current.raised ? Math.atan(.57/current.view.zoom) : .147+lensLift
+      // Raise the gaze on the first playing event, not at the consent prompt.
+      lift = Math.min(1, Math.max(0, lift + (current.raised ? step : -step)))
+      const standard = .147 + lensLift
+      // Rear seats need less lift to keep the driver and windshield in view.
+      const front = current.ride.seat === 1 || current.ride.seat === 2
+      const high = front ? Math.atan(.57/current.view.zoom) : standard + .078/current.view.zoom
+      const viewingPitch = standard + (high-standard)*lift*lift*(3-2*lift)
       if (before !== approach && root) {
         if (close && travel < 1) {
           const out = 1 - travel
@@ -487,8 +462,8 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
           passingSide: cardAttention.passingSide,
           hello: current.hello,
           bend: steering.angle,
-          twilight: current.twilight,
-          orbit,
+          twilight: false,
+          orbit: [],
           viewer: show,
           reaction: pose(cue, ms, reduced),
         })
@@ -519,21 +494,10 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
       renderer.current = null
     }
   }, [ocean])
-  const pick = (event: React.PointerEvent<HTMLCanvasElement> | React.MouseEvent<HTMLCanvasElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect()
-    return (
-      renderer.current?.pick(
-        (2 * (event.clientX - rect.left)) / rect.width - 1,
-        1 - (2 * (event.clientY - rect.top)) / rect.height,
-      ) ?? null
-    )
-  }
-  const hovered = films.find((f) => f.video_key === hover)
-
   const desert = venue === 'desert'
   const dashboard = true && desert && filmSelected &&
     !failed && props.initialVideoKey?.startsWith('yt:')
-  const canMatch = dashboard && connected && !still && !twilight
+  const canMatch = dashboard && connected && !still
   const lastHalo = useRef(halo==='Off' ? 'Vivid' : halo)
   function setFrameMode(mode:string) {
     if (mode!=='Off') lastHalo.current=mode
@@ -609,34 +573,13 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
             reduced={still} eco={mode === 'AUTO' ? autoEco() : mode === 'ECO'}
             fallback={() => { setSeaError(true); setVenue('desert') }} /> : <canvas
             ref={canvas}
-            {...(desert && !failed
-              ? view.events
-              : {
-                  'aria-hidden': true,
-                  style: { cursor: hover ? 'pointer' : 'default' },
-                  onPointerMove: (e: React.PointerEvent<HTMLCanvasElement>) => {
-                    if (venue === 'cosmos') setHover(pick(e))
-                  },
-                  onPointerLeave: () => setHover(null),
-                  onClick: (e: React.MouseEvent<HTMLCanvasElement>) => {
-                    if (venue === 'cosmos') {
-                      const key = pick(e)
-                      if (key) props.onSelect(key)
-                    }
-                  },
-                })}
+            {...(!failed ? view.events : { 'aria-hidden': true })}
           />}
           {ocean && viewer && !filmSelected && (waiting || friendState === 'missing') &&
             <div className="seaNotice" role="status">{friendState === 'missing'
               ? <>Some friends couldn’t load. {retryFriends}</> : 'Loading friends…'}</div>}
           {ocean && !filmSelected && <button className="seaFocus" type="button"
             onClick={() => setSeaFocus(!seaFocus)}>{seaFocus ? 'Show films' : 'Hide films'}</button>}
-          {hovered && (
-            <span className="asi-hover">
-              {hovered.title} · {hovered.studio_slug}
-            </span>
-          )}
-
           <div className="asi-status" data-muted={dashboard && hiddenBar}>
             <span aria-live="polite">
               {failed
@@ -695,7 +638,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
                 </svg>
               </button>
               <span className="asi-room-name">{venues[venue]}</span>
-              {privateRide && dashboard && !twilight &&
+              {privateRide && dashboard &&
                 <RimSwitch anchor={canvas} active={rimEnabled} toggle={toggleRim}
                   controls={frameControls} />}
               {canMatch && matching && (
@@ -718,7 +661,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
               <>
                 <div className="asi-controls">
                   <div role="group" aria-label="Venue">
-                    {(Object.keys(venues) as Venue[]).map((v) => (
+                    {(Object.keys(venues) as (keyof typeof venues)[]).map((v) => (
                       <button
                         type="button"
                         key={v}
@@ -726,7 +669,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
                         aria-pressed={venue === v}
                         onClick={() => { setSeaError(false); setVenue(v) }}
                       >
-                        {v === 'ocean' ? 'Open Sea' : v}
+                        {venues[v]}
                       </button>
                     ))}
                   </div>
@@ -758,8 +701,8 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
                 {!ocean && <RoomSettings
                   venue={venue}
                   unavailable={failed}
-                  mood={venue === 'yacht' ? yacht : drive}
-                  change={venue === 'yacht' ? setYacht : setDrive}
+                  mood={drive}
+                  change={setDrive}
                 />}
               </>
             ),
@@ -823,7 +766,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
                     </label>
                   </div>
                   <SeatMenu ride={ride} change={change} center={view.center} reverse={view.reverse}
-                    frontSeat={frontSeat} raised={raised} frontScreen={view.frontScreen}
+                    raised={view.raised} frontScreen={view.frontScreen}
                     actor={companions.actor} viewer={viewer} robot={passenger} loaded={companions.loaded}
                     clearRobot={() => { seat(false); say('') }} />
                 </>}
@@ -832,7 +775,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
                     <div><strong>Rim Lights</strong>
                       <span data-live={rimEnabled}>{!rimEnabled ? 'Off' : connected ? 'Video' : 'Poster'}</span>
                     </div>
-                    {!twilight && frameControls}
+                    {frameControls}
                     <div><strong>Cabin reflections</strong><span>{matching ? lightStatus : glow}</span></div>
                     <label>{connected ? 'Cabin fallback' : 'Screen glow'}{' '}
                       <select aria-label="Screen glow" value={glow} onChange={(e) => {
@@ -845,7 +788,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
                         {['Artwork','Warm','Cool','Off'].map(option => <option key={option}>{option}</option>)}
                       </select>
                     </label>
-                  {true && dashboard && !twilight && (
+                  {true && dashboard && (
                     <>
                       <button type="button" disabled={!canMatch} aria-pressed={matching}
                         onClick={matchPicture}>{matching ? 'Stop matching' : 'Share tab for cabin reflections'}</button>
@@ -879,7 +822,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
                     onClick={() => {
                       view.center()
                       view.lift(7)
-                      if (privateRide) { view.focus(defaultLens); view.frontScreen(false) }
+                      if (privateRide) { view.focus(defaultLens); view.frontScreen(true) }
                       if (privateRide) change({ seat: 0, guests: ride.guests.map(id => id === companions.actor ? '' : id) })
                     }}
                   >
@@ -920,82 +863,8 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
                   genre={genre}
                   greet={viewer && !failed ? greet : undefined}
                   select={setGenre}
-                  twilight={twilight}
-                  switchSky={() => setDrive(twilight ? 'Space' : 'Twilight')}
                   onSelect={props.onSelect}
                 />
-              ) : venue === 'cosmos' ? (
-                <div className="asi-orbits">
-                  <select
-                    aria-label="Orbit grouping"
-                    value={studio ? 'studio' : 'genre'}
-                    onChange={(e) => {
-                      setStudio(e.target.value === 'studio')
-                      setOffset(null)
-                    }}
-                  >
-                    <option value="genre">Genre</option>
-                    <option value="studio">Studio</option>
-                  </select>
-                  <select
-                    aria-label="Choose a film"
-                    value={match >= 0 ? props.initialVideoKey! : ''}
-                    disabled={!results.length}
-                    onChange={(e) => {
-                      setOffset(null)
-                      props.onSelect(e.target.value)
-                    }}
-                  >
-                    <option value="" disabled>
-                      {!films.length
-                        ? 'No films yet'
-                        : !results.length
-                          ? 'No matches'
-                          : 'Choose a film'}
-                    </option>
-                    {results.map(({ film: f }) => (
-                      <option key={f.video_key} value={f.video_key}>
-                        {f.title} · {studio ? f.studio_slug : f.genre}
-                      </option>
-                    ))}
-                  </select>
-                  {films.length > orbitSize && (
-                    <>
-                      <input
-                        type="search"
-                        aria-label="Find film, studio or genre"
-                        placeholder="Find films…"
-                        value={query}
-                        onChange={(e) => {
-                          search(e.target.value)
-                          setOffset(0)
-                        }}
-                      />
-                      <div className="asi-pages">
-                        <button
-                          type="button"
-                          aria-label="Previous orbit"
-                          disabled={!page}
-                          onClick={() => setOffset(page - 1)}
-                        >
-                          ‹
-                        </button>
-                        <span aria-live="polite">
-                          {results.length ? page * orbitSize + 1 : 0}–{page * orbitSize + orbit.length}{' '}
-                          /{results.length}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label="Next orbit"
-                          disabled={page + 1 >= pages}
-                          onClick={() => setOffset(page + 1)}
-                        >
-                          ›
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
               ) : null,
             Settings: (
               <div className="asi-controls">
@@ -1016,7 +885,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
                     Auto paused these effects for smoother motion. They’ll return when the frame rate stabilizes.
                   </small>
                 )}
-                {true && desert && !twilight && (
+                {true && desert && (
                   <label className="asi-lift cinemaGlow">
                     Cinema Glow <output>{!rimEnabled ? 'Off' : halo==='Soft' ? 'Subtle' : 'Vivid'}</output>
                     <input type="range" min="0" max="2" step="1" aria-label="Cinema Glow"
@@ -1058,7 +927,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
           }}
         >
           {props.children}
-          {true && dashboard && !twilight && rimEnabled && <>
+          {true && dashboard && rimEnabled && <>
             <div ref={haloNode} className="filmHalo" aria-hidden="true" style={{
               opacity:(halo==='Soft' ? .48 : 1)*Math.min(1,haloSettings.intensity/100),
               '--spread':haloSettings.distance/100, '--color':haloSettings.saturation/100,

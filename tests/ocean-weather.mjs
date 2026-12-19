@@ -9,7 +9,7 @@ const moduleText=await readFile('dist/ocean.js','utf8')
 // Only the instrumented copy in this browser test exposes a readout.
 const instrumented=moduleText.replace(/export\{(\w+) as mountOcean\}/,'export function mountOcean(...args){return window.__water=$1(...args)}')
 assert.notEqual(instrumented,moduleText)
-await page.route('**/ocean.js',r=>r.fulfill({contentType:'text/javascript',body:instrumented}))
+await page.route('**/ocean.js*',r=>r.fulfill({contentType:'text/javascript',body:instrumented}))
 await page.addInitScript(()=>{window.testInitialState=2})
 page.on('console',m=>{if(/Open Sea unavailable|shader error/i.test(m.text()))console.log(m.text().slice(0,440))})
 page.setDefaultTimeout(50000)
@@ -21,7 +21,7 @@ const wait=async approach=>page.waitForFunction(a=>window.__water.inspect().appr
 const distances=({boats})=>boats.slice(1).map(b=>Math.hypot(b[0]-boats[0][0],b[2]-boats[0][2]))
 const results=[]
 try{
-  await page.goto(origin+'/watch/yt/o8ntbC9vnKM/#drive-in')
+  await page.goto(origin+'/watch/yt/o8ntbC9vnKM/?sea#drive-in')
   await page.locator('canvas[data-riders="tiger,dog"]').waitFor()
   assert.deepEqual(requests,[])
   assert.equal((await get()).approach,0)

@@ -234,7 +234,7 @@ export function CinemaApp({ data }: { data: Data }) {
               onCloseScreen={closeFilm}
               onPauseChange={setFilmPaused}
               roomMode={desktop ? roomMode : undefined}
-              initialVenue="ocean"
+              initialVenue={url.searchParams.has('sea') ? 'ocean' : 'desert'}
               cues={false}
               roomNavigation={desktop ? (key) => choose(key, '#drive-in') : undefined}
               renderControls={

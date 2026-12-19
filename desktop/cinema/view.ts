@@ -5,8 +5,8 @@ const clamp = (v: number, max: number) => Math.min(max, Math.max(-max, v))
 export const defaultLens = 26
 export function useView(panorama = false) {
   const [raised, setRaised] = useState(() => {
-    try { return panorama && localStorage.getItem('asi:frontScreen') === 'raised' }
-    catch { return false }
+    try { return panorama && localStorage.getItem('asi:frontScreen') !== 'standard' }
+    catch { return panorama }
   })
   function frontScreen(above: boolean) {
     setRaised(above)

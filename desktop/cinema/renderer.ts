@@ -2,9 +2,7 @@ import * as T from 'three'
 import { createDraw } from './draw'
 import { cabinLayers } from '../../src/cabinLayers'
 import type { Venue } from '../../contracts/types'
-import { Cosmos } from './venues/Cosmos'
 import { Desert } from './venues/Desert'
-import { Yacht } from './venues/Yacht'
 import { disposeStage, type Stage, type Frame } from './stage'
 import { pixelRatio } from './quality'
 
@@ -24,11 +22,8 @@ export function start(canvas: HTMLCanvasElement, ready = () => {}) {
     ratio = 0
   return {
     draw(venue: Venue, w: number, h: number, frame: Frame) {
-      current = cache[venue] ??=
-        venue === 'desert' ? Desert(ready) : venue === 'yacht' ? Yacht() : Cosmos()
-      if (venue === 'desert') {
-        if (canvas.dataset.cabin !== current.scene.name) canvas.dataset.cabin = current.scene.name
-      } else if (canvas.dataset.cabin) delete canvas.dataset.cabin
+      current = cache[venue] ??= Desert(ready)
+      if (canvas.dataset.cabin !== current.scene.name) canvas.dataset.cabin = current.scene.name
       const scale = pixelRatio(frame.eco, w * h)
       if (width !== w || height !== h || scale !== ratio) {
         width = w
