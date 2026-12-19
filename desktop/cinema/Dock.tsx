@@ -13,11 +13,14 @@ export function Dock({
   children,
   sections,
   extra,
+  driverLabel = 'Driver',
 }: {
   children: ReactNode
   sections: Record<Menu, ReactNode>
   extra: ReactNode
+  driverLabel?: string
 }) {
+  const label = (name: Menu) => name === 'Driver' ? driverLabel : name
   const [active, open] = useState<Menu | null>(null)
   const id = useId()
   const ref = useRef<HTMLDivElement>(null)
@@ -71,8 +74,8 @@ export function Dock({
                 <button
                   type="button"
                   className="asi-launch"
-                  aria-label={name}
-                  title={name}
+                  aria-label={label(name)}
+                  title={label(name)}
                   aria-expanded={active === name}
                   aria-controls={id + name}
                   onClick={(e) => {
@@ -91,17 +94,17 @@ export function Dock({
                   >
                     <path d={icons[name]} />
                   </svg>
-                  <span>{name}</span>
+                  <span>{label(name)}</span>
                 </button>
                 <div
                   role="region"
-                  aria-label={name}
+                  aria-label={label(name)}
                   id={id + name}
                   hidden={active !== name}
                   className="asi-panel"
                 >
                   <div className="asi-heading">
-                    <b>{name}</b>
+                    <b>{label(name)}</b>
                     <button type="button" aria-label="Close menu" onClick={close}>
                       ×
                     </button>

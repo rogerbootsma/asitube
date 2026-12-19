@@ -11,7 +11,7 @@ import {names,seated,clean,toy,type Loader} from './objects'
 import {dome} from './dome'
 import {controls} from './menu'
 
-export type Options={hostQuality?:boolean,eco?:boolean,reduced?:boolean,watching?:boolean,gathered?:boolean,controls?:boolean,preset?:string,animals?:string[],resource?:Loader,onError?:(e:unknown)=>void}
+export type Options={onPresets?:(list:[string,string][])=>void,onPreset?:(id:string)=>void,hostQuality?:boolean,eco?:boolean,reduced?:boolean,watching?:boolean,gathered?:boolean,controls?:boolean,preset?:string,animals?:string[],resource?:Loader,retry?:number,onFriends?:(s:'loading'|'ready'|'missing')=>void,onError?:(e:unknown)=>void}
 export function mountOcean(host:HTMLElement,initial:Options={}){
  const options:Options={controls:true,preset:'lagoon',reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,...initial}
  const renderer=createDraw()
@@ -46,7 +46,7 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
    water+=cloudLight*cloudMotion.x*(1.-sea.y)*(1.-night())*(.015+.072*roughF)*smoothstep(.015,.42,R.y);
  }
  col=mix(col,water,wSea);`)
- let weatherKey='',weatherTimer=0
+ let weatherKey='',weatherTimer=0,amplitudes=new Float32Array()
  function bake(){
    if(!alive||options.eco||state.volume===0){movement.x=0;return}
    const k=[state.sun,state.azimuth,state.cover,state.cirrus,state.mist].join()
@@ -60,38 +60,51 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
  const hemi=new T.HemisphereLight(0xfffaff,0x86bace,1.85),key=new T.DirectionalLight(0xfff1de,2)
  scene.add(ocean.object,hemi,key)
  const pools=new Map<string,Awaited<ReturnType<typeof seated>>>()
- const pending=new Set<string>()
+ const pending=new Set<string>(),missing=new Set<string>()
  const boats=[0,1,2,3,4].map(kind=>{
    const g=new T.Group(),body=toy(kind)
    body.position.y=.055;g.add(body);scene.add(g)
-   return {g,sim:new Raft()}
+   return {g,body,sim:new Raft()}
  })
  let frameCount=0,alive=true,elapsed=0,stamp=0,req=0,yaw=0,tilt=0,zoom=0,paused=false,first=true
  let approach=0,framing=options.watching?1:0
  let riders:string[]=[],state:Record<string,number>={},time=0
+ function reportFriends(){
+   const status=riders.some(id=>missing.has(id))?'missing':
+     riders.some(id=>pending.has(id))?'loading':'ready'
+   options.onFriends?.(status)
+ }
  function allocate(){
    riders=(options.animals||[]).filter(n=>names.includes(n)).filter((v,i,a)=>a.indexOf(v)===i)
    for(const a of pools.values())a.root.removeFromParent()
+   for(const boat of boats)boat.body.userData.rider=null
    let seat=0
    for(const id of riders){
      const n=id==='frog'?0:++seat
      const actor=pools.get(id)
      if(actor){
        boats[n].g.add(actor.root)
+       boats[n].body.userData.rider=actor.root
        actor.root.position.set(n?0:Math.min(.301,camera.aspect*.287),n?.83:.292,n?-.18:-.695)
        actor.root.rotation.y=n?0:-.51
-     }else if(!pending.has(id)&&options.resource){
+     }else if(!pending.has(id)&&!missing.has(id)&&options.resource){
        pending.add(id)
        seated(id,options.resource).then(a=>{
          if(!alive){clean(a.root);return}
-         pools.set(id,a);allocate();paint(0)
+         pending.delete(id);pools.set(id,a);allocate();paint(0)
+       },()=>{
+         if(!alive)return
+         pending.delete(id);missing.add(id);reportFriends()
        }).catch(e=>{if(alive)options.onError?.(e)})
      }
    }
    boats.forEach(({g},i)=>g.visible=i<=seat)
    canvas.dataset.riders=riders.filter(id=>pools.has(id)).join(',')
+   reportFriends()
  }
  const all:Record<string,[string,Record<string,number>]>={...cases as unknown as Record<string,[string,Record<string,number>]>,sunset:['Last light',preset]}
+ if(!options.preset||!Object.hasOwn(all,options.preset))options.preset='lagoon'
+ options.onPresets?.(Object.entries(all).map(([id,[label]])=>[id,label]))
  function change(reset=false){
    if(reset){
      const look=all[options.preset!]||all.lagoon
@@ -102,6 +115,7 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
      ocean.update(t-time,camera);time=t
    }
    ocean.setSettings({...state,rollingSea:true,eco:!!options.eco})
+   amplitudes=u.wave.value.slice()
    const enabled=options.preset!=='sunset'||state.sun>3.4||state.sun<-.8||state.cover>0||state.depth<1||state.sparkle!==1
    sea.set(state.depth,state.cover,state.light,enabled?state.sparkle:-1)
    first=true
@@ -118,6 +132,15 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
    if(options.reduced)approach=targetGroup
    else approach+=T.MathUtils.clamp(targetGroup-approach,-dt/4.7,dt/4.2)
    framing=options.reduced?Number(!!options.watching):T.MathUtils.damp(framing,Number(!!options.watching),2.6,dt)
+   // As the group comes together, ease the largest breakers down. Keep
+   // short ripples, wind direction and phase intact. The shader and every
+   // buoy sample must see the same amplitudes, including after a preset change.
+   const shelter=1-(.137+.486*u.rolling.value)*T.MathUtils.smootherstep(approach,0,.92)
+   for(let j=3;j<amplitudes.length;j+=4){
+     u.wave.value[j]=amplitudes[j]*(amplitudes[j-1]<2.52?shelter:1)
+   }
+   const lens=67+(1-w)*15
+   const cone=Math.min(1,camera.aspect*Math.tan(lens*Math.PI/360)/.92)
    wakes.begin(elapsed)
    for(let i=0;i<boats.length;i++){
      const {sim,g}=boats[i]
@@ -127,12 +150,35 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
      const close=T.MathUtils.smootherstep(approach,(i-1)*.045,.86+i*.035)
      const spread=Math.min(1,camera.aspect/1.49)
      const idle=far ? 1.24+framing*1.65 : 1.50+framing*.47
-     const snug=far ? 2.85*spread : 1.105
+     const snug=far ? 2.85 : 1.105
      const x=i?side*T.MathUtils.lerp(idle,snug,close)+(.145-.102*close)*Math.cos(elapsed*.42+i):0
-     const reach=far ? 3.42+(1-spread)*2.1 : 1.87
+     const reach=far ? 3.42+(1-spread)*.5 : 1.87
      const z=-4.97+(i?-T.MathUtils.lerp(far?5.65:3.23,reach,close)/Math.max(.43,w)
        +(.17-.114*close)*Math.sin(elapsed*.52+2*i):0)
      sim.step(u,g,x,z,i?-side*((far?.19:.36)+close*.24):0,elapsed,first?0:dt)
+     // A loose mooring when gathered. Account for the rider leaning with
+     // the swell, so a crest cannot carry their head across the movie.
+     // Use the resting camera bearing, never chase the viewer's drag.
+     if(i && close>0){
+       const viewer=boats[0].sim.pos
+       const distance=viewer.z-sim.pos.z-.89*sim.normal.z-.096
+       const lateral=side*(sim.pos.x-viewer.x+.89*sim.normal.x)+(far?.09:.062)
+       const narrow=T.MathUtils.smoothstep(1.7-camera.aspect,0,.32)
+       const bearing=cone*(far?.856-.047*narrow:.625-.009*narrow)
+       const freedom=cone*((far?.087:.103)-narrow*.065)
+       const center=bearing*distance
+       const slack=Math.max(.06,freedom*distance)
+       const delta=lateral-center
+       sim.pos.x+=side*close*(slack*Math.tanh(delta/slack)-delta)
+       // Split the space between the two front tubes evenly. If they
+       // converge on a crest, let each one drift back along its bearing
+       // rather than shoving the second rider off the side of the screen.
+       if(!far && boats[2].g.visible){
+         const squeeze=Math.max(0,.97-side*(sim.pos.x-viewer.x))*close
+         sim.pos.x+=side*squeeze
+         sim.pos.z-=squeeze/bearing
+       }
+     }
      // Keep the 0.93 m tubes apart even when the underlying swell compresses.
      for(let pass=0;pass<3;pass++)for(let b=0;b<i;b++){
        const other=boats[b].sim.pos
@@ -155,9 +201,9 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
    const viewer=boats[0].sim,level=options.watching?.055:.19
    camera.position.copy(viewer.pos)
    camera.position.y+=.916
-   const target=options.watching?-.128:-.302
+   const target=options.watching?-.108:-.302
    camera.rotation.set(T.MathUtils.clamp(target+tilt-level*viewer.normal.z,-1.47,1.46),yaw,-level*viewer.normal.x,'YXZ')
-   camera.fov=T.MathUtils.clamp(67+zoom+(1-w)*15,36,95)
+   camera.fov=T.MathUtils.clamp(lens+zoom,36,95)
    camera.updateProjectionMatrix()
    const sun=u.sun.value as T.Vector3,day=T.MathUtils.smoothstep(sun.y,-.3,.15)
    const weight=sea.w<0?0:Math.max(state.cover,T.MathUtils.smoothstep(sun.y,.06,.3),1-T.MathUtils.smoothstep(sun.y,-.3,-.016))
@@ -190,10 +236,13 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
  }
  function set(p:Options){
    if(!alive)return
+   if(p.preset!==undefined&&!Object.hasOwn(all,p.preset))return
    const mode=options.eco!==p.eco&&p.eco!==undefined,look=p.preset!==undefined&&p.preset!==options.preset
    Object.assign(options,p)
    if(look||mode)change(look)
-   if(p.animals||p.resource)allocate()
+   if(look)options.onPreset?.(options.preset!)
+   if(p.retry!==undefined)missing.clear()
+   if(p.animals||p.resource||p.retry!==undefined)allocate()
    menu.sync(options,state,paused);resize();play()
  }
  function home(){yaw=tilt=zoom=0;paint(0)}
@@ -227,10 +276,10 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
    if(!alive)return
    alive=false;clearTimeout(weatherTimer);observer.disconnect();cancelAnimationFrame(req);document.removeEventListener('visibilitychange',play)
    for(const a of pools.values())clean(a.root)
-   pools.clear();ocean.dispose();clean(scene);renderer.dispose();root.remove()
+   menu.dispose();pools.clear();ocean.dispose();clean(scene);renderer.dispose();root.remove()
  }
  try{
-   change(true);allocate();menu.sync(options,state,paused);resize();observer.observe(host);play()
+   allocate();change(true);menu.sync(options,state,paused);resize();observer.observe(host);play()
    document.addEventListener('visibilitychange',play)
  }catch(e){dispose();throw e}
  return {canvas,set,dispose,inspect:()=>({frameCount,time,approach,sight:riders.map(id=>pools.has(id)?sightline(pools.get(id)!,boats[0].sim.pos):null),draws:renderer.info.render.calls,triangles:renderer.info.render.triangles,resources:{...renderer.info.memory},boats:boats.filter(v=>v.g.visible).map(({sim})=>[...sim.pos.toArray(),...sim.normal.toArray(),sim.error]),view:camera.rotation.toArray(),state:{...state}})}

@@ -1,3 +1,4 @@
+import {selectDesert} from './venue.mjs'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
@@ -36,7 +37,7 @@ console.log('90 scene samples passed for planets, rings, suns, reflected light a
 
 const browser=await chromium.launch({channel:'chrome'})
 const page=await browser.newPage({viewport:{width:1600,height:900}})
-const url='http://127.0.0.1:'+Number(process.argv[2]||4179)+'/'
+const url='http://127.0.0.1:'+Number(process.argv[2]||process.env.ASITUBE_PREVIEW_PORT||4179)+'/'
 const button=name=>page.getByRole('button',{name,exact:true})
 const sky=page.getByRole('switch',{name:'Planets and suns'})
 const car=page.locator('canvas[data-cabin=eldorado]')
@@ -84,6 +85,7 @@ async function cross(side,playing){
 try{
   await mkdir('qa',{recursive:true})
   await page.goto(url)
+  await selectDesert(page)
   await settings()
   assert.equal(await sky.getAttribute('aria-checked'),'true')
   await sky.click()
@@ -91,6 +93,7 @@ try{
   await page.waitForTimeout(300)
   await snap('settings')
   await page.reload()
+  await selectDesert(page)
   await settings()
   assert.equal(await sky.getAttribute('aria-checked'),'false')
   await sky.click()
@@ -101,6 +104,7 @@ try{
   await cross(-1,false)
   await page.goto(url+'watch/yt/v3jtZYGOrWw/#drive-in')
   await button('Load YouTube').waitFor()
+  await selectDesert(page)
   await car.waitFor()
   await page.waitForTimeout(1200)
   await cross(1,true)

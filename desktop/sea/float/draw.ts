@@ -32,9 +32,18 @@ in vec3 n,wp,rgb;
 in vec2 st;
 uniform vec3 lightDir,lightRGB,upper,lower,diffuse,specular;
 uniform float gloss,alpha;
-uniform int textureMode;
+uniform int textureMode,rider;
+uniform mat4 riderPose;
 uniform sampler2D decal;
 out vec4 outColor;
+// Soft shadows from each seated rider, evaluated only on their own
+// inflatable. No shadow map, second pass or light on the movie itself.
+float shadeFrom(vec3 offset,float radius){
+ float along=max(0.,dot(offset,lightDir));
+ vec3 miss=offset-lightDir*along;
+ float extent=radius+.21*along;
+ return (1.-smoothstep(.15,1.14,dot(miss,miss)/(extent*extent)))*smoothstep(-radius,0.,dot(offset,lightDir));
+}
 void main(){
  if(textureMode==2){outColor=displayRGB(vec4(rgb,alpha));return;}
  vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.);
@@ -54,6 +63,24 @@ void main(){
    vec3 sky=mix(lower*vec3(.31,.67,.67),upper,smoothstep(-.2,.23,R.y));
    lit+=sky*(.022+.14*graze+.096*streak);
    lit+=lightRGB*.22*pow(max(0.,dot(lightDir,R)),76.);
+   if(rider!=0){
+     vec3 toHead=riderPose[3].xyz-wp;
+     vec3 up=normalize(riderPose[1].xyz),forward=normalize(riderPose[2].xyz);
+     float occlusion,contact;
+     if(rider==2){
+       vec3 foot=toHead-.041*up-.031*forward;
+       occlusion=shadeFrom(foot,.069);
+       contact=exp(-116.*dot(foot,foot));
+     }else{
+       vec3 hip=toHead-.675*up+.073*forward;
+       vec3 chest=toHead-.347*up;
+       occlusion=max(shadeFrom(toHead,.171),max(shadeFrom(chest,.212),shadeFrom(hip,.219)));
+       vec3 footprint=hip-.08*up;
+       contact=exp(-14.*dot(footprint,footprint));
+     }
+     lit*=1.-.56*contact;
+     lit*=1.-occlusion*(.19+.44*nl);
+   }
  }
  outColor=displayRGB(vec4(lit,alpha));
 }`
@@ -194,6 +221,11 @@ export function createDraw(){
          color('upper',hemi.color,hemi.intensity);color('lower',hemi.groundColor,hemi.intensity)
          color('lightRGB',key.color,key.intensity);color('diffuse',mat.color)
          gl.uniform1i(l.textureMode,line?2:mat.map?1:0);gl.uniform1f(l.alpha,mat.opacity)
+         if(!line&&!mat.map){
+           const passenger=obj.parent?.userData.rider as T.Group|undefined
+           gl.uniform1i(l.rider,passenger?(passenger.name==='frog'?2:1):0)
+           if(passenger)gl.uniformMatrix4fv(l.riderPose,false,passenger.matrixWorld.elements)
+         }
          if(mat.map)bind(mat.map)
          if(mat instanceof T.MeshPhongMaterial){color('specular',mat.specular);gl.uniform1f(l.gloss,mat.shininess)}
        }
@@ -210,6 +242,9 @@ export function createDraw(){
      for(const {program} of materialCache.values())gl.deleteProgram(program)
      for(const tex of textures.values())gl.deleteTexture(tex)
      sky?.dispose();textures.clear();materialCache.clear();info.memory.textures=0
+     // A venue change detaches this canvas permanently. Relinquish its context
+     // now instead of waiting for the browser to collect the old scene.
+     if(!gl.isContextLost())gl.getExtension('WEBGL_lose_context')?.loseContext()
    }
  }
 }

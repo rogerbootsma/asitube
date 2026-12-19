@@ -50,6 +50,64 @@ body:has(.river) {
 }
 .asi-cinema .oceanHost canvas { touch-action: none; cursor: grab; }
 .asi-cinema .oceanHost canvas:active { cursor: grabbing; }
+.asi-cinema[data-venue=ocean] {
+  --beam: #baffdb;
+}
+.asi-cinema[data-venue=ocean] .asi-panel .floatFriends {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.asi-cinema[data-venue=ocean] .asi-panel .floatFriends button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  text-transform: none;
+  gap: 8px;
+  min-height: 42px;
+  line-height: 1.25;
+  padding: 8px 12px;
+}
+.asi-cinema[data-venue=ocean] .asi-panel button[aria-pressed=true] {
+  background: #193b36;
+  border-color: #9af9cb91;
+  color: #baffdb;
+}
+.asi-cinema[data-venue=ocean] .asi-panel .floatFriends svg {
+  width: 17px;
+  height: 17px;
+}
+.asi-cinema[data-venue=ocean] .asi-panel button:focus-visible {
+  outline: 2px solid #baffdb;
+}
+.asi-cinema .seaNotice {
+  position: absolute;
+  bottom: max(86px, 12dvh);
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 15px;
+  border-radius: 16px;
+  color: #e9f4f9;
+  background: #07101fef;
+  box-shadow: 0 2px 12px #08162622;
+  font: 500 14px/1.3 system-ui;
+  pointer-events: none;
+}
+.asi-cinema .seaNotice button {
+  pointer-events: auto;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: #baffdb;
+  color: #082530;
+  font: inherit;
+  cursor: pointer;
+}
 .asi-cinema .seaFocus {
   position: absolute;
   top: 82px;
@@ -327,7 +385,7 @@ body:has(.river) {
 @media (min-width: 900px) and (min-height: 650px) {
   #root .watch[data-room='drive-in'] .asi-cinema[data-venue='ocean'][data-wide='false']
     .asi-dock:not(:has(.asi-panel:not([hidden]))) .asi-screen:is(:has(.cta),:has(.embed)) {
-    width: min(92vw, max(480px, 59dvh));
+    width: min(54vw, max(480px, 59dvh));
   }
 }
 

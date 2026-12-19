@@ -25,19 +25,35 @@ export function seaGuests(actor: string, guests: string[], frog: boolean) {
 
 export function SeaCast({ animals, change }: { animals: string[], change: (animals: string[]) => void }) {
   return <div className="asi-controls">
-    <div role="group" aria-label="Float companions">
+    <div className="floatFriends" role="group" aria-label="Float companions">
       {Object.entries(cast).map(([id, name]) => {
         const active = animals.includes(id)
         return <button key={id} type="button" aria-pressed={active}
-          onClick={() => change(active ? animals.filter(a => a !== id) : [...animals, id])}>{name}</button>
+          onClick={() => change(active ? animals.filter(a => a !== id) : [...animals, id])}>
+          {name}
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d={active ? 'M5 12l5 5L20 6' : 'M5 12h14M12 5v14'} />
+          </svg>
+        </button>
       })}
     </div>
   </div>
 }
 
-type Options = { animals: string[], eco: boolean, reduced: boolean, watching: boolean, gathered: boolean, controls: boolean }
+export type FriendsState = 'loading' | 'ready' | 'missing'
+export function rememberSea() {
+  try { return sessionStorage.getItem('asi:seaPreset') || 'lagoon' } catch { return 'lagoon' }
+}
+
+type Options = { preset: string, retry: number, animals: string[], eco: boolean, reduced: boolean, watching: boolean, gathered: boolean, controls: boolean }
 type Sea = { set: (options: Partial<Options>) => void, dispose: () => void, canvas: HTMLCanvasElement }
-type Props = Omit<Options, 'controls'> & { fallback: () => void }
+type Props = Omit<Options, 'controls'> & {
+  fallback: () => void
+  onFriends: (state: FriendsState) => void
+  onPresets: (list: [string, string][]) => void
+  onPreset: (id: string) => void
+}
 
 export function Ocean(props: Props) {
   const host = useRef<HTMLDivElement>(null)
@@ -54,8 +70,8 @@ export function Ocean(props: Props) {
       latest.current.fallback()
     }
     const read = () => {
-      const { animals, eco, reduced, watching, gathered } = latest.current
-      return { animals, eco, reduced: reduced || media.matches, watching, gathered, controls: !watching }
+      const { animals, eco, reduced, watching, gathered, retry, preset } = latest.current
+      return { animals, eco, retry, preset, reduced: reduced || media.matches, watching, gathered, controls: !watching }
     }
     function sync() {
       if (!sea || closed) return
@@ -70,13 +86,34 @@ export function Ocean(props: Props) {
     update.current = sync
     media.addEventListener('change', sync)
     const file = '/ocean.js'
+    // Overlap the module download and shader setup with the approved cast.
+    // Keep an early failure for the normal Retry friends path, without
+    // issuing a second pack request or retaining decoded bytes after mount.
+    const initial = new Map<string, Promise<Uint8Array>>()
+    for (const id of latest.current.animals) {
+      if (!Object.hasOwn(cast, id)) continue
+      const pending = resource(id)
+      void pending.catch(() => {})
+      initial.set(id, pending)
+    }
+    function loadFriend(name: string) {
+      if (!Object.hasOwn(cast, name)) return Promise.reject(Error('Unknown cast'))
+      return initial.get(name) ?? resource(name)
+    }
     import(file).then(({ mountOcean }) => {
       if (closed) return
       previous = read()
       sea = mountOcean(element, {
-        ...previous, hostQuality: true, preset: 'lagoon', onError: fail,
-        resource: (name: string) => Object.hasOwn(cast, name) ? resource(name) : Promise.reject(Error('Unknown cast')),
+        ...previous, hostQuality: true, onError: fail,
+        onPresets: (list: [string, string][]) => {
+          latest.current.onPresets(list)
+          if (!list.some(([key]) => key === previous.preset)) latest.current.onPreset('lagoon')
+        },
+        onPreset: (id: string) => { if (!closed) latest.current.onPreset(id) },
+        onFriends: (state: FriendsState) => { if (!closed) latest.current.onFriends(state) },
+        resource: loadFriend,
       }) as Sea
+      initial.clear()
       sea.canvas.addEventListener('webglcontextlost', fail)
     }).catch(fail)
     return () => {

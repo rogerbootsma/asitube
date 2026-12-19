@@ -1,3 +1,4 @@
+import {selectDesert} from './venue.mjs'
 import {assert, browser, errors, origin, setup} from './fixtures.mjs'
 
 // At 1600 x 900 the upper right lane crosses this point after several seconds.
@@ -26,6 +27,7 @@ try {
       ]), ['running',0])
     }
     await page.goto(origin+'/watch/yt/o8ntbC9vnKM/'+(lite?'?lite=1':'')+'#drive-in')
+    if(!lite)await selectDesert(page)
     await page.getByRole('button',{name:'Load YouTube'}).click()
     await page.mouse.move(x,y)
     const wrapper = page.locator(lite ? '#embed iframe' : '.embed iframe')

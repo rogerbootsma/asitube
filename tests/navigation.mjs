@@ -1,9 +1,10 @@
+import {selectDesert} from './venue.mjs'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright-core'
 import {mkdir} from 'node:fs/promises'
 import sharp from 'sharp'
 
-const home='http://127.0.0.1:'+Number(process.argv[2]||4179)+'/'
+const home='http://127.0.0.1:'+Number(process.argv[2]||process.env.ASITUBE_PREVIEW_PORT||4179)+'/'
 const browser=await chromium.launch({channel:'chrome'})
 const page=await browser.newPage({viewport:{width:1440,height:850}})
 const btn=name=>page.getByRole('button',{name,exact:true})
@@ -17,7 +18,7 @@ const snap=async name=>sharp(await page.screenshot()).resize({width:1440,without
 try {
   await mkdir('qa',{recursive:true})
   await page.goto(home)
-  await page.waitForSelector('canvas[data-cabin=eldorado]')
+  await selectDesert(page)
   await btn('Pause').click()
   await page.waitForTimeout(500)
   await snap('desktop')

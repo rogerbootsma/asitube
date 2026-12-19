@@ -1,3 +1,4 @@
+import {selectDesert} from './venue.mjs'
 import {browser,setup,origin,errors,assert,sharp} from './fixtures.mjs'
 import {mkdir} from 'node:fs/promises'
 try {
@@ -14,6 +15,7 @@ try {
     await opacity(1)
   }
   await page.goto(origin+'/watch/yt/0NdOPTZ0Yy4/#drive-in')
+  await selectDesert(page)
   const car=page.locator('canvas[data-cabin=eldorado]')
   await car.waitFor()
   const cabin=await car.elementHandle()

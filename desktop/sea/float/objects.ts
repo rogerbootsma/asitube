@@ -94,7 +94,7 @@ export function toy(kind:number){
  function tube(col:number,r:number,...pts:Point[]){
    attach(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p))),32,r,12),col)
  }
- const ring=(r:number,h:number,start:number,arc:number,c:number,y=0)=>attach(new T.TorusGeometry(r,h,28,Math.max(4,Math.round(22*arc)),arc).rotateZ(start).rotateX(-Math.PI/2),c,0,y,0)
+ const ring=(r:number,h:number,start:number,arc:number,c:number,y=0)=>attach(new T.TorusGeometry(r,h,8,Math.max(4,Math.round((r<.6?14:22)*arc)),arc).rotateZ(start).rotateX(-Math.PI/2),c,0,y,0)
  const tau=2*Math.PI
  // Individual pressure panels bulge away from their heat-welded ends.
  // Keep the rib, the two binding stripes and the vinyl in the same mesh.
@@ -132,7 +132,21 @@ export function toy(kind:number){
  ring(.929,.006,0,tau,dark)
  ring(.911,.004,0,tau,glow,.098)
  ring(.905,.0034,0,tau,kind===4?dark:white,.114)
- oval(base,0,-.01,0,.49,.068,.49)
+ // Shallow dished seat. The raised edge disappears into the inner wall
+ // of the tube, and the dimples follow the surrounding welded chambers.
+ const seat=new T.SphereGeometry(1,80,28)
+ const surface=seat.attributes.position
+ for(let i=0;i<surface.count;i++){
+   const x=surface.getX(i),y=surface.getY(i),z=surface.getZ(i)
+   const r2=x*x+z*z
+   const groove=(.5+.5*Math.cos(16*Math.atan2(x,z)))**5
+   const rise=y>=0?r2*(.097-.012*groove):0
+   surface.setXYZ(i,x*.495,.064*y+rise,z*.495)
+ }
+ seat.computeVertexNormals()
+ attach(seat,base)
+ ring(.401,.005,0,tau,dark,.097)
+ ring(.39,.004,0,tau,glow,.097)
  // Reinforced grab straps with ribbed grips and circular valve cap.
  for(const side of [-1,1]){
    const angle=kind===0?side*.83:side*1.57

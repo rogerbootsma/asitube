@@ -118,7 +118,7 @@ try{
     assert.equal(await page.locator('.brand').getAttribute('href'),'/')
     assert.equal(await page.locator('#list button').count(),64)
     assert((await page.textContent('#title')).includes('POISON IVY'))
-    assert(!await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>/\.asi$|scene\.js|flow\.js/.test(r.name))))
+    assert(!await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>/\.asi$|ocean\.js|scene\.js|flow\.js/.test(r.name))))
     await page.locator('#list button').last().click()
     await page.click('#watch')
     assert.deepEqual(requests,[])

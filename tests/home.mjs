@@ -1,10 +1,11 @@
+import {previewOrigin, selectDesert} from './venue.mjs'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright-core'
 import {mkdir} from 'node:fs/promises'
 import sharp from 'sharp'
 
 const live=process.argv.includes('--live')
-const home=live?'https://asitube.com/':'http://127.0.0.1:4179/'
+const home=live?'https://asitube.com/':previewOrigin+'/'
 const browser=await chromium.launch({channel:'chrome'})
 const category='AI & Futurism'
 const page=await browser.newPage({viewport:{width:1600,height:900}})
@@ -33,7 +34,7 @@ try{
   await btn('Genre').click()
   assert.equal(await link('Genre').getAttribute('href'),'/')
   await page.keyboard.press('Escape')
-  await page.waitForSelector('canvas[data-cabin=eldorado]')
+  await selectDesert(page)
   for(const width of [900,1024,1181,1280,1366,1600]){
     await page.setViewportSize({width,height:900})
     await btn(category).scrollIntoViewIfNeeded()

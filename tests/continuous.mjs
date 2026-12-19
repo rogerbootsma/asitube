@@ -1,3 +1,4 @@
+import {selectDesert} from './venue.mjs'
 import {browser,origin,errors,setup,sharp,assert} from './fixtures.mjs'
 import {mkdir} from 'node:fs/promises'
 const {page,requests}=await setup(1600,900)
@@ -10,6 +11,7 @@ const film='yt:etudP5ekAYo'
 try{
   await mkdir('qa',{recursive:true})
   await page.goto(origin+'/#film-'+film)
+  await selectDesert(page)
   const cabin=page.locator('canvas[data-cabin="eldorado"]')
   await cabin.waitFor()
   await page.locator('[data-slot="0"][data-key="'+film+'"]').waitFor()

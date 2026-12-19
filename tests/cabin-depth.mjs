@@ -1,3 +1,4 @@
+import {selectDesert} from './venue.mjs'
 import {browser,setup,origin,errors,assert,sharp} from './fixtures.mjs'
 import {mkdir} from 'node:fs/promises'
 
@@ -5,6 +6,7 @@ try {
   await mkdir('qa',{recursive:true})
   const {page}=await setup(1600,900)
   await page.goto(origin+'/')
+  await selectDesert(page)
   const car=page.locator('canvas[data-cabin=eldorado]')
   await car.waitFor()
   await page.locator('.cabinLayer').waitFor()

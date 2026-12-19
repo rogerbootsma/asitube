@@ -1,3 +1,4 @@
+import {selectDesert} from './venue.mjs'
 import {browser,origin,errors,setup,sharp,assert} from './fixtures.mjs'
 import {mkdir} from 'node:fs/promises'
 await mkdir('qa',{recursive:true})
@@ -11,7 +12,7 @@ page.on('response',r=>{if(r.url().endsWith('.asi'))packs.push(r.status())})
 page.setDefaultTimeout(15000)
 try{
   await page.goto(origin+'/')
-  await page.waitForSelector('canvas[data-cabin=eldorado]')
+  await selectDesert(page)
   await ready()
   await btn('Pause').click()
   await snap('browse')

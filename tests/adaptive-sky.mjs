@@ -1,3 +1,4 @@
+import {selectDesert} from './venue.mjs'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright-core'
 import {build} from 'esbuild'
@@ -54,7 +55,8 @@ const paused=page.locator('.skyStatus')
 const speed=ms=>page.evaluate(ms=>window.testInterval=ms,ms)
 try{
   await mkdir('qa',{recursive:true})
-  await page.goto('http://127.0.0.1:'+Number(process.argv[2]||4179)+'/')
+  await page.goto('http://127.0.0.1:'+Number(process.argv[2]||process.env.ASITUBE_PREVIEW_PORT||4179)+'/')
+  await selectDesert(page)
   const car=page.locator('canvas[data-cabin=eldorado]')
   await car.waitFor()
   const original=await car.elementHandle()

@@ -1,3 +1,4 @@
+import {previewOrigin, selectDesert} from './venue.mjs'
 import {chromium} from 'playwright-core'
 import {readFile,mkdir} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
@@ -5,7 +6,7 @@ import {checkThumbnail} from '../thumbnails.mjs'
 import sharp from 'sharp'
 import assert from 'node:assert/strict'
 const live=process.argv.includes('--live')
-const site=live?'https://asitube.com':'http://127.0.0.1:4179'
+const site=live?'https://asitube.com':previewOrigin
 const films=JSON.parse(await readFile('src/catalog.json'))
 const browser=await chromium.launch({channel:'chrome'})
 const bad=[]
@@ -43,7 +44,7 @@ try{
   assert.equal(distinct.size,films.length)
   console.log(site,distinct.size,'unique card images, all full-size posters available')
   await page.goto(site+'/')
-  await page.waitForSelector('canvas[data-cabin=eldorado]')
+  await selectDesert(page)
   await btn('Sci-Fi').click()
   // REMNANT starts behind the car. Look back to inspect its real thumbnail.
   const cabin=page.locator('canvas[data-cabin=eldorado]')

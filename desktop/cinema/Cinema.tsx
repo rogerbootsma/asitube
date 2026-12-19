@@ -17,7 +17,7 @@ import { startGlow } from './liveGlow'
 import { edgeGradient, sampleThumbnail } from './thumbnailGlow'
 import { lightBeat } from './avatars/subtitles'
 import { defaultHalo, haloRanges, readHalo, type HaloSettings } from './frameGlow'
-import { loadClassic, Ocean, SeaCast, seaGuests } from './Ocean'
+import { loadClassic, Ocean, SeaCast, seaGuests, rememberSea, type FriendsState } from './Ocean'
 import './cinema.css'
 
 const venues = {
@@ -70,8 +70,34 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
   const ocean = venue === 'ocean'
   const room = useRef<HTMLElement>(null)
   const [seaFocus, setSeaFocus] = useState(() => new URLSearchParams(location.search).has('sea'))
+  const [weather, setWeather] = useState(rememberSea)
+  const [presets, setPresets] = useState<[string, string][]>([])
+  function updateWeather(id: string) {
+    setWeather(id)
+    try { sessionStorage.setItem('asi:seaPreset', id) } catch {}
+  }
   const [seaError, setSeaError] = useState(false)
-  const [crew, setCrew] = useState<string[] | null>(null)
+  const [friendState, reportFriends] = useState<FriendsState>('ready')
+  const [attempt, retry] = useState(0)
+  const [waiting, setWaiting] = useState(false)
+  useEffect(() => {
+    if (!ocean || friendState !== 'loading') { setWaiting(false); return }
+    const timer = setTimeout(() => setWaiting(true), 1700)
+    return () => clearTimeout(timer)
+  }, [ocean, friendState])
+  const retryFriends = <button type="button" onClick={() => retry(n => n + 1)}>Retry friends</button>
+  const [crew, setCrew] = useState<string[] | null>(() => {
+    try {
+      const ids = JSON.parse(sessionStorage.getItem('asi:floatFriends') ?? 'null')
+      if (Array.isArray(ids) && ids.every(id => typeof id === 'string' && ['dog','monkey','tiger','gorilla','frog'].includes(id)))
+        return Array.from(new Set<string>(ids))
+    } catch { /* Start with the current cabin companions. */ }
+    return null
+  })
+  function updateCrew(ids: string[]) {
+    setCrew(ids)
+    try { sessionStorage.setItem('asi:floatFriends', JSON.stringify(ids)) } catch {}
+  }
   const view = useView(privateRide)
   const [ride, setRide] = useState(initialRide)
   const change = (patch: Partial<typeof ride>) => setRide(prev => ({ ...prev, ...patch }))
@@ -586,6 +612,8 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
       <div className="asi-stage">
         <div className="asi-view">
           {ocean ? <Ocean animals={viewer ? animals : []} watching={filmSelected} gathered={filmSelected && !!props.gathered}
+            onFriends={reportFriends} retry={attempt}
+            preset={weather} onPreset={updateWeather} onPresets={setPresets}
             reduced={still} eco={mode === 'AUTO' ? autoEco() : mode === 'ECO'}
             fallback={() => { setSeaError(true); setVenue('desert') }} /> : <canvas
             ref={canvas}
@@ -606,6 +634,9 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
                   },
                 })}
           />}
+          {ocean && viewer && !filmSelected && (waiting || friendState === 'missing') &&
+            <div className="seaNotice" role="status">{friendState === 'missing'
+              ? <>Some friends couldn’t load. {retryFriends}</> : 'Loading friends…'}</div>}
           {ocean && !filmSelected && <button className="seaFocus" type="button"
             onClick={() => setSeaFocus(!seaFocus)}>{seaFocus ? 'Show films' : 'Hide films'}</button>}
           {hovered && (
@@ -639,6 +670,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
           </div>
         </div>
         <Dock
+          driverLabel={ocean ? 'Friends' : 'Driver'}
           extra={
             <>
               {desert && (view.pitch !== 0 || view.yaw !== 0) && (
@@ -708,6 +740,15 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
                   </div>
                 </div>
                 {seaError && <p role="status">Open Sea is unavailable. Try again or choose another venue.</p>}
+                {ocean && filmSelected && presets.length > 0 && (
+                  <div className="asi-settings">
+                    <label>Sea conditions
+                      <select value={weather} onChange={(e) => updateWeather(e.target.value)}>
+                        {presets.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+                      </select>
+                    </label>
+                  </div>
+                )}
                 {!ocean && <RoomSettings
                   venue={venue}
                   unavailable={failed}
@@ -723,8 +764,9 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
                     <button type="button" data-dismiss onClick={() => hideBar(false)}>Show reaction bar</button>
                   )}
                   <button type="button" onClick={() => setViewer(!viewer)} aria-pressed={viewer}>
-                    Co-Viewer
+                    {ocean ? 'Show friends' : 'Co-Viewer'}
                   </button>
+                  {ocean && viewer && filmSelected && friendState === 'missing' && retryFriends}
                   {desert && viewer && !failed && (
                     <>
                       <button
@@ -757,7 +799,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
                     </>
                   )}
                 </div>
-                {ocean ? viewer && <SeaCast animals={animals} change={setCrew} /> : companions.controls}
+                {ocean ? viewer && <SeaCast animals={animals} change={updateCrew} /> : companions.controls}
               </>
             ),
             View: desert && (

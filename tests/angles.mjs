@@ -1,3 +1,4 @@
+import {selectDesert} from './venue.mjs'
 // Check what Chrome actually paints. A connected iframe can still be blank
 // when an off-screen corner crosses the camera's projection plane.
 import {browser,setup,origin,errors as failures,sharp,assert} from './fixtures.mjs'
@@ -19,6 +20,7 @@ try {
         </script>`}))
     await page.addInitScript(mm => localStorage.setItem('asi:lens', String(mm)), lens)
     await page.goto(origin+'/watch/yt/v3jtZYGOrWw/#drive-in',{waitUntil:'networkidle'})
+    await selectDesert(page)
     const car = page.locator('canvas[data-cabin="eldorado"]')
     await car.waitFor()
     const button = name => page.getByRole('button',{name,exact:true})

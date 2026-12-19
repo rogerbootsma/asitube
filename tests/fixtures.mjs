@@ -1,10 +1,11 @@
+import {previewOrigin} from './venue.mjs'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright-core'
 import sharp from 'sharp'
 import {readFile} from 'node:fs/promises'
 import {gzipSync} from 'node:zlib'
 const films=JSON.parse(await readFile('src/catalog.json'))
-const origin=process.argv.includes('--cdn')?'https://asitube.com':'http://127.0.0.1:4179'
+const origin=process.argv.includes('--cdn')?'https://asitube.com':previewOrigin
 const browser=await chromium.launch({channel:'chrome'})
 const poster=await sharp({create:{width:480,height:360,channels:3,background:'#ff4500'}}).jpeg().toBuffer()
 const errors=[]
@@ -45,7 +46,7 @@ async function setup(width,height,options={}){
         loadVideoById(id){this.id=id}
         getVideoData(){return {video_id:this.id}}
         getCurrentTime(){return 2}
-        getPlayerState(){return this.state ?? 1}
+        getPlayerState(){return this.state ?? window.testInitialState ?? 1}
       }}
       window.onYouTubeIframeAPIReady()
     `})

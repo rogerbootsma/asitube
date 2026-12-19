@@ -1,3 +1,4 @@
+import {previewOrigin} from './venue.mjs'
 // Explicit, opt-in integration smoke test. Uses a fresh, unsigned Chrome context.
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
@@ -9,7 +10,7 @@ try{
   const direct=process.argv.includes('--thumbnail')&&!mobile
   const page=await b.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:900},hasTouch:mobile,isMobile:mobile})
   page.setDefaultTimeout(15000)
-  const origin=process.argv.includes('--live')?'https://asitube.com':'http://127.0.0.1:4179',requests=[]
+  const origin=process.argv.includes('--live')?'https://asitube.com':previewOrigin,requests=[]
   const completed=[],assets=[]
   page.on('response',r=>{if(r.url().endsWith('.asi'))assets.push(r.status())})
   page.on('requestfinished',req=>{if(!req.url().startsWith(origin+'/')&&!req.url().startsWith('https://asitube-assets.pages.dev/'))completed.push(req.sizes().then(s=>Math.max(0,s.responseBodySize),()=>0))})
@@ -20,7 +21,7 @@ try{
   const btn=name=>page.getByRole('button',{name,exact:true})
   const lite=mobile||await page.locator('#watch').isVisible()
   if(!lite){
-    await page.waitForSelector('canvas[data-cabin=eldorado]')
+    await page.waitForSelector('.oceanHost canvas[data-riders*="tiger"]')
     await btn('Pause').click()
     await page.locator('[data-slot="0"] button').first().click()
     if(!direct)await page.locator('[aria-label^="Film river"]').press('Enter')

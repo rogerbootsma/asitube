@@ -1,3 +1,4 @@
+import {selectDesert} from './venue.mjs'
 import {assert, browser, errors, origin, setup} from './fixtures.mjs'
 
 // Use --youtube only for a local, opt-in check against the actual embed.
@@ -22,6 +23,7 @@ try {
       if(!lite) assert.equal(await page.evaluate(()=>localStorage.getItem('asi:sideFlow')),'off')
     }
     await page.goto(origin+'/watch/yt/o8ntbC9vnKM/'+(lite?'?lite=1':'')+'#drive-in')
+    if(!lite)await selectDesert(page)
     const load = page.getByRole('button',{name:'Load YouTube'})
     await load.waitFor()
     await shown(1)
