@@ -4,10 +4,16 @@ import {gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {checkThumbnail} from './thumbnails.mjs';
 import {Script} from 'node:vm';
+import {execFileSync} from 'node:child_process';
 const root=resolve('dist');let refs=0;
 const files=await readdir(root,{recursive:true});
 for(const file of files){
-  if(file.endsWith('.js'))new Script(await readFile(resolve(root,file),'utf8'),{filename:file});
+  if(file==='ocean.js') {
+    // Pages checks committed assets without installing build-time dependencies.
+    const source=await readFile(resolve(root,file),'utf8')
+    execFileSync(process.execPath,['--input-type=module','--check'],{input:source})
+    if(!/export\s*\{[^}]*\bmountOcean\s*\}/.test(source)||/\bimport\b\s*[(\w{'"]/.test(source))throw Error('Invalid sea module')
+  } else if(file.endsWith('.js'))new Script(await readFile(resolve(root,file),'utf8'),{filename:file});
   if(!file.endsWith('.html'))continue;
   const html=await readFile(resolve(root,file),'utf8');
   if(!html.includes('name="viewport"'))throw Error(`Missing viewport: ${file}`);
@@ -54,7 +60,7 @@ if(manifest.start_url!=='/'||manifest.name!=='ASITube'||manifest.icons.length!==
 const allow=new Set([
   ...Object.keys(brand),'site.webmanifest',
   ...photos,
-  ...'boot.js scene.js flow.js flow.css featured.json react-license.txt 404.html about.html app.js cinema.css cinema.js CNAME contact.js identity.html index.html legal.html mark.svg player.css player.html player.js privacy.html robots.txt sitemap.xml style.css three-license.txt world.js'.split(' '),
+  ...'boot.js scene.js ocean.js flow.js flow.css featured.json react-license.txt 404.html about.html app.js cinema.css cinema.js CNAME contact.js identity.html index.html legal.html mark.svg player.css player.html player.js privacy.html robots.txt sitemap.xml style.css three-license.txt world.js'.split(' '),
   ...'asitube-logo.svg asitube-mark-transparent.png asitube-mark.svg social-card-1200x630.png social-card.svg video-watermark-150.png youtube-avatar-800.png youtube-avatar.svg youtube-banner-2560x1440.png youtube-banner-mobile-preview.png youtube-banner.svg'.split(' ').map(name=>'brand/'+name),
   '@ASITube/flow/index.html',...ids.map(id=>'watch/yt/'+id+'/index.html')
 ]);
@@ -76,7 +82,7 @@ if(ride.host!=='https://asitube-assets.pages.dev'||!home.includes("connect-src '
 const featured=await readFile('dist/featured.json')
 if(featured.length>120000||JSON.stringify(JSON.parse(featured).films.map(f=>f.video_key))!==JSON.stringify(ids.map(id=>'yt:'+id)))throw Error('Featured index mismatch')
 const common=['index.html','boot.js','player.js','player.html','player.css']
-for(const path of [['cinema.js','cinema.css'],['scene.js','flow.js','flow.css']]){
+for(const path of [['cinema.js','cinema.css'],['scene.js','flow.js','flow.css'],['ocean.js','flow.js','flow.css']]){
   // The browser selects one image according to viewport width. Budget the larger of the two.
   let total=Math.max(...await Promise.all(['asit-header.webp','asitube-header.webp'].map(async name=>(await stat(resolve(root,'art/asitube',name))).size)))
   for(const name of [...common,...path]){
@@ -85,8 +91,8 @@ for(const path of [['cinema.js','cinema.css'],['scene.js','flow.js','flow.css']]
     if(/i\.ytimg\.com|genre-atlas|localhost|127\.0\.0\.1|localCabin|localCast|\.private\.|RC2_DESKTOP|file:\/\/|local_review_only|genres\.avif|review\.json|[A-Za-z0-9+/]{4096}/i.test(text)||
       name!=='flow.js'&&text.includes('getDisplayMedia'))throw Error('Unexpected dependency in '+name)
     const bytes=gzipSync(buf,{level:9}).length
-    if((name==='scene.js'||name==='cinema.js')&&bytes>=150000)throw Error('Scene budget exceeded')
-    if(name==='scene.js'&&(!text.includes(ride.hash)||!text.includes(ride.host)))throw Error('Outdated scene manifest')
+    if(['scene.js','cinema.js','ocean.js'].includes(name)&&bytes>=150000)throw Error(name+' scene budget exceeded: '+bytes+' gzip bytes')
+    if((name==='scene.js'||name==='flow.js')&&(!text.includes(ride.hash)||!text.includes(ride.host)))throw Error('Outdated scene manifest')
     if(['flow.js','cinema.js'].includes(name)&&ids.some(id=>!text.includes(id)))throw Error('Outdated cinema bundle')
     total+=bytes
   }

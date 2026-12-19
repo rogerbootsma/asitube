@@ -1,5 +1,5 @@
 import {build} from 'esbuild'
-import {writeFile} from 'node:fs/promises'
+import {writeFile,readFile} from 'node:fs/promises'
 import {gzipSync} from 'node:zlib'
 import films from '../src/catalog.json' with {type:'json'}
 const options={bundle:true,format:'iife',jsx:'automatic',minify:true,target:'es2022',write:false,metafile:true,
@@ -16,4 +16,15 @@ for(const [file,entry] of [['scene','cinema/renderer.ts'],['flow','entry.tsx']])
     await writeFile(output.path,output.contents)
   }
 }
+const licenses=await Promise.all(['node_modules/three/LICENSE','desktop/sea/Ultra-Water-LICENSE.txt'].map(file=>readFile(file,'utf8')))
+const sea=await build({entryPoints:['desktop/sea/float/main.ts'],format:'esm',target:'es2022',minify:true,bundle:true,write:false,
+  metafile:true,footer:{js:'/*'+licenses.join('\n')+'*/'}})
+for(const name of Object.keys(sea.metafile.inputs)){
+  if(!/^(desktop\/sea\/|node_modules\/three\/)/.test(name))throw Error(name)
+}
+const oceanOutput=Object.values(sea.metafile.outputs)[0]
+if(!oceanOutput.exports.includes('mountOcean')||oceanOutput.imports.length)throw Error('Invalid ocean module')
+const moduleBytes=sea.outputFiles[0].contents
+console.log('ocean.js',moduleBytes.length,gzipSync(moduleBytes,{level:9}).length)
+await writeFile('dist/ocean.js',moduleBytes)
 await writeFile('dist/featured.json',JSON.stringify({schema_version:'1.0.0',films:films.map(({id,title,channel,theme,creator})=>({video_key:'yt:'+id,studio_slug:channel==='@ASI-Tube'?'asi-tube':channel,channel_title:creator,title,genre:theme}))})+'\n')

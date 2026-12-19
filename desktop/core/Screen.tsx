@@ -14,6 +14,13 @@ type Player = {
   destroy(): void
 }
 export type Playback = { play: (key:string) => void; switchFilm: (key:string) => void }
+function recalledRoom(key: string): Venue | undefined {
+  try {
+    const [last, room] = JSON.parse(sessionStorage.getItem('asi:venue') || '[]')
+    if (last === key && ['ocean', 'desert', 'yacht', 'cosmos'].includes(room)) return room
+  } catch { /* Storage is optional. */ }
+}
+
 export function Screen({
   playback,
   film,
@@ -60,15 +67,13 @@ export function Screen({
   const consent = !browsing && permission?.session === session
   const initialId = permission?.initialId ?? ''
   const allow = (value: boolean) => setPermission(value ? { session, initialId: id } : null)
-  const [venue, setVenue] = useState(initialVenue)
+  const [venue, setVenue] = useState(() => recalledRoom(key) ?? initialVenue)
+  // Hold the group together during a pause, seek or buffering event.
+  const [gathered, gather] = useState(false)
   const [poster, showPoster] = useState(false)
   useEffect(() => {
-    try {
-      const [last, room] = JSON.parse(sessionStorage.getItem('asi:venue') || '[]')
-      if (last === key && ['desert', 'yacht', 'cosmos'].includes(room)) setVenue(room)
-    } catch {
-      /* Storage is optional. */
-    }
+    const remembered = recalledRoom(key)
+    if (remembered) setVenue(remembered)
     const follow = (event?: HashChangeEvent) => {
       setPermission((p) => !event && p?.session === session ? p : null)
       fail(false)
@@ -87,7 +92,7 @@ export function Screen({
       if (!root) return
       const observer = new MutationObserver(() => {
         const room = root.dataset.venue
-        if (room !== 'desert' && room !== 'yacht' && room !== 'cosmos') return
+        if (room !== 'ocean' && room !== 'desert' && room !== 'yacht' && room !== 'cosmos') return
         setVenue(room)
         try {
           sessionStorage.setItem('asi:venue', JSON.stringify([key, room]))
@@ -187,7 +192,7 @@ export function Screen({
     const player:Player={
       getCurrentTime:()=>ms/1000,
       getPlayerState:()=>state,
-      loadVideoById(next){id=next;ms=0;state=-1;menus?.(state);send()},
+      loadVideoById(next){id=next;ms=0;state=-1;gather(false);menus?.(state);send()},
       destroy:()=>frame.remove()
     }
     function listen(e:MessageEvent){
@@ -196,13 +201,15 @@ export function Screen({
       if(data?.init)return send()
       if(data?.id!==id)return
       if(data.ready){clearTimeout(timeout);clock.current=player;fail(false)}
-      if(data.error){clearTimeout(timeout);state=-1;menus?.(state);fail(true)}
+      if(data.error){clearTimeout(timeout);state=-1;menus?.(state);gather(false);fail(true);return}
       if(Number.isFinite(data.ms)){
         ms=data.ms
         state=data.state ?? (data.playing ? 1 : 2)
+        if(state===1)gather(true)
+        if(state===0)gather(false)
         menus?.(state)
       }
-      if(data.ended){menus?.(0);ended.current?.()}
+      if(data.ended){gather(false);menus?.(0);ended.current?.()}
     }
     window.addEventListener('message',listen)
     host.append(frame)
@@ -211,6 +218,7 @@ export function Screen({
       window.removeEventListener('message',listen)
       menus?.(-1)
       clock.current=null
+      gather(false)
       player.destroy()
     }
   }, [consent, initialId, yt, onPauseChange])
@@ -273,6 +281,7 @@ export function Screen({
     <>
       {open ? (
         <Cinema
+          gathered={consent && !failed && gathered}
           screenPalette={screenPalette}
           featured={featured}
           initialVenue={venue}

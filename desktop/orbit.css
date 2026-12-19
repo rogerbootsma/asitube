@@ -42,6 +42,35 @@ body:has(.river) {
   pointer-events: none;
   z-index: 2;
 }
+.asi-cinema .oceanHost {
+  position: absolute;
+  inset: 0;
+  --sea-top: 82px;
+  --sea-right: 22px;
+}
+.asi-cinema .oceanHost canvas { touch-action: none; cursor: grab; }
+.asi-cinema .oceanHost canvas:active { cursor: grabbing; }
+.asi-cinema .seaFocus {
+  position: absolute;
+  top: 82px;
+  left: 22px;
+  padding: 8px 14px;
+  border-radius: 22px;
+  color: #fff;
+  background: #101b28ec;
+  border: 1px solid #ffffff47;
+  font: 500 14px/1.35 system-ui;
+  cursor: pointer;
+  z-index: 3;
+}
+.asi-cinema .seaFocus:is(:hover, :focus-visible) { border-color: #ffbe72; }
+.watch:has(.asi-cinema[data-sea-focus=true]) .river [aria-label^="Film river"] {
+  display: none;
+}
+.asi-cinema[data-sea-focus=true] .cinemaFlow .filmPass {
+  visibility: hidden !important;
+  animation-play-state: paused;
+}
 .asi-view .cabinLayer[hidden] {
   display: none;
 }
@@ -291,6 +320,14 @@ body:has(.river) {
     from {
       opacity: 0;
     }
+  }
+}
+
+/* Leave room on either side for the nearest two riders. Keep the wide player intact. */
+@media (min-width: 900px) and (min-height: 650px) {
+  #root .watch[data-room='drive-in'] .asi-cinema[data-venue='ocean'][data-wide='false']
+    .asi-dock:not(:has(.asi-panel:not([hidden]))) .asi-screen:is(:has(.cta),:has(.embed)) {
+    width: min(92vw, max(480px, 59dvh));
   }
 }
 

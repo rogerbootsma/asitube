@@ -48,6 +48,5 @@
   }
   document.body.replaceChildren(root,nav)
   document.body.hidden=false
-  script('/scene.js')
   script('/flow.js')
 })()

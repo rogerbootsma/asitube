@@ -1,7 +1,9 @@
 import manifest from '../asset-manifest.json'
 
 const names=['cabin','tiger','dog','monkey','gorilla','frog']
-let pending: Promise<Uint8Array[]> | undefined
+// Share the verified streams across independent venue bundles.
+const slot = Symbol.for('asi:ride:' + manifest.hash)
+const cache = globalThis as typeof globalThis & { [slot]?: Promise<Uint8Array[]> }
 async function load() {
   const base=location.protocol==='https:' ? manifest.host : ''
   const response=await fetch(base+'/'+manifest.filename,{
@@ -32,7 +34,7 @@ async function load() {
 export async function resource(name:string) {
   const index=names.indexOf(name)
   if(index<0)throw Error('Unknown scene component')
-  pending??=load().catch(error=>{pending=undefined;throw error})
+  const pending=cache[slot]??=load().catch(error=>{delete cache[slot];throw error})
   const stream=new Blob([(await pending)[index]]).stream().pipeThrough(new DecompressionStream('gzip'))
   return new Uint8Array(await new Response(stream).arrayBuffer())
 }

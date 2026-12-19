@@ -17,16 +17,18 @@ import { startGlow } from './liveGlow'
 import { edgeGradient, sampleThumbnail } from './thumbnailGlow'
 import { lightBeat } from './avatars/subtitles'
 import { defaultHalo, haloRanges, readHalo, type HaloSettings } from './frameGlow'
+import { loadClassic, Ocean, SeaCast, seaGuests } from './Ocean'
 import './cinema.css'
 
 const venues = {
+  ocean: 'Open Sea',
   desert: 'Desert Open-Sky Drive-In',
   cosmos: 'Deep Space Cosmos',
   yacht: 'Tropical Sea Classical Wooden Yacht',
 }
 type Renderer = ReturnType<typeof import('./renderer').start>
 
-export default function Cinema(input: CinemaProps & { screenPalette?: Float32Array }) {
+export default function Cinema(input: CinemaProps & { screenPalette?: Float32Array; gathered?: boolean }) {
   const [track, setTrack] = useState<CinemaProps['cueSheet']>(null)
   const [hiddenBar, hideBar] = useState(false)
   const [glow, setGlow] = useState('Artwork')
@@ -65,6 +67,11 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
     }
   })
   const [venue, setVenue] = useState(props.initialVenue)
+  const ocean = venue === 'ocean'
+  const room = useRef<HTMLElement>(null)
+  const [seaFocus, setSeaFocus] = useState(() => new URLSearchParams(location.search).has('sea'))
+  const [seaError, setSeaError] = useState(false)
+  const [crew, setCrew] = useState<string[] | null>(null)
   const view = useView(privateRide)
   const [ride, setRide] = useState(initialRide)
   const change = (patch: Partial<typeof ride>) => setRide(prev => ({ ...prev, ...patch }))
@@ -81,7 +88,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
   }, [filmSelected, props.initialVideoKey])
   const [full, setFull] = useState(false)
   useEffect(() => {
-    const update = () => setFull(document.fullscreenElement === canvas.current?.closest('.asi-cinema'))
+    const update = () => setFull(document.fullscreenElement === room.current)
     document.addEventListener('fullscreenchange', update)
     return () => document.removeEventListener('fullscreenchange', update)
   }, [])
@@ -151,6 +158,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
     () => props.currentTimeMs(),
     driving, privateRide ? ride.guests : undefined,
   )
+  const animals = crew ?? seaGuests(companions.actor, ride.guests, companions.frog)
   const [aim, setAim] = useState(0)
   const [genre, setGenre] = useState('')
   const [query, search] = useState('')
@@ -202,6 +210,12 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
     setHover(null)
   }, [venue, orbit])
   useEffect(() => {
+    if (ocean) {
+      setHover(null)
+      setFailed(false)
+      setEco(autoEco())
+      return
+    }
     const target = canvas.current!
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
     let stopped = false,
@@ -304,7 +318,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
       setHover(null)
     }
     function init() {
-      Promise.resolve(window.ASIScene)
+      loadClassic()
         .then(({ start }) => {
           if (stopped || lost || renderer.current) return
           renderer.current = start(target, () => {
@@ -487,7 +501,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
       renderer.current?.dispose(true)
       renderer.current = null
     }
-  }, [])
+  }, [ocean])
   const pick = (event: React.PointerEvent<HTMLCanvasElement> | React.MouseEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
     return (
@@ -567,11 +581,13 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
     stopLight.current = startGlow(embed,liveZones,lightMessage)
   }
   return (
-    <section className="asi-cinema" data-venue={venue} aria-label="Screening room" data-wide={wide}
+    <section ref={room} className="asi-cinema" data-venue={venue} data-sea-focus={ocean && seaFocus && !filmSelected} aria-label="Screening room" data-wide={wide}
       data-front-screen={raised ? 'raised' : undefined}>
       <div className="asi-stage">
         <div className="asi-view">
-          <canvas
+          {ocean ? <Ocean animals={viewer ? animals : []} watching={filmSelected} gathered={filmSelected && !!props.gathered}
+            reduced={still} eco={mode === 'AUTO' ? autoEco() : mode === 'ECO'}
+            fallback={() => { setSeaError(true); setVenue('desert') }} /> : <canvas
             ref={canvas}
             {...(desert && !failed
               ? view.events
@@ -589,7 +605,9 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
                     }
                   },
                 })}
-          />
+          />}
+          {ocean && !filmSelected && <button className="seaFocus" type="button"
+            onClick={() => setSeaFocus(!seaFocus)}>{seaFocus ? 'Show films' : 'Hide films'}</button>}
           {hovered && (
             <span className="asi-hover">
               {hovered.title} · {hovered.studio_slug}
@@ -682,19 +700,20 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
                         key={v}
                         title={venues[v]}
                         aria-pressed={venue === v}
-                        onClick={() => setVenue(v)}
+                        onClick={() => { setSeaError(false); setVenue(v) }}
                       >
-                        {v}
+                        {v === 'ocean' ? 'Open Sea' : v}
                       </button>
                     ))}
                   </div>
                 </div>
-                <RoomSettings
+                {seaError && <p role="status">Open Sea is unavailable. Try again or choose another venue.</p>}
+                {!ocean && <RoomSettings
                   venue={venue}
                   unavailable={failed}
                   mood={venue === 'yacht' ? yacht : drive}
                   change={venue === 'yacht' ? setYacht : setDrive}
-                />
+                />}
               </>
             ),
             Driver: (
@@ -738,7 +757,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
                     </>
                   )}
                 </div>
-                {companions.controls}
+                {ocean ? viewer && <SeaCast animals={animals} change={setCrew} /> : companions.controls}
               </>
             ),
             View: desert && (
