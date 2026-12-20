@@ -18,9 +18,16 @@ export function artSeed(key: string) {
   return n >>> 0
 }
 
+// The uploader puts the episode number at different ends of the title.
+export function kalthraxEpisode(title: string) {
+  return /Legend of Kalthrax/i.test(title) ? Number(title.match(/\bEp(?:isode)?\s+(\d+)/i)?.[1]) || 0 : 0
+}
+
 // Short display excerpt only. Details, accessibility labels and the player
 // keep the complete uploader title and original channel.
 export function marquee(title: string) {
+  const episode = kalthraxEpisode(title)
+  if (episode) return 'Legend of Kalthrax · Ep ' + episode
   const clean = title
     .replace(/^\[[^\]]+\]\s*/u, '')
     .replace(/\s+/gu, ' ')

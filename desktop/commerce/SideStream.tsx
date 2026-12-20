@@ -12,7 +12,7 @@ import {
 import type { Film } from '../../contracts/types'
 import { duration, source } from '../core/links'
 import { cover, thumbnail } from '../covers'
-import { marquee } from './flowPoster'
+import { kalthraxEpisode, marquee } from './flowPoster'
 import { ScreenCorner } from '../core/ScreenCorner'
 import { Flights } from './Flights'
 import { PlaylistDialog, usePlaylists } from './LocalPlaylists'
@@ -54,7 +54,7 @@ function Icon({ name, fill = false }: { name: keyof typeof icons; fill?: boolean
     </svg>
   )
 }
-export function shelf<T>(lanes: { films: T[] }[]) {
+export function shelf<T extends { title: string }>(lanes: { films: T[] }[]) {
   const all: T[] = []
   // Take one film from each selected lane per round until every film is used.
   const rounds = Math.max(...lanes.map((lane) => lane.films.length))
@@ -64,7 +64,12 @@ export function shelf<T>(lanes: { films: T[] }[]) {
       all.push(films[i % 2 ? films.length - (i + 1) / 2 : i / 2])
     }
   }
-  return all
+  // The mix takes films from both ends of each lane. Keep the same slots
+  // for this series but fill them in episode order, even across runtime lanes.
+  const episodes = all.filter(f => kalthraxEpisode(f.title))
+    .sort((a, b) => kalthraxEpisode(a.title) - kalthraxEpisode(b.title))
+  let next = 0
+  return all.map(f => kalthraxEpisode(f.title) ? episodes[next++] : f)
 }
 type Selection = { film: Entry; panel: Panel }
 type Grab = {

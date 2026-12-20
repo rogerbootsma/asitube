@@ -10,7 +10,7 @@ try{
   }
   const metrics=await page.evaluate(()=>[...performance.getEntriesByType('navigation'),...performance.getEntriesByType('resource')].map(e=>[e.name.split('/').pop()||'index.html',e.encodedBodySize,e.transferSize]))
   console.log('Cold boot [resource, body, transfer]',metrics)
-  assert.equal(metrics.find(([n])=>n==='cinema.js')[1],(await readFile('dist/cinema.js')).length)
+  assert.equal(metrics.find(([n])=>n.split('?')[0]==='cinema.js')[1],(await readFile('dist/cinema.js')).length)
   assert((await readFile('dist/cinema.js').then(b=>gzipSync(b,{level:9}))).length<150000)
   assert(await page.isHidden('#feature'))
   await click('show')
@@ -116,7 +116,7 @@ try{
     await page.waitForSelector('.flat #list')
     assert.equal(page.url(),origin+'/')
     assert.equal(await page.locator('.brand').getAttribute('href'),'/')
-    assert.equal(await page.locator('#list button').count(),64)
+    assert.equal(await page.locator('#list button').count(),films.length)
     assert((await page.textContent('#title')).includes('POISON IVY'))
     assert(!await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>/\.asi$|ocean\.js|scene\.js|flow\.js/.test(r.name))))
     await page.locator('#list button').last().click()
