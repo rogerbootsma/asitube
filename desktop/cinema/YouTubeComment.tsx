@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { buildFinalComment, nextSignoff } from './signoffPool.js'
 
-const signature = 'watched on Asitube'
 const scope = 'https://www.googleapis.com/auth/youtube.force-ssl'
 const api = 'https://youtube.googleapis.com/youtube/v3/'
 const permissions = 'https://security.google.com/settings/security/permissions'
-const prefix = 'asitube.comment-signoff.v1.'
 
 // Only UI preferences are stored in this tab. The draft and any
 // unresolved write stay in page memory across film/seat changes, never storage.
@@ -14,17 +13,6 @@ function remember(film: string, draft: Draft) {
   drafts.delete(film)
   if (draft.value || draft.uncertain) drafts.set(film, draft)
   if (drafts.size > 12) drafts.delete(drafts.keys().next().value!)
-}
-function preference(channel: string, value?: boolean) {
-  try {
-    if (value !== undefined) sessionStorage.setItem(prefix + channel, value ? 'on' : 'off')
-    return sessionStorage.getItem(prefix + channel) !== 'off'
-  } catch { return true }
-}
-function forgetPreferences() {
-  try {
-    for (const key of Object.keys(sessionStorage)) if (key.startsWith(prefix)) sessionStorage.removeItem(key)
-  } catch { /* Storage may be blocked. */ }
 }
 
 type OAuth = {
@@ -160,19 +148,26 @@ function Discussion({ account, video, expired, state, report }: {
   </section>
 }
 
-type Props = { film: string, title?: string, open: boolean, close: () => void }
-export function YouTubeComment({ film, title, open, close }: Props) {
+type Props = { film: string, title?: string, venue?: string, open: boolean, close: () => void }
+export function YouTubeComment({ film, title, venue, open, close }: Props) {
   if (!open || !/^yt:[a-zA-Z0-9_-]{11}$/.test(film)) return null
-  return <Composer key={film} film={film} title={title} close={close} />
+  return <Composer key={film} film={film} title={title} venue={venue} close={close} />
 }
 
-function Composer({ film, title, close }: Omit<Props, 'open'>) {
+function Composer({ film, title, venue, close }: Omit<Props, 'open'>) {
   const [draft, setDraft] = useState<Draft>(() => drafts.get(film) ?? { value: '' })
   const [account, connect] = useState<Account | undefined>(currentSession)
-  const [signed, sign] = useState(() => account ? preference(account.channel) : false)
+  const [busy, setBusy] = useState(false)
+  const [signed, sign] = useState(false)
+  const [phrase, setPhrase] = useState('')
+  const lastVenue = useRef(venue)
+  useEffect(() => {
+    if (lastVenue.current === venue || busy) return
+    lastVenue.current = venue
+    setPhrase(signed ? nextSignoff(venue) : '')
+  }, [venue, signed, busy])
   const [returning, setReturning] = useState(canReconnect)
   const [message, notify] = useState('')
-  const [busy, setBusy] = useState(false)
   const [posted, setPosted] = useState('')
   const [feed, setFeed] = useState<Feed>('loading')
   const field = useRef<HTMLTextAreaElement>(null)
@@ -180,8 +175,8 @@ function Composer({ film, title, close }: Omit<Props, 'open'>) {
   const client = typeof document === 'undefined' ? '' :
     document.querySelector<HTMLMetaElement>('meta[name="youtube-client-id"]')?.content.trim()
   const body = draft.value.trim()
-  const append = signed && !!body && !body.endsWith(signature)
-  const text = append ? draft.value + (draft.value.endsWith('\n') ? '' : '\n') + signature : draft.value
+  const text = buildFinalComment(draft.value, phrase, signed)
+  const append = text !== body
   const valid = !!body && text.length <= 10000
   const primary = append ? 'Post to YouTube with sign-off' : 'Post to YouTube'
   const consent = useId()
@@ -200,7 +195,6 @@ function Composer({ film, title, close }: Omit<Props, 'open'>) {
     active.current = null
     connect(undefined)
     setPosted('')
-    sign(false)
     setBusy(false)
     notify('Your connection expired. Reconnect to read or post. Your draft is still here.')
   }, [account])
@@ -259,7 +253,6 @@ function Composer({ film, title, close }: Omit<Props, 'open'>) {
             const next = { token, name, channel, expiry }
             keepSession(next)
             setReturning(true)
-            sign(preference(channel))
             setPosted('')
             setFeed('loading')
             connect(next)
@@ -276,11 +269,9 @@ function Composer({ film, title, close }: Omit<Props, 'open'>) {
     setReturning(false)
     connect(undefined)
     setPosted('')
-    sign(false)
     if (!revoke) return notify('Disconnected in this tab. Google permissions are unchanged.')
     const task = active.current = new AbortController()
     setBusy(true)
-    forgetPreferences()
     notify('Revoking ASITube access…')
     const failed = () => finish(task, 'Signed out here. Revoke access in Google permissions to finish.')
     const timer = window.setTimeout(failed, 15000)
@@ -317,6 +308,8 @@ function Composer({ film, title, close }: Omit<Props, 'open'>) {
         setPosted(typeof id === 'string' && id ? id : data.id)
         setFeed('loading')
         edit({ value: '' })
+        sign(false)
+        setPhrase('')
         finish(task, 'Submitted to YouTube. The channel may review it before it appears.')
       } else if (result.status >= 400 && result.status < 500 && result.status !== 408) {
         edit({ value: draft.value })
@@ -338,13 +331,21 @@ function Composer({ film, title, close }: Omit<Props, 'open'>) {
       <textarea ref={field} aria-label="Your YouTube comment" rows={3} maxLength={10000}
         placeholder="Write a comment…" value={draft.value} disabled={busy}
         onChange={e => { edit({ ...draft, value: e.target.value }); notify('') }} />
-      {(!client || account) && <label id={consent}><input type="checkbox" checked={signed} disabled={busy}
-        onChange={e => {
-          sign(e.target.checked)
-          if (account) preference(account.channel, e.target.checked)
-          notify('')
-        }} /> Add “{signature}” at the end</label>}
-      {body && (account || signed) && <output aria-label="Final comment" aria-live="off" dir="auto">{text}</output>}
+      <div className="ytSignoff">
+        <label><input type="checkbox" checked={signed} disabled={busy}
+          aria-describedby={signed ? consent : undefined} onChange={e => {
+            if (e.target.checked && !phrase) setPhrase(nextSignoff(venue))
+            sign(e.target.checked)
+            notify('')
+          }} /> Add a sign-off</label>
+        {signed && <div>
+          <small id={consent} aria-live="polite">{body && !append
+            ? 'Already in your comment' : 'Will add “— ' + phrase + '”'}</small>
+          <button type="button" aria-label="Shuffle sign-off" title="Shuffle sign-off"
+            disabled={busy} onClick={() => { setPhrase(nextSignoff(venue)); notify('') }}>↻</button>
+        </div>}
+      </div>
+      {body && <output aria-label="Final comment" aria-live="off" dir="auto">{text}</output>}
       {text.length > 10000 && <small>Shorten the comment or turn off the sign-off.</small>}
       {client && !account && <small>YouTube connection is limited to invited testers. Connect to read comments. Only choosing Post publishes under your channel.
         Google’s permission also allows editing and deleting YouTube content. Connecting won’t post anything.</small>}
@@ -375,7 +376,7 @@ function Composer({ film, title, close }: Omit<Props, 'open'>) {
     {account ? <details>
       <summary>Google permissions</summary>
       <small>Closing Comments keeps you connected across films. Disconnect ends this tab’s session.
-        Revoking clears sign-off settings and removes all ASITube permissions for this Google account.</small>
+        Revoking removes all ASITube permissions for this Google account.</small>
       <button type="button" onClick={() => disconnect(true)} disabled={busy}>Sign out and revoke access</button>
       <a href={permissions} target="_blank" rel="noopener noreferrer">Google permissions ↗</a>
     </details> : client && <small>

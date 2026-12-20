@@ -24,7 +24,8 @@ function Icon({ name }: { name: keyof typeof paths }) {
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>
 }
 
-export function WatchBar({ animal, film, title, ask, close, hasTrack, setTrack }: {
+export function WatchBar({ animal, film, title, signoffVenue, ask, close, hasTrack, setTrack }: {
+  signoffVenue?: string
   title?: string
   animal: string | null
   film: string
@@ -146,7 +147,7 @@ export function WatchBar({ animal, film, title, ask, close, hasTrack, setTrack }
         onClick={() => { collapse(); comment(!commenting) }}>
         <Icon name="comment" /><span>Comments</span>
       </button>}
-      <YouTubeComment key={film} film={film} title={title} open={commenting} close={closeComment} />
+      <YouTubeComment key={film} film={film} title={title} venue={signoffVenue} open={commenting} close={closeComment} />
       <button type="button" aria-label="Dismiss reaction bar" title="Hide until restored in Driver"
         onClick={close}><Icon name="close" /></button>
       {open && animal && (

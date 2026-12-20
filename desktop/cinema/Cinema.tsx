@@ -671,6 +671,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
               )}
               {true && dashboard && !wide && !hiddenBar && (
                 <WatchBar key={props.initialVideoKey}
+                  signoffVenue={venue === 'desert' ? 'cosmic_convertible' : undefined}
                   title={films.find(f=>f.video_key===props.initialVideoKey)?.title}
                   film={props.initialVideoKey!}
                   animal={viewer && !driving && companions.actor !== 'robot' ? companions.actor : null}
