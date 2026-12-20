@@ -3,7 +3,10 @@ import { useRef, useState } from 'react'
 const clamp = (v: number, max: number) => Math.min(max, Math.max(-max, v))
 // Fixed virtual film gate. The original 60° vertical view is our 26 mm lens.
 export const defaultLens = 26
-export function useView(panorama = false) {
+export function useView(panorama = false, resizeFilm = false) {
+  const [compact, setCompact] = useState(false)
+  const dragged = useRef(false)
+  const firstDrag = useRef(false)
   const [raised, setRaised] = useState(() => {
     try { return panorama && localStorage.getItem('asi:frontScreen') !== 'standard' }
     catch { return panorama }
@@ -55,6 +58,7 @@ export function useView(panorama = false) {
     if (drag.current?.id === e.pointerId) drag.current = null
   }
   return {
+    compact: resizeFilm && compact, setCompact,
     lens, focus, zoom:lens/defaultLens, raised, frontScreen,
     yaw,
     pitch,
@@ -65,17 +69,28 @@ export function useView(panorama = false) {
     events: {
       tabIndex: 0,
       'aria-label':
-        'Look around the car. Drag or use arrow keys. Double-click or press Home to center.' +
+        'Look around the car. Drag or use arrow keys. Press Home to center.' +
+        (resizeFilm ? ' Double-click the background to change film size.' : ' Double-click to center.') +
         (panorama ? ' Press End to look back.' : ''),
-      onDoubleClick: center,
+      onClick(e: React.MouseEvent<HTMLCanvasElement>) {
+        if (e.detail === 1) firstDrag.current = dragged.current
+      },
+      onDoubleClick() {
+        if (firstDrag.current || dragged.current) return
+        if (resizeFilm && matchMedia('(min-width: 760px) and (min-height: 650px)').matches) {
+          setCompact(value => !value)
+        } else center()
+      },
       onPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
         if (!e.isPrimary || e.button !== 0) return
+        dragged.current = false
         e.currentTarget.setPointerCapture(e.pointerId)
         drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, a: yaw, b: pitch }
       },
       onPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
         const d = drag.current
         if (!d || d.id !== e.pointerId) return
+        if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 5) dragged.current = true
         const scale = (panorama ? Math.PI*defaultLens/lens : 1.48) / Math.min(e.currentTarget.clientHeight, e.currentTarget.clientWidth)
         turn(d.a + (e.clientX - d.x) * scale, d.b + (e.clientY - d.y) * scale)
       },

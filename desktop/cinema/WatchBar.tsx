@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CueSheet } from '../../contracts/types'
-import { source } from '../core/links'
+import { YouTubeComment } from './YouTubeComment'
 import { localTrack } from './avatars/subtitles'
 
 type Recognition = {
@@ -16,7 +16,7 @@ type BrowserSpeech = { new(): Recognition }
 const paths = {
   talk: 'M20 11a8 8 0 0 1-8 8H5l1-3a8 8 0 1 1 14-5ZM8 11h.1m3.9 0h.1m3.9 0h.1',
   mic: 'M9 5a3 3 0 1 1 6 0v7a3 3 0 1 1-6 0ZM5 11a7 7 0 0 0 14 0m-7 7v4',
-  comment: 'M13 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7m-12 5 1-4L19 2l3 3-10 10Z',
+  comment: 'M7 17H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-6 4Z M7 8h10M7 12h6',
   close: 'M6 6l12 12M6 18 18 6',
 }
 function Icon({ name }: { name: keyof typeof paths }) {
@@ -24,7 +24,8 @@ function Icon({ name }: { name: keyof typeof paths }) {
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>
 }
 
-export function WatchBar({ animal, film, ask, close, hasTrack, setTrack }: {
+export function WatchBar({ animal, film, title, ask, close, hasTrack, setTrack }: {
+  title?: string
   animal: string | null
   film: string
   ask: (text: string) => void
@@ -42,7 +43,14 @@ export function WatchBar({ animal, film, ask, close, hasTrack, setTrack }: {
   const [listening, listen] = useState(false)
   const revision = useRef(0)
   const name = animal && animal[0].toUpperCase() + animal.slice(1)
-  const signature = '— Watched in 3D on ASITube'
+  const [commenting, comment] = useState(false)
+  const commentButton = useRef<HTMLButtonElement>(null)
+  const youtube = /^yt:[a-zA-Z0-9_-]{11}$/.test(film)
+  useEffect(() => { comment(false) }, [film])
+  function closeComment() {
+    comment(false)
+    commentButton.current?.focus({ preventScroll: true })
+  }
   function stop() {
     const r = mic.current
     mic.current = null
@@ -52,7 +60,11 @@ export function WatchBar({ animal, film, ask, close, hasTrack, setTrack }: {
   useEffect(() => {
     const hide = () => { if (document.hidden) stop() }
     const outside = (event: PointerEvent) => {
-      if (!bar.current?.contains(event.target as Node)) collapse()
+      if (!bar.current?.contains(event.target as Node)) {
+        stop()
+        notify('')
+        expand(false)
+      }
     }
     document.addEventListener('visibilitychange', hide)
     document.addEventListener('pointerdown', outside)
@@ -65,6 +77,7 @@ export function WatchBar({ animal, film, ask, close, hasTrack, setTrack }: {
   }, [])
   useEffect(() => { if (open) input.current?.focus({ preventScroll: true }) }, [open])
   function collapse() {
+    comment(false)
     stop()
     notify('')
     expand(false)
@@ -76,6 +89,7 @@ export function WatchBar({ animal, film, ask, close, hasTrack, setTrack }: {
     edit('')
   }
   function dictate() {
+    comment(false)
     if (mic.current) return stop()
     expand(true)
     notify('')
@@ -115,18 +129,24 @@ export function WatchBar({ animal, film, ask, close, hasTrack, setTrack }: {
     } catch { notify('Check the subtitle file and its timestamps.') }
   }
   return (
-    <div className="watchBar" ref={bar} onKeyDown={e => { if (e.key === 'Escape') collapse() }}>
+    <div className="watchBar" ref={bar} onKeyDown={e => {
+      if (e.key !== 'Escape') return
+      if (commenting) { e.stopPropagation(); closeComment() }
+      else collapse()
+    }}>
       {animal && <>
-        <button type="button" aria-expanded={open} onClick={() => open ? collapse() : expand(true)}>
+        <button type="button" aria-expanded={open} onClick={() => { collapse(); expand(!open) }}>
           <Icon name="talk" />Ask {name}
         </button>
         <button type="button" aria-pressed={listening} aria-label="Dictate a question"
           title="Dictate on this device" onClick={dictate}><Icon name="mic" /></button>
       </>}
-      <a href={source(film) + '#comments'} target="_blank" rel="noopener noreferrer"
-        title="Comment on YouTube" aria-label="Comment on YouTube" onClick={collapse}>
-        <Icon name="comment" /><span>Comment on YouTube</span>
-      </a>
+      {youtube && <button ref={commentButton} type="button" className="commentTrigger" aria-expanded={commenting}
+        title={commenting ? 'Close comments' : 'Open comments'} aria-label="Comments"
+        onClick={() => { collapse(); comment(!commenting) }}>
+        <Icon name="comment" /><span>Comments</span>
+      </button>}
+      <YouTubeComment key={film} film={film} title={title} open={commenting} close={closeComment} />
       <button type="button" aria-label="Dismiss reaction bar" title="Hide until restored in Driver"
         onClick={close}><Icon name="close" /></button>
       {open && animal && (
@@ -146,10 +166,6 @@ export function WatchBar({ animal, film, ask, close, hasTrack, setTrack }: {
               onClick={() => hasTrack ? setTrack(null) : file.current?.click()}>
               {hasTrack ? 'Remove SRT' : 'Add SRT'}
             </button>
-            <button type="button" title={signature} onClick={async () => {
-              try { await navigator.clipboard.writeText(signature); notify('Copied ' + signature) }
-              catch { notify(signature) }
-            }}>Copy sign-off</button>
           </div>
           <small role="status">{note || (hasTrack ? 'Reactions follow the loaded subtitles.' : 'Add authorized subtitles for timed reactions.')}</small>
         </form>

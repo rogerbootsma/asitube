@@ -77,7 +77,8 @@ for(const route of ['@ASITube/flow',...ids.map(id=>'watch/yt/'+id)]){
   if(await readFile('dist/'+route+'/index.html','utf8')!==home)throw Error('Stale route '+route);
 }
 const ride=JSON.parse(await readFile('desktop/asset-manifest.json','utf8'))
-if(ride.host!=='https://asitube-assets.pages.dev'||!home.includes("connect-src 'self' "+ride.host+";")||
+if(ride.host!=='https://asitube-assets.pages.dev'||!home.includes("http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; manifest-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' data:; frame-src 'self' https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://youtube.googleapis.com https://asitube-assets.pages.dev; media-src 'self' data:; base-uri 'none'; form-action 'none'\"")||
+  !/<meta name="youtube-client-id" content="\d+-[a-z0-9_-]+\.apps\.googleusercontent\.com">/i.test(home)||
   !/^[0-9a-f]{64}$/.test(ride.hash)||ride.filename!==ride.hash.slice(0,24)+'.asi'||ride.bytes>25*1024*1024)throw Error('Check scene delivery')
 const featured=await readFile('dist/featured.json')
 if(featured.length>120000||JSON.stringify(JSON.parse(featured).films.map(f=>f.video_key))!==JSON.stringify(ids.map(id=>'yt:'+id)))throw Error('Featured index mismatch')

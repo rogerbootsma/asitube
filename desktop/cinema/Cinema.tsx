@@ -101,13 +101,14 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
     setCrew(ids)
     try { sessionStorage.setItem('asi:floatFriends', JSON.stringify(ids)) } catch {}
   }
-  const view = useView(privateRide)
+  const view = useView(privateRide, privateRide && connected && venue === 'desert')
   const [ride, setRide] = useState(initialRide)
   const change = (patch: Partial<typeof ride>) => setRide(prev => ({ ...prev, ...patch }))
   const driving = privateRide && ride.seat === 1
-  const raised = ocean ? seaRaised : view.raised && !!props.gathered
+  const raised = ocean ? seaRaised : view.raised && !!props.gathered && !view.compact
   const [wide, setWide] = useState(false)
   const filmSelected = !!props.children
+  useEffect(() => { view.setCompact(false) }, [filmSelected, props.initialVideoKey, venue])
   useEffect(() => {
     if (true) {
       if (filmSelected) view.center()
@@ -498,6 +499,27 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
   const dashboard = true && desert && filmSelected &&
     !failed && props.initialVideoKey?.startsWith('yt:')
   const canMatch = dashboard && connected && !still
+  useEffect(() => {
+    if (!dashboard || wide || hiddenBar) return
+    // The composer handles its own Escape. After a pan or a keyboard
+    // visit to Side Flow, close it only if no other menu owns the key.
+    const stage = canvas.current?.closest('.asi-stage')
+    if (!stage) return
+    function dismiss(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing ||
+          !(event.target instanceof Element) || !stage?.contains(event.target) ||
+          event.target.closest('.watchBar, input, textarea, select, [contenteditable]') ||
+          stage.querySelector('.asi-panel:not([hidden])') ||
+          (CSS.supports('selector(:popover-open)') && document.querySelector(':popover-open'))) return
+      const trigger = stage.querySelector<HTMLButtonElement>('.commentTrigger[aria-expanded="true"]')
+      if (!trigger?.getClientRects().length) return
+      event.preventDefault()
+      trigger.click()
+      trigger.focus({ preventScroll: true })
+    }
+    document.addEventListener('keydown', dismiss)
+    return () => document.removeEventListener('keydown', dismiss)
+  }, [dashboard, wide, hiddenBar])
   const lastHalo = useRef(halo==='Off' ? 'Vivid' : halo)
   function setFrameMode(mode:string) {
     if (mode!=='Off') lastHalo.current=mode
@@ -562,7 +584,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
     stopLight.current = startGlow(embed,liveZones,lightMessage)
   }
   return (
-    <section ref={room} className="asi-cinema" data-venue={venue} data-sea-focus={ocean && seaFocus && !filmSelected} aria-label="Screening room" data-wide={wide}
+    <section ref={room} className="asi-cinema" data-venue={venue} data-sea-focus={ocean && seaFocus && !filmSelected} aria-label="Screening room" data-wide={wide} data-compact={view.compact && !wide}
       data-front-screen={raised ? 'raised' : undefined}>
       <div className="asi-stage">
         <div className="asi-view">
@@ -648,7 +670,8 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
                   title={lightHint}>{lightAction}</button>
               )}
               {true && dashboard && !wide && !hiddenBar && (
-                <WatchBar key={props.initialVideoKey + companions.actor + driving}
+                <WatchBar key={props.initialVideoKey}
+                  title={films.find(f=>f.video_key===props.initialVideoKey)?.title}
                   film={props.initialVideoKey!}
                   animal={viewer && !driving && companions.actor !== 'robot' ? companions.actor : null}
                   ask={companions.ask} close={() => hideBar(true)}
@@ -814,7 +837,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
                     />
                   </label>
                   <small>
-                    Drag the scene or use arrow keys to look around. Double-click or press Home to face
+                    Double-click empty space during a film to change screen size. Drag or use arrow keys to look around. Press Home to face
                     forward. {privateRide && 'Press End to look back.'}
                   </small>
                   <button

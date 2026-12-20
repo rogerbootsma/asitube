@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; connect-src 'self' https://asitube-assets.pages.dev; media-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' data:; frame-src 'self' https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://youtube.googleapis.com https://asitube-assets.pages.dev; media-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#050915">
 <title>ASITube — Video Flow</title>
 <meta name="description" content="Ride through space and explore AI films and futurism in ASITube’s free drive-in cinema.">
@@ -15,6 +15,7 @@
 <link rel="manifest" href="/site.webmanifest">
 <noscript><link rel="stylesheet" href="/cinema.css"></noscript>
 <script defer src="/boot.js"></script>
+<meta name="youtube-client-id" content="292425007094-4i41juard3btvsm1t8sc8eorers6uth8.apps.googleusercontent.com">
 </head><body>
 <canvas id="car" tabindex="0" aria-label="Look around. Drag or use arrows. Home centres, End looks back."></canvas>
 <header>
