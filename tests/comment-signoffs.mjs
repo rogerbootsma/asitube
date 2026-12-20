@@ -4,8 +4,19 @@ import {assert, browser, errors, origin, setup} from './fixtures.mjs'
 import {general, aiCompanions, cinemaExperience, venueAware} from '../desktop/cinema/signoffPool.js'
 const live=process.argv.includes('--live')
 const site=live?'https://asitube.com':origin
-const historyKey='asitube.signoffs.v1.recent'
+const historyKey='asitube.signoffs.v2.recent'
+const common=[...general,...aiCompanions,...cinemaExperience]
+const catalog=[...common,...Object.values(venueAware).flat()]
 try {
+  assert.deepEqual([general.length,aiCompanions.length,cinemaExperience.length],[30,15,15])
+  assert.equal(Object.keys(venueAware).length,8)
+  for(const phrases of Object.values(venueAware))assert.equal(phrases.length,5)
+  assert.equal(catalog.length,100)
+  assert.equal(new Set(catalog.map(s=>s.toLowerCase().replace(/[^a-z0-9]/g,''))).size,100)
+  for(const phrase of catalog){
+    assert.deepEqual(phrase.match(/asitube/gi),['AsiTube'],phrase)
+    assert(phrase.split(' ').includes('AsiTube') && phrase.split(/[ -]+/).length<=5,phrase)
+  }
   assert(!process.argv.includes('--cdn'))
   const {page}=await setup(1600,900,{serviceWorkers:'block'})
   page.setDefaultTimeout(20000)
@@ -16,6 +27,7 @@ try {
   }
   await page.addInitScript(()=>{
     sessionStorage.setItem('asitube.comment-signoff.v1.Test','on')
+    localStorage.setItem('asitube.signoffs.v1.recent','[1,150,199]')
     Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}}})
   })
   let google=0
@@ -65,18 +77,22 @@ try {
   assert.deepEqual(await history(),[])
   await check.check()
   assert(await btn('Copy comment').isDisabled())
-  const allowed=[...general,...aiCompanions,...cinemaExperience,...venueAware.cosmic_convertible]
+  const allowed=[...common,...venueAware.cosmic_convertible]
+  const shown=[]
   let previous=''
   for(let i=0;i<24;i++){
     if(i)await shuffle.click()
     const label=await add.textContent()
     const phrase=allowed.find(p=>label==='Will add “— '+p+'”')
     assert(phrase && phrase!==previous,label)
+    shown.push(phrase)
+    if(!i)assert.deepEqual(await history(),[catalog.indexOf(phrase)])
     previous=phrase
   }
   const recent=await history()
   assert.equal(recent.length,20)
-  assert(recent.some(i=>i>=150 && i<157))
+  assert.deepEqual(recent.map(i=>catalog[i]),shown.slice(-20))
+  assert.equal(await page.evaluate(()=>localStorage.getItem('asitube.signoffs.v1.recent')),'[1,150,199]')
   await check.uncheck()
   await check.check()
   await field.fill('  Nice work  ')
@@ -128,5 +144,5 @@ try {
   await pending(200)
   await btn('New comment').waitFor()
   assert.deepEqual(errors,[])
-  console.log('PASS',site,'opt-in, shuffle, 20-item history, preview, copy, length, reconnect, signed and unsigned mock payloads')
+  console.log('PASS',site,'100 unique AsiTube phrases, opt-in, shuffle, isolated v2 history, preview, copy, length, reconnect, signed and unsigned mock payloads')
 } finally { await browser.close() }
