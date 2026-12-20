@@ -17,7 +17,7 @@
 .watchBar form .ytPrimary:hover { background: #cdffed; }
 .ytComment small:empty { display: none; }
 .ytFeed {
-  min-height: 90px; overflow: auto; overscroll-behavior: contain;
+  min-height: 0; overflow: auto; overscroll-behavior: contain;
   border-block: 1px solid #c6dfff30; scrollbar-width: thin;
   overflow-wrap: anywhere; user-select: text; padding: 6px 6px 6px 0;
 }
@@ -53,7 +53,7 @@
 }
 .watchBar form.ytComment:has(.ytFeed) {
   height: 100dvh;
-  grid-template-rows: auto auto minmax(108px,1fr);
+  grid-template-rows: auto auto minmax(76px,1fr);
 }
 .watchBar .ytComment > div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; }
 .watchBar .ytComment .ytFilm { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-height: 1.4em; }

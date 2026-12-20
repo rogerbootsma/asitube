@@ -6,7 +6,7 @@ const api = 'https://youtube.googleapis.com/youtube/v3/'
 const permissions = 'https://security.google.com/settings/security/permissions'
 const prefix = 'asitube.comment-signoff.v1.'
 
-// Only a channel's UI preference is stored in this tab. The draft and any
+// Only UI preferences are stored in this tab. The draft and any
 // unresolved write stay in page memory across film/seat changes, never storage.
 type Draft = { value: string, uncertain?: boolean }
 const drafts = new Map<string, Draft>()
@@ -30,6 +30,7 @@ function forgetPreferences() {
 type OAuth = {
   initTokenClient(options: {
     client_id: string
+    prompt: '' | 'select_account'
     scope: string
     include_granted_scopes: boolean
     callback: (response: { access_token?: string, scope?: string, expires_in?: number, error?: string }) => void
@@ -64,6 +65,27 @@ function loadGoogle() {
 }
 
 type Account = { token: string, name: string, channel: string, expiry: number }
+// One active cinema per document. Panel and film changes remount Composer.
+// Never persist a bearer token, channel identity or a Google login hint.
+const reconnectKey = 'asitube.youtube.reconnect.v1'
+let session: Account | undefined
+let expiryTimer: number | undefined
+function currentSession() {
+  if (session && session.expiry <= Date.now()) session = undefined
+  return session
+}
+function canReconnect() {
+  try { return sessionStorage.getItem(reconnectKey) === 'yes' } catch { return false }
+}
+function keepSession(next?: Account) {
+  window.clearTimeout(expiryTimer)
+  session = next
+  if (next) expiryTimer = window.setTimeout(() => { session = undefined }, Math.max(0, next.expiry - Date.now()))
+  try {
+    if (next) sessionStorage.setItem(reconnectKey, 'yes')
+    else sessionStorage.removeItem(reconnectKey)
+  } catch { /* Memory-only connections also work with storage blocked. */ }
+}
 type Entry = { id: string, snippet: { authorDisplayName: string, textDisplay: string } }
 type Feed = 'loading' | 'ready' | 'disabled' | 'failed'
 function disabled(data: {error?: {errors?: {reason?:string}[]}} | null) {
@@ -146,10 +168,11 @@ export function YouTubeComment({ film, title, open, close }: Props) {
 
 function Composer({ film, title, close }: Omit<Props, 'open'>) {
   const [draft, setDraft] = useState<Draft>(() => drafts.get(film) ?? { value: '' })
-  const [signed, sign] = useState(false)
+  const [account, connect] = useState<Account | undefined>(currentSession)
+  const [signed, sign] = useState(() => account ? preference(account.channel) : false)
+  const [returning, setReturning] = useState(canReconnect)
   const [message, notify] = useState('')
   const [busy, setBusy] = useState(false)
-  const [account, connect] = useState<Account>()
   const [posted, setPosted] = useState('')
   const [feed, setFeed] = useState<Feed>('loading')
   const field = useRef<HTMLTextAreaElement>(null)
@@ -171,6 +194,7 @@ function Composer({ film, title, close }: Omit<Props, 'open'>) {
   useEffect(() => { if (!posted) field.current?.focus({ preventScroll: true }) }, [posted])
   useEffect(() => () => { active.current?.abort() }, [])
   const expired = useCallback(() => {
+    if (session === account) session = undefined
     const pending = active.current
     pending?.abort()
     active.current = null
@@ -179,7 +203,7 @@ function Composer({ film, title, close }: Omit<Props, 'open'>) {
     sign(false)
     setBusy(false)
     notify('Your connection expired. Reconnect to read or post. Your draft is still here.')
-  }, [])
+  }, [account])
   useEffect(() => {
     if (!account) return
     const timer = window.setTimeout(expired, Math.max(0, account.expiry - Date.now()))
@@ -194,25 +218,28 @@ function Composer({ film, title, close }: Omit<Props, 'open'>) {
     notify(status)
   }
 
-  async function authorize() {
-    if (!client || active.current || account) return
+  async function authorize(switching = false) {
+    if (!client || active.current || (account && !switching)) return
     const task = active.current = new AbortController()
     setBusy(true)
     notify('Connecting to Google…')
-    const failed = () => finish(task, 'Could not connect a YouTube channel. Try again or copy your comment.')
+    const failed = () => finish(task, account
+      ? 'Channel unchanged. Still connected as ' + account.name + '.'
+      : 'Could not connect a YouTube channel. Try again or copy your comment.')
     try {
       if (!oauth()) await loadGoogle()
       if (task.signal.aborted) return
       const google = oauth()
       if (!google) return failed()
       if (navigator.userActivation && !navigator.userActivation.isActive) {
-        return finish(task, 'Google is ready. Click Connect YouTube again to choose a channel.')
+        return finish(task, 'Google is ready. Click again to continue.')
       }
       notify('Choose your YouTube account in the Google window.')
       const timer = window.setTimeout(failed, 120000)
       task.signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
       google.initTokenClient({
         client_id: client, scope, include_granted_scopes: false,
+        prompt: switching || !returning ? 'select_account' : '',
         error_callback: failed,
         callback: async response => {
           if (task.signal.aborted) return
@@ -229,23 +256,30 @@ function Composer({ film, title, close }: Omit<Props, 'open'>) {
             const channel = items?.[0]?.id, name = items?.[0]?.snippet?.title
             if (items?.length !== 1 || typeof channel !== 'string' || !channel ||
                 typeof name !== 'string' || !name.trim() || Date.now() >= expiry) return failed()
+            const next = { token, name, channel, expiry }
+            keepSession(next)
+            setReturning(true)
             sign(preference(channel))
+            setPosted('')
             setFeed('loading')
-            connect({ token, name, channel, expiry })
-            finish(task, '')
+            connect(next)
+            finish(task, account?.channel === channel ? 'Google returned the same channel.' : '')
           } catch { failed() }
         }
       }).requestAccessToken()
     } catch { failed() }
   }
 
-  function disconnect() {
+  function disconnect(revoke = false) {
     if (!account || active.current) return
-    const task = active.current = new AbortController()
-    setBusy(true)
+    keepSession()
+    setReturning(false)
     connect(undefined)
     setPosted('')
     sign(false)
+    if (!revoke) return notify('Disconnected in this tab. Google permissions are unchanged.')
+    const task = active.current = new AbortController()
+    setBusy(true)
     forgetPreferences()
     notify('Revoking ASITube access…')
     const failed = () => finish(task, 'Signed out here. Revoke access in Google permissions to finish.')
@@ -296,7 +330,7 @@ function Composer({ film, title, close }: Omit<Props, 'open'>) {
     onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation() }}>
     <div><strong>YouTube comments</strong><button type="button" onClick={close}>Close</button></div>
     <small className="ytFilm" title={title || video}>{title || video}</small>
-    {account && <Discussion key={posted || 'feed'} account={account} video={video} state={feed}
+    {account && <Discussion key={account.channel + ':' + posted} account={account} video={video} state={feed}
       report={setFeed} expired={expired} />}
     {posted ? <div>
       <button type="button" onClick={() => { setFeed('loading'); setPosted(''); notify('') }}>New comment</button>
@@ -329,13 +363,20 @@ function Composer({ film, title, close }: Omit<Props, 'open'>) {
       {client && (account
         ? <button className="ytPrimary" type="button" disabled={!valid || busy || !!draft.uncertain || feed !== 'ready'}
             aria-describedby={append ? identity + ' ' + consent : identity} onClick={publish}>{primary}</button>
-        : <button className="ytPrimary" type="button" disabled={busy} onClick={authorize}>Connect YouTube</button>)}
+        : <button className="ytPrimary" type="button" disabled={busy} onClick={() => authorize()}>
+            {returning ? 'Reconnect YouTube' : 'Connect YouTube'}
+          </button>)}
     </>}
+    {posted && account && <small>Connected as <bdi>{account.name}</bdi></small>}
+    {(account || (client && returning)) && <div>
+      <button type="button" disabled={busy} onClick={() => authorize(true)}>Switch channel</button>
+      {account && <button type="button" disabled={busy} onClick={() => disconnect()}>Disconnect</button>}
+    </div>}
     {account ? <details>
-      <summary>Sign out and permissions</summary>
-      <small>Close to sign out here and keep your draft. This tab can remember a sign-off setting for each channel.
-        Revoking clears those settings and removes all ASITube permissions for this Google account.</small>
-      <button type="button" onClick={disconnect} disabled={busy}>Sign out and revoke access</button>
+      <summary>Google permissions</summary>
+      <small>Closing Comments keeps you connected across films. Disconnect ends this tab’s session.
+        Revoking clears sign-off settings and removes all ASITube permissions for this Google account.</small>
+      <button type="button" onClick={() => disconnect(true)} disabled={busy}>Sign out and revoke access</button>
       <a href={permissions} target="_blank" rel="noopener noreferrer">Google permissions ↗</a>
     </details> : client && <small>
       <a href={permissions} target="_blank" rel="noopener noreferrer">Google permissions ↗</a>
