@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useEffect, useMemo, useRef, useState, lazy, Suspense, type MouseEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense, type MouseEvent } from 'react'
 import SideStream, { shelf } from './commerce/SideStream'
 import { marquee } from './commerce/flowPoster'
 import { cover } from './covers'
@@ -132,6 +132,10 @@ export function CinemaApp({ data }: { data: Data }) {
   const [sideFlow, setSideFlow] = useState(() => {
     try { return localStorage.getItem('asi:sideFlow') !== 'off' } catch { return true }
   })
+  // Shrinking the film starts a temporary browsing session. Its toggle is local to that view.
+  const [compactFlow, setCompactFlow] = useState<boolean | null>(null)
+  const onCompactChange = useCallback((compact: boolean) => setCompactFlow(compact ? true : null), [])
+  const showFlow = compactFlow ?? sideFlow
   const playback = useRef<import("./core/Screen").Playback>(null)
   const categories = useMemo(() => runtime ? byRuntime(data.lanes.flatMap((l) => l.films)) : data.lanes, [runtime, data])
   // Keep the two sets of toggles independent when switching the grouping menu.
@@ -233,6 +237,7 @@ export function CinemaApp({ data }: { data: Data }) {
               playNext={next?.video_key}
               onCloseScreen={closeFilm}
               onPauseChange={setFilmPaused}
+              onCompactChange={onCompactChange}
               roomMode={desktop ? roomMode : undefined}
               initialVenue={url.searchParams.has('sea') ? 'ocean' : 'desert'}
               cues={false}
@@ -300,9 +305,10 @@ export function CinemaApp({ data }: { data: Data }) {
                               className="modeKey flowSwitch"
                               aria-label="Side Flow"
                               type="button"
-                              aria-pressed={sideFlow}
-                              title={sideFlow ? 'Show cards only when paused' : 'Show cards during playback too'}
+                              aria-pressed={showFlow}
+                              title={showFlow ? 'Show cards only when paused' : 'Show cards during playback too'}
                               onClick={() => {
+                                if (compactFlow !== null) return setCompactFlow(!compactFlow)
                                 setSideFlow(!sideFlow)
                                 try { localStorage.setItem('asi:sideFlow', sideFlow ? 'off' : 'on') } catch {}
                               }}
@@ -344,7 +350,7 @@ export function CinemaApp({ data }: { data: Data }) {
           <div ref={holder} className="river" hidden={!!current}>
             <SideStream
               current={current?.video_key}
-              sideFlow={(sideFlow || filmPaused) && roomMode !== '2d'}
+              sideFlow={(showFlow || filmPaused) && roomMode !== '2d'}
               upcoming={upcoming} toggleNext={toggleNext}
               switchFilm={key => playback.current?.switchFilm(key)}
               play={key => playback.current?.play(key)}

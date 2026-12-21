@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CinemaProps, Cue, Venue } from '../../contracts/types'
 import { useCompanions } from './avatars/Companions'
 import { cueAt, pose } from './cues'
@@ -23,7 +23,12 @@ import './cinema.css'
 const venues = { desert: 'Cadillac in Space', ocean: 'Open Sea' } as const
 type Renderer = ReturnType<typeof import('./renderer').start>
 
-export default function Cinema(input: CinemaProps & { screenPalette?: Float32Array; gathered?: boolean; onVenue: (venue: Venue) => void }) {
+export default function Cinema(input: CinemaProps & {
+  screenPalette?: Float32Array
+  gathered?: boolean
+  onVenue: (venue: Venue) => void
+  onCompactChange: (compact: boolean) => void
+}) {
   const [track, setTrack] = useState<CinemaProps['cueSheet']>(null)
   const [hiddenBar, hideBar] = useState(false)
   const [glow, setGlow] = useState('Artwork')
@@ -108,7 +113,13 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
   const raised = ocean ? seaRaised : view.raised && !!props.gathered && !view.compact
   const [wide, setWide] = useState(false)
   const filmSelected = !!props.children
-  useEffect(() => { view.setCompact(false) }, [filmSelected, props.initialVideoKey, venue])
+  const compact = view.compact && !wide
+  useLayoutEffect(() => { view.setCompact(false) }, [filmSelected, props.initialVideoKey, venue])
+  useLayoutEffect(() => {
+    if (!compact) return
+    input.onCompactChange(true)
+    return () => input.onCompactChange(false)
+  }, [compact, input.onCompactChange])
   useEffect(() => {
     if (true) {
       if (filmSelected) view.center()
@@ -584,7 +595,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
     stopLight.current = startGlow(embed,liveZones,lightMessage)
   }
   return (
-    <section ref={room} className="asi-cinema" data-venue={venue} data-sea-focus={ocean && seaFocus && !filmSelected} aria-label="Screening room" data-wide={wide} data-compact={view.compact && !wide}
+    <section ref={room} className="asi-cinema" data-venue={venue} data-sea-focus={ocean && seaFocus && !filmSelected} aria-label="Screening room" data-wide={wide} data-compact={compact}
       data-front-screen={raised ? 'raised' : undefined}>
       <div className="asi-stage">
         <div className="asi-view">
@@ -671,6 +682,7 @@ export default function Cinema(input: CinemaProps & { screenPalette?: Float32Arr
               )}
               {true && dashboard && !wide && !hiddenBar && (
                 <WatchBar key={props.initialVideoKey}
+                  compact={compact}
                   signoffVenue={venue === 'desert' ? 'cosmic_convertible' : undefined}
                   title={films.find(f=>f.video_key===props.initialVideoKey)?.title}
                   film={props.initialVideoKey!}

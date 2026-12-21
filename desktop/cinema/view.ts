@@ -1,10 +1,20 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 const clamp = (v: number, max: number) => Math.min(max, Math.max(-max, v))
 // Fixed virtual film gate. The original 60° vertical view is our 26 mm lens.
 export const defaultLens = 26
+const compactViewport = '(min-width: 760px) and (min-height: 650px)'
 export function useView(panorama = false, resizeFilm = false) {
   const [compact, setCompact] = useState(false)
+  // Leave the temporary browsing mode if the compact projection no longer fits.
+  useEffect(() => {
+    if (!compact) return
+    const viewport = matchMedia(compactViewport)
+    const restore = () => { if (!viewport.matches) setCompact(false) }
+    restore()
+    viewport.addEventListener('change', restore)
+    return () => viewport.removeEventListener('change', restore)
+  }, [compact])
   const dragged = useRef(false)
   const firstDrag = useRef(false)
   const [raised, setRaised] = useState(() => {
@@ -77,7 +87,7 @@ export function useView(panorama = false, resizeFilm = false) {
       },
       onDoubleClick() {
         if (firstDrag.current || dragged.current) return
-        if (resizeFilm && matchMedia('(min-width: 760px) and (min-height: 650px)').matches) {
+        if (resizeFilm && matchMedia(compactViewport).matches) {
           setCompact(value => !value)
         } else center()
       },

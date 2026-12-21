@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CueSheet } from '../../contracts/types'
 import { YouTubeComment } from './YouTubeComment'
 import { localTrack } from './avatars/subtitles'
@@ -24,7 +24,8 @@ function Icon({ name }: { name: keyof typeof paths }) {
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>
 }
 
-export function WatchBar({ animal, film, title, signoffVenue, ask, close, hasTrack, setTrack }: {
+export function WatchBar({ animal, film, title, signoffVenue, compact, ask, close, hasTrack, setTrack }: {
+  compact: boolean
   signoffVenue?: string
   title?: string
   animal: string | null
@@ -47,7 +48,8 @@ export function WatchBar({ animal, film, title, signoffVenue, ask, close, hasTra
   const [commenting, comment] = useState(false)
   const commentButton = useRef<HTMLButtonElement>(null)
   const youtube = /^yt:[a-zA-Z0-9_-]{11}$/.test(film)
-  useEffect(() => { comment(false) }, [film])
+  // Only entering compact mode dismisses the drawer. It can be opened again while watching.
+  useLayoutEffect(() => { if (compact) comment(false) }, [compact])
   function closeComment() {
     comment(false)
     commentButton.current?.focus({ preventScroll: true })

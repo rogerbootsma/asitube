@@ -26,6 +26,7 @@ export function Screen({
   playNext,
   onCloseScreen,
   onPauseChange,
+  onCompactChange,
   renderControls,
 }: {
   playback?: Ref<Playback>
@@ -40,6 +41,7 @@ export function Screen({
   playNext?: string
   onCloseScreen?: () => void
   onPauseChange: (paused: boolean) => void
+  onCompactChange: (compact: boolean) => void
   renderControls?: (state: {
     open: boolean
     consent: boolean
@@ -258,6 +260,7 @@ export function Screen({
           featured={featured}
           initialVenue={venue}
           onVenue={setVenue}
+          onCompactChange={onCompactChange}
           initialVideoKey={key}
           onSelect={(k) => {
             if (k !== key && featured.films.some((f) => f.video_key === k)) {
