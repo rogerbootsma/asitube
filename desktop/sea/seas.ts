@@ -6,6 +6,12 @@ import type {HybridOcean} from './study'
 const lighting=`
 uniform float rolling;
 uniform vec4 sea; // depth, overcast, caustic power, glint strength
+uniform vec4 settingSun; // world direction and angular radius, zero radius disables
+float solarDistance(vec3 ray){
+  vec3 offset=ray-settingSun.xyz;
+  offset.y*=1.14; // slight vertical compression at the horizon
+  return length(offset)/settingSun.w;
+}
 float night(){return 1.-smoothstep(-.30,-.016,sun.y);}
 float weight(){
   return sea.w<0.?0.:max(max(smoothstep(.06,.3,sun.y),night()),sea.y);
@@ -52,6 +58,39 @@ const response=`
 // Use the resolved crest and its intermediate slope for transmitted
 // colour. The full normal determines the narrow sky reflection.
 float wSea=weight();
+if(settingSun.w>0.){
+ // A ripple catches the whole disc, but cannot reflect its submerged half.
+ vec3 normal=normalize(N-N.y*vec3(seaSlope.x,0.,seaSlope.y));
+ vec3 ray=reflect(-V,normal);
+ float path=(1.-smoothstep(.65,1.25,solarDistance(ray)))*smoothstep(-.01,.018,ray.y);
+ col+=vec3(6.,.32,.055)*path*(.19+.81*roughF);
+ col.g*=1.-.52*smoothstep(.15,2.,col.r);
+ // At grazing angles unfiltered sky reflection used to replace the entire
+ // wave field. Carry the swell shading and broken glints to the skyline.
+ if(dist>12.){
+   float redPath=length(direction-settingSun.xz)/settingSun.w;
+   float solar=exp(-.61*redPath*redPath);
+   float lift=smoothstep(-.45,1.05,world.y);
+   float haze=smoothstep(38.,240.,dist);
+   // Broken streaks of reflected sky on the exposed shoulders. Let long
+   // crests survive after the fine ripples fall below pixel resolution.
+   vec2 along=vec2(dot(rest,across(wind)),dot(rest,wind));
+   vec4 ripples=cloud(along*vec2(.34,1.36)-vec2(.08,1.95)*waterTime);
+   float textureGain=1.-smoothstep(.65,3.8,footprint);
+   float tilt=ray.y+.21*(ripples.r-.5)*textureGain;
+   float shoulder=exp(-10.*abs(tilt-.04));
+   float spark=exp(-34.*abs(tilt-.045));
+   float film=.24+.76*shoulder;
+   vec3 farSea=vec3(.031,.018,.036)+vec3(.29,.103,.112)*film*lift;
+   farSea+=vec3(.32,.048,.026)*shoulder;
+   farSea+=vec3(.85,.082,.022)*solar*(.23+.77*lift)*film;
+   farSea+=vec3(4.3,.5,.054)*solar*(.56*shoulder+spark)*(.32+.68*lift);
+   farSea+=vec3(2.8,.46,.085)*path;
+   vec3 bank=vec3(.19,.072,.097)+vec3(2.8,.18,.045)*solar;
+   col=mix(col,mix(farSea,bank,haze*.58),smoothstep(12.,43.,dist));
+   horizon=mix(col,bank,haze);
+ }
+}
 if(wSea>0.){
  float nightMix=night(),storm=sea.y,clear=1.-storm;
  vec3 L=lamp(),bent=reflect(-V,N);
@@ -230,21 +269,55 @@ vec3 cloudSky(vec3 d,vec3 sky){
 }
 `
 
-export function installWater(ocean:HybridOcean){
+export function installWater(ocean:HybridOcean,settingSun=new T.Vector4(0,0,0,0)){
  const sea=new T.Vector4(1,0,1,-1)
  const [surface,sky]=ocean.object.children as T.Mesh<T.BufferGeometry,T.ShaderMaterial>[]
  const a=surface.material,b=sky.material
  a.uniforms.sea=b.uniforms.sea={value:sea}
+ a.uniforms.settingSun=b.uniforms.settingSun={value:settingSun}
  b.uniforms.waterTime=a.uniforms.waterTime
  const insert=(s:string,key:string,v:string)=>{
    if(s.split(key).length!==2)throw Error('Missing sea anchor '+key)
    return s.replace(key,()=>v)
  }
+ // A crossed train of deep-water swells carries the silhouette past the
+ // short-wave cutoff. The transition begins beyond all boat positions.
+ const surfacePoint='world=vec3(rest.x,0.,rest.y)+displacement;'
+ a.vertexShader='uniform vec4 settingSun;\ncentroid out vec2 seaSlope;\n'+insert(a.vertexShader,surfacePoint,`
+   seaSlope=vec2(0.);
+   if(settingSun.w>0. && distance>17. && distance<320.){
+     vec2 q=vec2(dot(rest,wind),dot(rest,across(wind)));
+     vec3 kx=vec3(.118,.15,.25),kz=vec3(-.053,.091,-.125);
+     vec3 k=vec3(.129,.175,.28);
+     vec3 phaseLong=kx*q.x+kz*q.y-sqrt(9.81*k)*waterTime;
+     vec3 resolved=1.-smoothstep(.85,2.25,k*spacing);
+     float reach=smoothstep(17.,76.,distance);
+     vec3 heights=vec3(.76,.57,.34)*resolved*reach;
+     displacement.y+=dot(heights,sin(phaseLong));
+     seaSlope=dot(heights*kx,cos(phaseLong))*wind+dot(heights*kz,cos(phaseLong))*across(wind);
+   }
+   `+surfacePoint)
+ a.fragmentShader='centroid in vec2 seaSlope;\n'+a.fragmentShader
  a.fragmentShader=insert(a.fragmentShader,'void main(){',lighting+lens+'\nvoid main(){')
  a.fragmentShader=insert(a.fragmentShader,'float rim=(1.-smoothstep(.00045',response+'\nfloat rim=(1.-smoothstep(.00045')
  b.fragmentShader=insert(b.fragmentShader,'void main(){',lighting+air+'\nvoid main(){')
  b.fragmentShader=insert(b.fragmentShader,'finishColor(c+direct*(disk*180.+1.9*exp(-65.*length(d-sun))));',`
- vec3 ordinary=c+direct*(disk*180.+1.9*exp(-65.*length(d-sun)));
+ vec3 ordinary;
+ if(settingSun.w>0.){
+   // Measure the limb in view rays so the real horizon and wave crests
+   // occlude it as the camera moves. Keep a soft edge at either quality.
+   float r=solarDistance(d);
+   float aa=max(.014,.95*fwidth(r));
+   float limb=1.-smoothstep(1.-aa,1.+aa,r);
+   float altitude=d.y/settingSun.w;
+   float heat=smoothstep(-.1,1.1,altitude);
+   vec3 ember=mix(vec3(7.7,.052,.11),vec3(14.5,.87,.13),heat);
+   ember*=1.-.11*pow(min(1.,r),6.);
+   vec3 halo=vec3(2.4,.067,.019)*(.76*exp(-1.2*r*r)+.46*exp(-9.*abs(r-1.)));
+   // Thin sea haze softens the lowest sliver and merges it with the reflection.
+   float haze=.31*exp(-10.*max(0.,altitude));
+   ordinary=mix(c+halo,ember,limb*(1.-haze));
+ }else ordinary=c+direct*(disk*180.+1.9*exp(-65.*length(d-sun)));
  float gap=length(d-lamp());
  vec3 beam=mix(vec3(6.,5.,4.),vec3(.59,.79,1.),night());
  vec3 clouds=vault(d)+beam*pow(1.-sea.y,3.)*(exp(-44.*gap)+5.*(1.-smoothstep(.006,.0075,gap)));

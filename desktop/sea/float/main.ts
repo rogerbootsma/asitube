@@ -22,7 +22,8 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
  host.append(root);root.append(canvas)
  canvas.tabIndex=0;canvas.setAttribute('aria-label','Open ocean. Drag or use arrow keys to look around. Home resets the view.')
  Object.assign(canvas.style,{width:'100%',height:'100%',touchAction:'none',cursor:'grab',pointerEvents:'auto',display:'block'})
- const ocean=new HybridOcean({rollingSea:true}),sea=installWater(ocean)
+ const settingSun=new T.Vector4(0,0,0,0)
+ const ocean=new HybridOcean({rollingSea:true}),sea=installWater(ocean,settingSun)
  const mesh=ocean.object.children[0] as T.Mesh<T.BufferGeometry,T.ShaderMaterial>
  const mat=mesh.material,u=mat.uniforms
  const sky=(ocean.object.children[1] as T.Mesh<T.BufferGeometry,T.ShaderMaterial>).material
@@ -68,6 +69,8 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
    return {g,body,sim:new Raft()}
  })
  let frameCount=0,alive=true,elapsed=0,stamp=0,req=0,yaw=0,tilt=0,zoom=0,paused=false,first=true
+ const sunsetDuration=90
+ let sunsetAge=0
  let approach=0,framing=options.watching?1:0
  let calmMix=0,lift=options.raised?1:0
  let lastYaw=NaN,lastTilt=NaN,lastFov=NaN,lastHeight=0
@@ -110,6 +113,7 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
  options.onPresets?.(Object.entries(all).map(([id,[label]])=>[id,label]))
  function change(reset=false){
    if(reset){
+     sunsetAge=0
      const look=all[options.preset!]||all.lagoon
      const {eco,rollingSea,...defaults}=waterDefaults
      state={...defaults,volume:options.preset==='sunset'?0:1,cirrus:1,drift:1,depth:1,cover:0,sparkle:1,light:1,ev:preset.ev,frame:0,...look[1]}
@@ -148,6 +152,7 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
    lift=options.reduced?Number(!!options.raised):T.MathUtils.damp(lift,Number(!!options.raised),4,dt)
    // Keep the horizon just below the movie and clear its corners on narrow screens.
    const watchPitch=.36+.105*lift+.075*T.MathUtils.smoothstep(1.75-camera.aspect,0,.55)
+     +(sea.w<0?.024:0) // leave room for the evening sun beneath the film
    const screenHeight=.916+8.7*Math.tan(watchPitch+.11)
    const cone=Math.min(1,camera.aspect*Math.tan(lens*Math.PI/360)/.92)
    wakes.begin(elapsed)
@@ -219,6 +224,14 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
    }
    camera.updateProjectionMatrix()
    const sun=u.sun.value as T.Vector3,day=T.MathUtils.smoothstep(sun.y,-.3,.15)
+   // Keep the atmospheric lighting at golden hour. Only the visible disc and
+   // its reflection sink, easing to a half sunset without looping at the end.
+   if(sea.w<0){
+     sunsetAge=options.reduced?sunsetDuration:Math.min(sunsetDuration,sunsetAge+dt)
+     const az=T.MathUtils.degToRad(state.azimuth)
+     const el=T.MathUtils.degToRad(state.sun)*.5*(1-sunsetAge/sunsetDuration)**2
+     settingSun.set(Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el),.088)
+   }else settingSun.w=0
    const weight=sea.w<0?0:Math.max(state.cover,T.MathUtils.smoothstep(sun.y,.06,.3),1-T.MathUtils.smoothstep(sun.y,-.3,-.016))
    const exp=T.MathUtils.lerp(ocean.exposureFor(camera)*2**(state.ev+1.65*T.MathUtils.smoothstep(state.sun,5,32)),2**state.ev,weight)
    renderer.toneMappingExposure=exp;ocean.setExposureHint(exp)
