@@ -98,7 +98,9 @@ export function animateFlights(nav: HTMLElement) {
       const hold = Number(c.css.getPropertyValue('--hold'))
       if (c.last > 0 && c.last < .72 && phase >= .72) cardAttention.passingSide = c.slot%2 ? 1 : -1
       c.last = phase
-      const pose = projectFlight(c.slot,phase,hold,w,h,wing,top,yaw,pitch,zoom,rows)
+      // Browse already shows a large center preview. Hold its source at its
+      // current depth. Only playback needs to enlarge a card in the side aisle.
+      const pose = projectFlight(c.slot,phase,browse ? 0 : hold,w,h,wing,top,yaw,pitch,zoom,rows)
       if (pose && browse && phase < 1 && pose.fade>.3) {
         const target = c.target
         target.key = c.tile.dataset.video!

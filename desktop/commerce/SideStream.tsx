@@ -149,7 +149,13 @@ export default function SideStream({ renderHeader, films, all, toggleGroup, star
       if (e.target instanceof Element && !stage.current?.contains(e.target) && !e.target.closest('[data-slot]')) clear()
     }
     const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') clear()
+      if (e.key !== 'Escape') return
+      // Escape can make a mouse-clicked card :focus-visible, keeping its
+      // animation paused even after the pointer has left the card.
+      if (document.activeElement?.closest('.filmPass[data-slot]')) {
+        stage.current?.focus({preventScroll:true})
+      }
+      clear()
     }
     document.addEventListener('pointerdown', outside)
     document.addEventListener('keydown', escape)
