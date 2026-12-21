@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CueSheet } from '../../contracts/types'
-import { YouTubeComment } from './YouTubeComment'
+import { YouTubeComment, type DrawerState } from './YouTubeComment'
 import { localTrack } from './avatars/subtitles'
 
 type Recognition = {
@@ -45,13 +45,16 @@ export function WatchBar({ animal, film, title, signoffVenue, compact, ask, clos
   const [listening, listen] = useState(false)
   const revision = useRef(0)
   const name = animal && animal[0].toUpperCase() + animal.slice(1)
-  const [commenting, comment] = useState(false)
+  const [drawer, setDrawer] = useState<DrawerState>('closed')
+  const commenting = drawer === 'open'
   const commentButton = useRef<HTMLButtonElement>(null)
   const youtube = /^yt:[a-zA-Z0-9_-]{11}$/.test(film)
-  // Only entering compact mode dismisses the drawer. It can be opened again while watching.
-  useLayoutEffect(() => { if (compact) comment(false) }, [compact])
+  // WatchBar is keyed by film. Only undo an automatic dismissal, never a manual one.
+  useLayoutEffect(() => {
+    setDrawer(previous => previous === 'closed' ? previous : compact ? 'stowed' : 'open')
+  }, [compact])
   function closeComment() {
-    comment(false)
+    setDrawer('closed')
     commentButton.current?.focus({ preventScroll: true })
   }
   function stop() {
@@ -80,7 +83,7 @@ export function WatchBar({ animal, film, title, signoffVenue, compact, ask, clos
   }, [])
   useEffect(() => { if (open) input.current?.focus({ preventScroll: true }) }, [open])
   function collapse() {
-    comment(false)
+    setDrawer('closed')
     stop()
     notify('')
     expand(false)
@@ -92,7 +95,7 @@ export function WatchBar({ animal, film, title, signoffVenue, compact, ask, clos
     edit('')
   }
   function dictate() {
-    comment(false)
+    setDrawer('closed')
     if (mic.current) return stop()
     expand(true)
     notify('')
@@ -146,10 +149,11 @@ export function WatchBar({ animal, film, title, signoffVenue, compact, ask, clos
       </>}
       {youtube && <button ref={commentButton} type="button" className="commentTrigger" aria-expanded={commenting}
         title={commenting ? 'Close comments' : 'Open comments'} aria-label="Comments"
-        onClick={() => { collapse(); comment(!commenting) }}>
+        onClick={() => { collapse(); if (!commenting) setDrawer('open') }}>
         <Icon name="comment" /><span>Comments</span>
       </button>}
-      <YouTubeComment key={film} film={film} title={title} venue={signoffVenue} open={commenting} close={closeComment} />
+      <YouTubeComment key={film} film={film} title={title} venue={signoffVenue}
+        drawer={drawer} close={closeComment} />
       <button type="button" aria-label="Dismiss reaction bar" title="Hide until restored in Driver"
         onClick={close}><Icon name="close" /></button>
       {open && animal && (

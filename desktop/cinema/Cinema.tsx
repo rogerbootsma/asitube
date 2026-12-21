@@ -26,6 +26,7 @@ type Renderer = ReturnType<typeof import('./renderer').start>
 export default function Cinema(input: CinemaProps & {
   screenPalette?: Float32Array
   gathered?: boolean
+  playStart: number
   onVenue: (venue: Venue) => void
   onCompactChange: (compact: boolean) => void
 }) {
@@ -114,7 +115,7 @@ export default function Cinema(input: CinemaProps & {
   const [wide, setWide] = useState(false)
   const filmSelected = !!props.children
   const compact = view.compact && !wide
-  useLayoutEffect(() => { view.setCompact(false) }, [filmSelected, props.initialVideoKey, venue])
+  useLayoutEffect(() => { view.setCompact(false) }, [filmSelected, props.initialVideoKey, venue, input.playStart])
   useLayoutEffect(() => {
     if (!compact) return
     input.onCompactChange(true)

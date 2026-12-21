@@ -148,13 +148,14 @@ function Discussion({ account, video, expired, state, report }: {
   </section>
 }
 
-type Props = { film: string, title?: string, venue?: string, open: boolean, close: () => void }
-export function YouTubeComment({ film, title, venue, open, close }: Props) {
-  if (!open || !/^yt:[a-zA-Z0-9_-]{11}$/.test(film)) return null
-  return <Composer key={film} film={film} title={title} venue={venue} close={close} />
+export type DrawerState = 'closed' | 'open' | 'stowed'
+type Props = { film: string, title?: string, venue?: string, drawer: DrawerState, close: () => void }
+export function YouTubeComment(props: Props) {
+  if (props.drawer === 'closed' || !/^yt:[a-zA-Z0-9_-]{11}$/.test(props.film)) return null
+  return <Composer key={props.film} {...props} />
 }
 
-function Composer({ film, title, venue, close }: Omit<Props, 'open'>) {
+function Composer({ film, title, venue, drawer, close }: Props) {
   const [draft, setDraft] = useState<Draft>(() => drafts.get(film) ?? { value: '' })
   const [account, connect] = useState<Account | undefined>(currentSession)
   const [busy, setBusy] = useState(false)
@@ -319,6 +320,9 @@ function Composer({ film, title, venue, close }: Omit<Props, 'open'>) {
     } catch { finish(task, '') }
   }
 
+  // Keep the draft and sign-off mounted, but remove the drawer and discussion
+  // from the scene. Restoring it should not steal focus from the player.
+  if (drawer === 'stowed') return null
   return <form className="ytComment" aria-label="YouTube comment" onSubmit={e => e.preventDefault()}
     onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation() }}>
     <div><strong>YouTube comments</strong><button type="button" onClick={close}>Close</button></div>

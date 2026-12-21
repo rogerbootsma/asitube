@@ -65,6 +65,7 @@ export function Screen({
   const [venue, setVenue] = useState<Venue>(initialVenue)
   // Hold the group together during a pause, seek or buffering event.
   const [gathered, gather] = useState(false)
+  const [playStart, setPlayStart] = useState(0)
   const [poster, showPoster] = useState(false)
   useEffect(() => {
     const follow = (event?: HashChangeEvent) => {
@@ -161,12 +162,15 @@ export function Screen({
     frame.allow='autoplay; fullscreen; picture-in-picture; encrypted-media'
     frame.src='/player.html'
     let id=initialId, ms=0, state=-1
+    // The host sends a sample every 100 ms. Only a new film or a real pause
+    // arms the next Play. Buffering alone must never expand a compact film.
+    let awaitingPlay=true
     const send=()=>frame.contentWindow?.postMessage({film:id,play:permission?.play===true},location.origin)
     const timeout=setTimeout(()=>fail(true),18000)
     const player:Player={
       getCurrentTime:()=>ms/1000,
       getPlayerState:()=>state,
-      loadVideoById(next){id=next;ms=0;state=-1;gather(false);menus?.(state);send()},
+      loadVideoById(next){id=next;ms=0;state=-1;awaitingPlay=true;gather(false);menus?.(state);send()},
       destroy:()=>frame.remove()
     }
     function listen(e:MessageEvent){
@@ -179,7 +183,12 @@ export function Screen({
       if(Number.isFinite(data.ms)){
         ms=data.ms
         state=data.state ?? (data.playing ? 1 : 2)
-        if(state===1)gather(true)
+        if(state===2)awaitingPlay=true
+        if(state===1){
+          if(awaitingPlay)setPlayStart(n=>n+1)
+          awaitingPlay=false
+          gather(true)
+        }
         if(state===0)gather(false)
         menus?.(state)
       }
@@ -256,6 +265,7 @@ export function Screen({
       {open ? (
         <Cinema
           gathered={consent && !failed && gathered}
+          playStart={playStart}
           screenPalette={screenPalette}
           featured={featured}
           initialVenue={venue}
