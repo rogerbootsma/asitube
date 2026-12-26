@@ -11,7 +11,22 @@
 .stationCredits {font-size:14px;line-height:1.55;overflow-wrap:anywhere; padding:12px 0}
 .stationCredits summary,.stationCredits a{color:#bcffe8;cursor:pointer}
 #root .watch[data-room=drive-in] .asi-cinema[data-venue=station]{
-  & .asi-view{bottom:var(--foot)}
+  &[data-wide=false]{
+    margin-top:0;
+    & .asi-stage{--view-height:100dvh}
+    & .asi-view, & .asi-stage:has(canvas) .asi-dock .asi-screen:has(.player){bottom:0}
+    & .asi-screen:has(.player) .player[data-corner]:not([data-hidden]){top:calc(var(--controls) + 10px)!important}
+    & .stationNotice{bottom:10px}
+    & .player .embed:not(.post,.previewPrint){
+      min-height:0;
+      overflow:hidden auto;
+      scrollbar-width:none;
+      overflow-anchor:none;
+      overscroll-behavior:contain;
+      &::after{content:"";display:block;height:8192px}
+      & iframe{position:sticky;top:0}
+    }
+  }
   & .asi-stage{background:#060d1b}
   /* Consent must remain legible even when a distant screen is only 200px wide.
      The same element takes its wall transform once playback is accepted. */
@@ -23,6 +38,20 @@
     transform:translate(-50%,-50%)!important;
     border-radius:18px;
     & p{font-size:clamp(14px,1.15vw,18px);max-width:29em}
+  }
+}
+
+/* Reveal only the requested edge. Keep open panels and keyboard focus usable. */
+#root .watch[data-room=drive-in][data-cinema-full]:has(.asi-cinema[data-venue=station]) {
+  & > .watchStrip {background:linear-gradient(#050917c9,transparent)}
+  @media (prefers-reduced-motion:no-preference) {
+    & :is(.watchStrip,.asi-tools,.asi-expand,.asi-center,.stopLight){transition:opacity .32s ease}
+  }
+  &:not([data-cinema-edge=top]):not(:has(.watchStrip :focus-visible,.filmLabel [role=alert],.rimPanel:popover-open)) > .watchStrip,
+  &:not([data-cinema-edge=bottom]):not(:has(.asi-panel:not([hidden]),.asi-tools :focus-visible,.asi-center:focus-visible,.asi-expand:focus-visible,.stopLight:focus-visible))
+    :is(.asi-tools,.asi-expand,.asi-center,.stopLight) {
+    opacity:0;
+    &, & * {pointer-events:none!important}
   }
 }
 

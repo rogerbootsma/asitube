@@ -1002,7 +1002,7 @@ body:has(.watch:not([data-room="browse"]),[aria-label="Film preview"],dialog[ope
       transition: opacity .5s ease-in-out;
     }
   }
-  &[data-film-playing]:not([data-show-menus]):not(:has(
+  &[data-film-playing]:not([data-cinema-full]):not([data-show-menus]):not(:has(
     .asi-panel:not([hidden]), .watchBar form, .watchBar [aria-pressed=true],
     .classicHost:active, .asi-screen .player[data-corner],
     .rimPanel:popover-open, .filmLabel [role=alert],

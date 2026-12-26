@@ -640,7 +640,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
       } as React.CSSProperties : undefined}>
       <div className="asi-stage">
         <div className="asi-view">
-          {station ? <Station key={mode} eco={mode==='ECO'||mode==='AUTO'&&autoEco()} {...orbit.settings} watching={filmSelected} wide={wide} still={still} state={props.filmState}
+          {station ? <Station key={mode} consent={props.consent} eco={mode==='ECO'||mode==='AUTO'&&autoEco()} {...orbit.settings} watching={filmSelected} wide={wide} still={still} state={props.filmState}
             live={croppedVideo} palette={edges?.zones ?? input.screenPalette} onLeave={() => setVenue(previousStation.current)}
             onLoss={() => { stationFailed(true); setVenue(previousStation.current) }} />
             : classic ? <Classic key={mode} {...controls.settings}

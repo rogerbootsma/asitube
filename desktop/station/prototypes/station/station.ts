@@ -194,9 +194,10 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   function center(){
     letGo()
     if(player && framing.centered && (view.kind==='back'||view.kind==='sit'&&view.seat<cinemaSeats)){
-      framing.playback();redraw();return
+      framing.focus();redraw();return
     }
     go(player&&view.kind==='sit'&&view.seat<cinemaSeats?'sit':'back')
+    if(player)framing.focus()
   }
   let veil=0
   // Free looking: after a click the view follows the mouse, until the next click.
@@ -277,6 +278,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   }
 
   let zone=0,wings=1,alive=false
+  let insetTop=0,insetBottom=0,framed:HTMLElement|null=null
   function frame(t:number){
     raf=0
     // Never draw with a shader that the driver is still preparing: that blocks the
@@ -296,11 +298,22 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     if(trip<1){
       trip=Math.min(1,trip+elapsed/1.5);const e=trip*trip*trip*(trip*(trip*6-15)+10);camera.position.copy(fromEye).lerp(eye,e);camera.quaternion.copy(fromTurn).slerp(turn,e);fov=fromFov+(view.fov-fromFov)*e
     }else{camera.position.copy(eye);camera.quaternion.copy(turn);fov=view.fov}
+    if(player!==framed||w!==canvas.clientWidth||h!==canvas.clientHeight){
+      framed=player
+      const watch=player?.closest?.('.watch')
+      insetTop=watch?.querySelector<HTMLElement>('.watchStrip')?.offsetHeight??0
+      insetBottom=watch?.querySelector<HTMLElement>('.asi-dock')?.offsetHeight??0
+    }
     if(w!==canvas.clientWidth||h!==canvas.clientHeight){
       w=canvas.clientWidth;h=canvas.clientHeight
       renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(8400000/(w*h)))*steps[level][2]);renderer.setSize(w,h,false);jumped=true
     }
-    camera.aspect=w/h;camera.fov=Math.min(108,T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(fov/2))*Math.max(1,1.45/camera.aspect))));camera.updateProjectionMatrix()
+    // Extend the frustum through the menu margins. Both the wall and the
+    // iframe use this projection, which stays fixed when either menu fades.
+    const safeHeight=Math.max(h*.5,h-insetTop-insetBottom)
+    camera.aspect=w/safeHeight
+    camera.fov=Math.min(108,T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(fov/2))*Math.max(1,1.45/camera.aspect))))
+    camera.setViewOffset(w,safeHeight,0,-insetTop,w,h)
     const dolly=trip>=1 && (view.kind==='back'||view.kind==='sit'&&view.seat<cinemaSeats) && framing.apply(camera,!!player&&playing,elapsed,reduce)
     camera.updateMatrixWorld()
     // ---- light
@@ -422,7 +435,8 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   }
   canvas.addEventListener('wheel',e=>{
     if(e.ctrlKey||e.metaKey)return
-    e.preventDefault();zoom(Math.exp(e.deltaY*(view.kind==='outside'?.0011:.0009)))
+    const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1)
+    e.preventDefault();zoom(Math.exp(clamp(pixels*(view.kind==='outside'?.0011:.0009),-.15,.15)))
   },{passive:false,signal})
   canvas.ondblclick=()=>{if(view.kind==='outside')go(view.kind)}
   const press=(k:string,on:boolean)=>{if(on){keys.add(k);redraw()}else keys.delete(k)}

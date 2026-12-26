@@ -1,5 +1,6 @@
 import {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {loadStation, leaveStation, watchStation, stationBytes} from './stationAssets'
+import {fullscreenMenus} from './fullscreenMenus'
 import {credits} from './StationCredits'
 import {roomAmbience} from './thumbnailGlow'
 
@@ -75,7 +76,7 @@ export function useStationControls(watching:boolean){
   }
 }
 type Props=ReturnType<typeof useStationControls>['settings'] & {
-  eco:boolean; state:number; watching:boolean; wide:boolean; still:boolean; live:{current:HTMLVideoElement|null}
+  eco:boolean; state:number; consent:boolean; watching:boolean; wide:boolean; still:boolean; live:{current:HTMLVideoElement|null}
   palette?:Float32Array; onLeave:()=>void; onLoss:()=>void
 }
 export function Station(props:Props){
@@ -86,6 +87,27 @@ export function Station(props:Props){
   const [phase,set]=useState('loading')
   const sync=useRef(()=>{})
   useLayoutEffect(()=>{latest.current=props;sync.current()})
+  useLayoutEffect(()=>{
+    const watch=canvas.current?.closest<HTMLElement>('.watch')
+    if(watch && phase==='ready' && props.watching && !props.wide)return fullscreenMenus(watch)
+  },[phase,props.watching,props.wide])
+  useLayoutEffect(()=>{
+    if(phase!=='ready'||!props.watching||props.wide||!props.consent)return
+    const embed=canvas.current?.closest('.asi-stage')?.querySelector<HTMLElement>('.player .embed:not(.post,.previewPrint)')
+    if(!embed)return
+    // Keep the provider stationary. Unused wheel scroll chains to its parent,
+    // leaving clicks, keyboard controls and scrollable player panels intact.
+    const middle=4096
+    embed.scrollTop=middle
+    const scroll=()=>{
+      const delta=embed.scrollTop-middle
+      if(!delta)return
+      embed.scrollTop=middle
+      props.scene.current?.zoom(Math.exp(Math.max(-.15,Math.min(.15,delta*.0009))))
+    }
+    embed.addEventListener('scroll',scroll)
+    return ()=>{embed.removeEventListener('scroll',scroll);embed.scrollTop=0}
+  },[phase,props.watching,props.consent,props.wide,props.scene])
   useEffect(()=>{
     if(!attempt)return
     const node=canvas.current!, stage=node.closest('.asi-stage')!

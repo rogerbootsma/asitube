@@ -10,7 +10,7 @@ import * as T from 'three'
 import {FilmView} from './filmView'
 import {front,screen,seats,cinemaSeats,places} from './plan'
 export {screen,seats}
-export function sample(w:number,h:number,id:number,elapsed=0){
+export function sample(w:number,h:number,id:number,elapsed=0,insetTop=0,insetBottom=0){
 const playing=elapsed>0
 const canvas={clientWidth:w,clientHeight:h}
 const camera=new T.PerspectiveCamera(60,w/h,.05,400)
@@ -23,7 +23,7 @@ piece('  let player:HTMLElement','  // ---- drawing')+`
 player={hasAttribute(){return false},toggleAttribute(){},style:{}}
 if(id<0)go('back',undefined,true);else go('sit',id,true)
 camera.position.copy(eye);camera.quaternion.copy(turn);fov=view.fov
-`+piece('    camera.aspect=w/h;', '    // ---- light')+`
+`+piece('    const safeHeight=', '    // ---- light')+`
 placePlayer()
 return {camera,css:player.style.transform,covered,view}
 }`
@@ -57,6 +57,23 @@ for(const [w,h] of [[1366,768],[1920,1080],[2560,1249]]){
       if(i===17){
         const p=new Vector3(screen.half,screen.y+screen.high,screen.z).project(camera)
         assert(Math.abs(Math.max(p.x,p.y)-.93)<1e-6)
+      }
+    }
+  }
+  // A full canvas continues through both controls. Leave the projected movie
+  // inside the usable rectangle even if both toolbars were visible.
+  const top=64,bottom=Math.max(72,Math.round(h*.09))
+  for(let id=-1;id<seats.length;id++){
+    if([17,18].includes(id))continue
+    for(let i=0;i<=17;i++){
+      const {css,camera,covered}=sample(w,h,id,i*.05,top,bottom)
+      assert(!covered)
+      const m=new Matrix4().fromArray(css.slice(9,-1).split(',').map(Number))
+      for(const x of [0,1])for(const y of [0,1]){
+        const actual=new Vector3(x*1920,y*1080,0).applyMatrix4(m)
+        const p=new Vector3(screen.x+(2*x-1)*screen.half,screen.y+(1-2*y)*screen.high,screen.z).project(camera)
+        assert(actual.y>=top-.01 && actual.y<=h-bottom+.01)
+        max=Math.max(max,Math.hypot((p.x+1)*w/2-actual.x,(1-p.y)*h/2-actual.y));count++
       }
     }
   }

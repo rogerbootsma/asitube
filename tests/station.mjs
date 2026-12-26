@@ -16,7 +16,7 @@ else{
     page.on('request',req=>requests.push(req.url().replace(base,'')))
     page.on('response',res=>{if(res.status()>=400)console.log(res.status(),res.url())})
     page.setDefaultTimeout(28000)
-    if(['journey','lite','fixtures','matrix'].includes(target))await (await import('./station-host.mjs')).testHost(page,target,requests)
+    if(['journey','lite','fixtures','matrix','edges'].includes(target))await (await import('./station-host.mjs')).testHost(page,target,requests)
     if(target==='station'){
       await page.addInitScript(()=>{Object.defineProperty(navigator,'hardwareConcurrency',{value:16});Object.defineProperty(navigator,'deviceMemory',{value:8})})
       await page.goto(base+'/station/',{waitUntil:'domcontentloaded'})

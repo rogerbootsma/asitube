@@ -25,15 +25,18 @@ export class FilmView {
   look(){this.exploring=true;this.manual=null}
   zoom(k:number){
     if(this.exploring)return false
-    this.manual=T.MathUtils.clamp((this.manual??this.progress)-Math.log(k)*1.25,0,1.04)
+    this.manual=T.MathUtils.clamp((this.manual??this.progress)-Math.log(k)*1.65,0,1.05)
     return true
   }
   get centered(){return !this.exploring}
+  focus(){this.manual=1}
   playback(){this.manual=null}
 
   apply(camera:T.PerspectiveCamera,playing:boolean,elapsed:number,reduce:boolean){
     const goal=this.manual??(playing&&!this.exploring?1:0)
-    const p=this.progress=reduce?goal:T.MathUtils.clamp(goal,this.progress-elapsed/.58,this.progress+elapsed/.85)
+    const speed=this.manual!==null?.36:goal?.85:.58
+    const step=elapsed/speed
+    const p=this.progress=reduce?goal:T.MathUtils.clamp(goal,this.progress-step,this.progress+step)
     if(!p)return goal!==p
     const u=Math.min(1,p),t=u*u*(3-2*u)
     const distance=Math.max(screen.half/camera.aspect,screen.high)/(.93*Math.tan(camera.fov*Math.PI/360))

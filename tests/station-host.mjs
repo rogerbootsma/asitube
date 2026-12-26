@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {writeFileSync} from 'node:fs'
-const root='http://127.0.0.1:4220'
+const root='http://127.0.0.1:'+(process.env.ASITUBE_PREVIEW_PORT||4220)
 const film='o8ntbC9vnKM'
 const station='/station/?film='+film
 const mock=`
@@ -11,6 +11,8 @@ export function createStation(canvas,o){
     film:{glow(){},mirror(){}},playing(value){window.playState=value},calm(){},moment(m){window.time=m},
     start(){if(!me.first){me.first=true;o.onFirst()}},stop(){},
     async creatures(v){window.withGuests=v;if(v&&window.blockCast)throw Error('test')},
+    zoom(factor){(window.zoomSteps??=[]).push(factor)},
+    center(){window.centered=true},
     go(kind,id){window.place=kind;me.el?.toggleAttribute('data-corner',kind==='outside');o.onView(kind,0)},
     sit(n){o.onView('sit',n);window.chair=n},
     dispose(){me.player(null);window.closedRooms=(window.closedRooms||0)+1},
@@ -53,6 +55,75 @@ export async function testHost(page,target,requests){
     onmessage=e=>{if(e.data.film){window.current=e.data.film;change(e.data.play?1:2)}}
     parent.postMessage({init:true},location.origin)
   </script>`}))
+  if(target==='edges'){
+    // A second frame on another origin, with its own native click target.
+    const filmURL='http://localhost:4196/mock-film'
+    await page.route(filmURL,r=>r.fulfill({contentType:'text/html',body:'<button style="position:fixed;inset:0" onclick="window.clicked=true">Mock film</button>'}))
+    await page.route('**/player.html',r=>r.fulfill({contentType:'text/html',body:`<style>body{margin:0;overflow:hidden}iframe{display:block;width:100vw;height:100vh;border:0}</style><iframe src="${filmURL}"></iframe><script>
+      window.change=state=>parent.postMessage({id:window.current,ms:1200,state,ready:true},location.origin)
+      onmessage=e=>{if(e.data.film){window.current=e.data.film;change(2)}}
+      parent.postMessage({init:true},location.origin)
+    </script>`}))
+    await page.goto(root+station)
+    await ready()
+    await press('Load YouTube')
+    const embed=page.locator('.embed > iframe')
+    const frame=await embed.elementHandle()
+    const host=await frame.contentFrame()
+    await host.waitForFunction(()=>window.current)
+    const filmFrame=page.frameLocator('.embed > iframe').frameLocator('iframe').getByRole('button')
+    await filmFrame.waitFor()
+    const rect=await embed.boundingBox()
+    const x=rect.x+rect.width/2,y=rect.y+rect.height/2
+    const bars=async(top,bottom)=>{
+      const result=await page.evaluate(()=>['.watchStrip','.classicCenter','.asi-tools','.asi-expand'].map(s=>+getComputedStyle(document.querySelector(s)).opacity))
+      console.log('menus',result)
+      assert.deepEqual(result,[top,bottom,bottom,bottom])
+    }
+    const bounds=()=>page.evaluate(()=>['.stationHost canvas','.asi-screen'].map(s=>{
+      const r=document.querySelector(s).getBoundingClientRect()
+      return [r.left,r.top,r.right-innerWidth,r.bottom-innerHeight]
+    }))
+    console.log('edge offsets',await bounds())
+    assert.deepEqual(await bounds(),[[0,0,0,0],[0,0,0,0]])
+    await page.mouse.click(x,y)
+    assert(await filmFrame.evaluate(()=>window.clicked))
+    await page.waitForTimeout(500)
+    await bars(0,0)
+    await page.mouse.wheel(0,220)
+    await page.waitForFunction(()=>window.zoomSteps?.some(k=>k>1),null,{timeout:1800})
+    await page.mouse.wheel(0,-220)
+    await page.waitForFunction(()=>window.zoomSteps.some(k=>k<1),null,{timeout:1800})
+    console.log('nested frame zoom',await page.evaluate(()=>window.zoomSteps))
+    const after=await embed.boundingBox()
+    assert(Math.abs(rect.y-after.y)<1)
+    await page.mouse.move(900,12)
+    await page.waitForTimeout(400)
+    await bars(0,0)
+    await page.waitForTimeout(1040)
+    await bars(1,0)
+    await press('Enter fullscreen')
+    await page.waitForFunction(()=>!!document.fullscreenElement)
+    await host.evaluate(()=>window.change(1))
+    const size=await page.evaluate(()=>[innerWidth,innerHeight])
+    await page.mouse.move(1100,size[1]-8)
+    await page.waitForTimeout(1460)
+    await bars(0,1)
+    assert.deepEqual(await bounds(),[[0,0,0,0],[0,0,0,0]])
+    await press('Center on video')
+    assert(await page.evaluate(()=>window.centered))
+    await press('View')
+    await page.mouse.move(740,370)
+    await page.waitForTimeout(430)
+    await bars(0,1)
+    await press('View')
+    await page.mouse.move(40,400)
+    await page.waitForTimeout(450)
+    await bars(0,0)
+    assert(await frame.evaluate(e=>e.isConnected&&e===document.querySelector('.embed > iframe')))
+    console.log('PASS station edges, paused and playing, panel, nested frame clicks and scroll, stable player')
+    return
+  }
   if(target==='matrix'){
     const stub=(name,body)=>page.route('**/'+name+'.js*',r=>r.fulfill({contentType:'text/javascript',body}))
     await stub('scene','window.ASIScene={start:()=>({draw(){},dispose(){}})}')
