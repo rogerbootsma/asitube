@@ -11,7 +11,7 @@ export const POSE = 48 // texels per guest in the table of poses
 export const RIG = 256 // texels per character in the table of rigs
 // The measures of an arm, as in cast-tools/arms.py
 export const WRIST = 0.44, KNUCKLE = 0.066, FINGER = 0.14
-const vertex = `precision highp float;precision highp int;precision highp sampler2D;precision highp isampler2D;
+export const vertex = `precision highp float;precision highp int;precision highp sampler2D;precision highp isampler2D;
 in vec4 position,surface,weight,joint;in uint list;
 uniform mat4 viewMatrix,projectionMatrix;uniform sampler2D poses,rigs;uniform highp isampler2D moves;uniform vec4 crew[60];uniform int who,cell;uniform float unit;
 out vec3 world,shape,rest,local;out vec2 uv,rim;out float hollow,thin;out vec3 marks;

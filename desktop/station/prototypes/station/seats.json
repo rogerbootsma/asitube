@@ -1,0 +1,435 @@
+[
+ {
+  "kind": "chair",
+  "name": "Chair A1 left",
+  "at": [
+   -0.82,
+   -0.32999999999999996,
+   0
+  ],
+  "turn": -0.045
+ },
+ {
+  "kind": "chair",
+  "name": "Chair A2 left",
+  "at": [
+   -2.01,
+   -0.15999999999999995,
+   0
+  ],
+  "turn": -0.17
+ },
+ {
+  "kind": "chair",
+  "name": "Chair A1 right",
+  "at": [
+   0.82,
+   -0.32999999999999996,
+   0
+  ],
+  "turn": 0.045
+ },
+ {
+  "kind": "chair",
+  "name": "Chair A2 right",
+  "at": [
+   2.01,
+   -0.15999999999999995,
+   0
+  ],
+  "turn": 0.17
+ },
+ {
+  "kind": "chair",
+  "name": "Chair B1 left",
+  "at": [
+   -0.82,
+   -3.5300000000000002,
+   0.75
+  ],
+  "turn": -0.045
+ },
+ {
+  "kind": "chair",
+  "name": "Chair B2 left",
+  "at": [
+   -2.01,
+   -3.3600000000000003,
+   0.75
+  ],
+  "turn": -0.17
+ },
+ {
+  "kind": "chair",
+  "name": "Chair B1 right",
+  "at": [
+   0.82,
+   -3.5300000000000002,
+   0.75
+  ],
+  "turn": 0.045
+ },
+ {
+  "kind": "chair",
+  "name": "Chair B2 right",
+  "at": [
+   2.01,
+   -3.3600000000000003,
+   0.75
+  ],
+  "turn": 0.17
+ },
+ {
+  "kind": "chair",
+  "name": "Chair C1 left",
+  "at": [
+   -1.14,
+   -6.95,
+   1.5
+  ],
+  "turn": -0.045
+ },
+ {
+  "kind": "chair",
+  "name": "Chair C2 left",
+  "at": [
+   -2.33,
+   -6.78,
+   1.5
+  ],
+  "turn": -0.17
+ },
+ {
+  "kind": "chair",
+  "name": "Chair C1 right",
+  "at": [
+   1.14,
+   -6.95,
+   1.5
+  ],
+  "turn": 0.045
+ },
+ {
+  "kind": "chair",
+  "name": "Chair C2 right",
+  "at": [
+   2.33,
+   -6.78,
+   1.5
+  ],
+  "turn": 0.17
+ },
+ {
+  "kind": "sack",
+  "name": "nest for two 1a",
+  "at": [
+   -1.3091918300835823,
+   1.043081139621386,
+   0.19
+  ],
+  "turn": -0.07,
+  "couple": true
+ },
+ {
+  "kind": "sack",
+  "name": "nest for two 1b",
+  "at": [
+   -0.6508081699164177,
+   0.9969188603786142,
+   0.19
+  ],
+  "turn": -0.07,
+  "couple": true
+ },
+ {
+  "kind": "sack",
+  "name": "sack for two 3a",
+  "at": [
+   0.6462605552819852,
+   1.0734362533683302,
+   0.135
+  ],
+  "turn": 0.08,
+  "couple": true
+ },
+ {
+  "kind": "sack",
+  "name": "sack for two 3b",
+  "at": [
+   1.304149681441714,
+   1.1261799513879842,
+   0.135
+  ],
+  "turn": 0.08,
+  "couple": true
+ },
+ {
+  "kind": "sack",
+  "name": "sack ivory 5",
+  "at": [
+   0.0,
+   1.86,
+   0.135
+  ],
+  "turn": 0.0,
+  "couple": false
+ },
+ {
+  "kind": "sack",
+  "name": "nest 6",
+  "at": [
+   -1.42,
+   2.1,
+   0.19
+  ],
+  "turn": -0.12,
+  "couple": false
+ },
+ {
+  "kind": "sack",
+  "name": "nest blue 7",
+  "at": [
+   1.42,
+   2.12,
+   0.19
+  ],
+  "turn": 0.12,
+  "couple": false
+ },
+ {
+  "kind": "sack",
+  "name": "sack for two 8a",
+  "at": [
+   -1.2865888357740982,
+   -1.7835818585169783,
+   0.885
+  ],
+  "turn": -0.05,
+  "couple": true
+ },
+ {
+  "kind": "sack",
+  "name": "sack for two 8b",
+  "at": [
+   -0.6274136639134203,
+   -1.8165681102356261,
+   0.885
+  ],
+  "turn": -0.05,
+  "couple": true
+ },
+ {
+  "kind": "sack",
+  "name": "nest for two cognac 10a",
+  "at": [
+   0.6505938218213826,
+   -1.8597881221382169,
+   0.94
+  ],
+  "turn": 0.06,
+  "couple": true
+ },
+ {
+  "kind": "sack",
+  "name": "nest for two cognac 10b",
+  "at": [
+   1.3094061781786173,
+   -1.8202118778617833,
+   0.94
+  ],
+  "turn": 0.06,
+  "couple": true
+ },
+ {
+  "kind": "sack",
+  "name": "nest blue 12",
+  "at": [
+   -2.52,
+   -1.62,
+   0.94
+  ],
+  "turn": -0.2,
+  "couple": false
+ },
+ {
+  "kind": "sack",
+  "name": "sack ivory 13",
+  "at": [
+   2.4292582255944506,
+   -1.5609693784327128,
+   0.885
+  ],
+  "turn": 0.18,
+  "couple": false
+ },
+ {
+  "kind": "sack",
+  "name": "sack 14",
+  "at": [
+   3.403418661086153,
+   -1.5023366737013537,
+   0.885
+  ],
+  "turn": 0.28,
+  "couple": false
+ },
+ {
+  "kind": "sack",
+  "name": "nest 15",
+  "at": [
+   -3.4,
+   -1.58,
+   0.94
+  ],
+  "turn": -0.28,
+  "couple": false
+ },
+ {
+  "kind": "sack",
+  "name": "nest for two 16a",
+  "at": [
+   -1.349587585930339,
+   -5.003506874140676,
+   1.69
+  ],
+  "turn": -0.05,
+  "couple": true
+ },
+ {
+  "kind": "sack",
+  "name": "nest for two 16b",
+  "at": [
+   -0.6904124140696611,
+   -5.036493125859323,
+   1.69
+  ],
+  "turn": -0.05,
+  "couple": true
+ },
+ {
+  "kind": "sack",
+  "name": "sack 18",
+  "at": [
+   0.617600639948802,
+   -4.920047993600342,
+   1.635
+  ],
+  "turn": 0.04,
+  "couple": false
+ },
+ {
+  "kind": "sack",
+  "name": "nest for two cognac 19a",
+  "at": [
+   1.6923731501682242,
+   -4.879505028405343,
+   1.69
+  ],
+  "turn": 0.12,
+  "couple": true
+ },
+ {
+  "kind": "sack",
+  "name": "nest for two cognac 19b",
+  "at": [
+   2.347626849831776,
+   -4.800494971594657,
+   1.69
+  ],
+  "turn": 0.12,
+  "couple": true
+ },
+ {
+  "kind": "sack",
+  "name": "sack ivory 21",
+  "at": [
+   -2.410440907603145,
+   -4.740766362997462,
+   1.635
+  ],
+  "turn": -0.16,
+  "couple": false
+ },
+ {
+  "kind": "sack",
+  "name": "nest 22",
+  "at": [
+   -3.4,
+   -4.74,
+   1.69
+  ],
+  "turn": -0.26,
+  "couple": false
+ },
+ {
+  "kind": "sack",
+  "name": "nest blue 23",
+  "at": [
+   3.42,
+   -4.72,
+   1.69
+  ],
+  "turn": 0.26,
+  "couple": false
+ },
+ {
+  "kind": "daybed",
+  "name": "Daybed left",
+  "at": [
+   -2.8,
+   1.55,
+   0
+  ],
+  "turn": -0.2
+ },
+ {
+  "kind": "daybed",
+  "name": "Daybed right",
+  "at": [
+   2.8,
+   1.55,
+   0
+  ],
+  "turn": 0.2
+ },
+ {
+  "kind": "hanging",
+  "name": "Hanging seat B left",
+  "at": [
+   -3.1282148256774778,
+   -2.9,
+   1.67
+  ],
+  "turn": -0.42
+ },
+ {
+  "kind": "hanging",
+  "name": "Hanging seat B right",
+  "at": [
+   3.1282148256774778,
+   -2.9,
+   1.67
+  ],
+  "turn": 0.42
+ },
+ {
+  "kind": "hanging",
+  "name": "Hanging seat C left",
+  "at": [
+   -3.1282148256774778,
+   -5.8,
+   2.42
+  ],
+  "turn": -0.42
+ },
+ {
+  "kind": "hanging",
+  "name": "Hanging seat C right",
+  "at": [
+   3.1282148256774778,
+   -5.8,
+   2.42
+  ],
+  "turn": 0.42
+ }
+]

@@ -3,13 +3,15 @@ import {writeFile,readFile} from 'node:fs/promises'
 import {gzipSync} from 'node:zlib'
 import films from '../src/catalog.json' with {type:'json'}
 import {buildClassic} from './build-classic.mjs'
+import {buildStation} from './build-station.mjs'
+const stationVersion=await buildStation()
 const classicVersion=await buildClassic()
 const options={bundle:true,format:'iife',jsx:'automatic',minify:true,target:'es2022',write:false,metafile:true,
-  alias:{three:'three/src/Three.Core.js'},define:{__CLASSIC_VERSION__:JSON.stringify(classicVersion),__STUDIO__:'false','process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_RC2_ASSETS':'""'}}
+  alias:{three:'three/src/Three.Core.js'},define:{__STATION_VERSION__:JSON.stringify(stationVersion),__CLASSIC_VERSION__:JSON.stringify(classicVersion),__STUDIO__:'false','process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_RC2_ASSETS':'""'}}
 for(const [file,entry] of [['scene','cinema/renderer.ts'],['flow','entry.tsx']]){
   const result=await build({tsconfigRaw:{},...options,entryPoints:['desktop/'+entry],outfile:'dist/'+file+'.js',globalName:file==='scene'?'ASIScene':undefined})
   for(const path of Object.keys(result.metafile.inputs)){
-    if(/^desktop\/classic\//.test(path)||(file==='flow'&&/^node_modules\/three\//.test(path)))throw Error('Eager scene dependency '+path)
+    if(/^desktop\/(classic|station)\//.test(path)||(file==='flow'&&/^node_modules\/three\//.test(path)))throw Error('Eager scene dependency '+path)
     if(!/^(desktop\/|src\/(art\.js|catalog\.json|playbackMenus\.ts|cabinLayers\.ts)$|node_modules\/(three|react|react-dom|scheduler)\/)/.test(path)||/\.private\.|localCabin|localCast\/|^private\//.test(path))throw Error(path)
   }
   for(const output of result.outputFiles){

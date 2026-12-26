@@ -1,0 +1,167 @@
+import assert from 'node:assert/strict'
+import {writeFileSync} from 'node:fs'
+const root='http://127.0.0.1:4220'
+const film='o8ntbC9vnKM'
+const station='/station/?film='+film
+const mock=`
+export function setSource(f){window.loadFile=f}
+export function createStation(canvas,o){
+  const me=window.room={ready:Promise.resolve(),places:{door:{name:'Restaurant'},observatory:{name:'Observatory'}},
+    seats:Array.from({length:41},(_,id)=>({id,label:'Seat '+id})),renderer:{domElement:canvas},
+    film:{glow(){},mirror(){}},playing(value){window.playState=value},calm(){},moment(m){window.time=m},
+    start(){if(!me.first){me.first=true;o.onFirst()}},stop(){},
+    async creatures(v){window.withGuests=v;if(v&&window.blockCast)throw Error('test')},
+    go(kind,id){window.place=kind;me.el?.toggleAttribute('data-corner',kind==='outside');o.onView(kind,0)},
+    sit(n){o.onView('sit',n);window.chair=n},
+    dispose(){me.player(null);window.closedRooms=(window.closedRooms||0)+1},
+    player(el){
+      if(el===me.el)return
+      if(me.el){me.el.style.cssText='';me.el.removeAttribute('data-corner')}
+      me.el=el
+      if(el)Object.assign(el.style,{position:'absolute',top:'0',left:'0',width:'1920px',height:'1080px',transformOrigin:'0 0',transform:'matrix3d(0.31,0,0,0,0,0.31,0,0,0,0,1,0,205,80,0,1)'})
+    }}
+  return me
+}`
+export async function testHost(page,target,requests){
+  const button=name=>page.getByRole('button',{name,exact:true})
+  const press=name=>button(name).click({timeout:3000})
+  const ready=()=>page.locator('.stationHost[data-room=ready]').waitFor({timeout:4500})
+  await page.addInitScript(()=>{
+    Object.defineProperty(navigator,'hardwareConcurrency',{value:16})
+    Object.defineProperty(navigator,'deviceMemory',{value:8})
+    if(location.search.includes('saveTest'))Object.defineProperty(navigator.connection,'saveData',{value:true})
+  })
+  await page.route('**/*',r=>r.request().url().startsWith(root+'/')?r.continue():r.abort())
+  if(target==='lite'){
+    await page.route('**/cinema.js*',r=>r.fulfill({contentType:'text/javascript',body:'window.liteLoaded=true'}))
+    for(const mode of ['phone','reduced','forced','touch']){
+      await page.setViewportSize(mode==='phone'?{width:390,height:780}:{width:1000,height:700})
+      await page.emulateMedia({reducedMotion:mode==='reduced'?'reduce':'no-preference'})
+      if(mode==='touch')await page.addInitScript(()=>{const q=window.matchMedia;window.matchMedia=s=>q.call(window,s.replace('pointer:coarse','min-width:1px'))})
+      await page.goto(root+'/station/'+(mode==='forced'?'?lite=1':''))
+      await page.waitForFunction(()=>window.liteLoaded,null,{timeout:3500})
+    }
+    assert(!requests.some(r=>/station.*\.js|\.bin$/.test(r)))
+    console.log('PASS narrow, reduced motion, forced Lite, emulated coarse pointer')
+    return
+  }
+  await page.setViewportSize({width:1366,height:768})
+  let fail=false
+  await page.route('**/station.js*',r=>fail?r.abort():r.fulfill({contentType:'text/javascript',body:mock}))
+  await page.route('**/player.html',r=>r.fulfill({contentType:'text/html',body:`<style>body{display:grid;place-items:center;background:#101b28;color:white;font:18px system-ui}</style>Local test player<script>
+    window.change=state=>parent.postMessage({id:window.current,ms:1200,state,ready:true},location.origin)
+    onmessage=e=>{if(e.data.film){window.current=e.data.film;change(e.data.play?1:2)}}
+    parent.postMessage({init:true},location.origin)
+  </script>`}))
+  if(target==='matrix'){
+    const stub=(name,body)=>page.route('**/'+name+'.js*',r=>r.fulfill({contentType:'text/javascript',body}))
+    await stub('scene','window.ASIScene={start:()=>({draw(){},dispose(){}})}')
+    await stub('ocean','export const mountOcean=()=>({canvas:document.createElement("canvas"),set(){},dispose(){}})')
+    await stub('classic','export const createClassicCinema=()=>({themes:new Proxy({},{get:()=>({name:"Test"})}),ready:Promise.resolve(),frames:1,lamps(){},player(){},calm(){},theme(){},film:{show(){},glow(){}},playing(){},sit(){},stop(){},start(){},dispose(){}})')
+    await stub('guests','export const createAudience=()=>({settings:{},show(){},fill(){},dispose(){},cue(){},serve(){}})')
+    await page.goto(root+'/watch/yt/'+film+'/')
+    await page.locator('[data-venue=desert]').waitFor({timeout:3000})
+    assert(!requests.some(r=>r.includes('/station')))
+    await press('Venue')
+    await button('Orbital Station').hover()
+    await page.waitForTimeout(150)
+    assert(requests.some(r=>r.includes('station.js')))
+    assert(!requests.some(r=>r.startsWith('/station/')))
+    await press('Venue')
+    await press('Load YouTube')
+    const handle=await page.locator('.embed iframe').elementHandle({timeout:3000})
+    const inner=await handle.contentFrame()
+    await inner.waitForFunction(()=>window.current,null,{timeout:3500})
+    await inner.evaluate(()=>window.change(1))
+    for(let i=0;i<5;i++){
+      for(const [id,name] of [['classic','Classic Cinema'],['station','Orbital Station'],['ocean','Open Sea'],['desert','Cadillac in Space']]){
+        if(!await button(name).isVisible())await press('Venue')
+        await press(name)
+        await page.locator('.asi-cinema[data-venue='+id+']').waitFor({timeout:2200})
+        if(id==='station')await ready()
+        assert(await handle.evaluate(e=>e.isConnected&&e===document.querySelector('.embed iframe')))
+        assert.equal(await inner.evaluate(()=>window.current),film)
+      }
+    }
+    assert.equal(await page.evaluate(()=>window.closedRooms),5)
+    assert.equal(requests.filter(r=>r==='/player.html').length,1)
+    console.log('PASS default, hover, 20 mocked venue changes, 1 connected player, 5 station disposals')
+    return
+  }
+
+
+  if(target==='fixtures'){
+    await page.goto(root+'/station/?saveTest')
+    await button('Load station').waitFor({timeout:4000})
+    assert(!requests.some(r=>r.includes('station.js')))
+    fail=true
+    await press('Load station')
+    await button('Try again').waitFor({timeout:3000})
+    await page.screenshot({path:'qa/recovery.png'})
+    fail=false
+    await press('Try again')
+    await ready()
+    await page.evaluate(()=>document.querySelector('.stationHost canvas').dispatchEvent(new Event('webglcontextlost')))
+    await page.locator('[data-venue=desert]').waitFor({timeout:3000})
+    console.log('PASS data saver, failed module, Retry, context loss')
+    return
+  }
+  await page.goto(root+'/?station')
+  await ready()
+  assert.equal(new URL(page.url()).pathname,'/station/')
+  await press('View')
+  await page.screenshot({path:'qa/view-controls.png'})
+  await press('Walk')
+  assert(await page.evaluate(()=>document.activeElement===document.querySelector('.stationHost canvas')))
+  await press('View')
+  await page.locator('.stationMenu select').first().selectOption('door')
+  await page.locator('.stationMenu select').last().selectOption('night')
+  assert.deepEqual(await page.evaluate(()=>[window.place,window.time]),['place','night'])
+  await press('Reset view')
+  await press('Creatures')
+  await page.screenshot({path:'qa/creature-switch.png'})
+  await press('Creatures on')
+  await page.reload()
+  await ready()
+  await press('Creatures')
+  await page.evaluate(()=>window.blockCast=true)
+  await press('Creatures off')
+  await button('Retry creatures').waitFor({timeout:2500})
+  await page.evaluate(()=>window.blockCast=false)
+  await press('Retry creatures')
+  await button('Retry creatures').waitFor({state:'hidden',timeout:2500})
+  console.log('PASS station route, Walk, places, night, reset, guest preference/retry')
+  await page.goto(root+station)
+  await ready()
+  assert(!requests.some(r=>r.includes('youtube.com')))
+  await page.screenshot({path:'qa/consent.png'})
+  await press('Load YouTube')
+  const frame=page.locator('.embed iframe')
+  await frame.waitFor({timeout:3000})
+  const handle=await frame.elementHandle()
+  const inner=await handle.contentFrame()
+  await inner.waitForFunction(()=>!!window.current,null,{timeout:4000})
+  for(const state of [1,2,1,0]){
+    await inner.evaluate(n=>window.change(n),state)
+    await page.waitForFunction(expected=>window.playState===expected,state===1,{timeout:3000})
+  }
+  await press('View')
+  for(let n=0;n<17;n++)await press('Next seat')
+  assert.equal(await page.evaluate(()=>window.chair),19)
+  await press('Outside')
+  await page.locator('[data-corner]').waitFor({timeout:3000})
+  await page.screenshot({path:'qa/corner.png'})
+  await press('Back')
+  await press('View')
+  const dims=await page.evaluate(()=>['.stationHost canvas','.asi-screen'].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.x,r.y,r.width,r.height]}))
+  console.log('Canvas and screen',dims)
+  assert.deepEqual(dims[0],dims[1])
+  await press('Next')
+  await inner.waitForFunction(id=>window.current!==id,film,{timeout:3500})
+  assert(await handle.evaluate(e=>e.isConnected&&e===document.querySelector('.embed iframe')))
+  console.log('PASS consent, Play, Pause, end, restricted seats, Outside, Next, same iframe')
+  await page.reload()
+  await ready()
+  assert.equal(new URL(page.url()).pathname,'/station/')
+  writeFileSync('qa/host-requests.json',JSON.stringify(requests,null,2))
+}

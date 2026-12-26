@@ -9,7 +9,7 @@ async function load(path) {
 }
 const {aislePoint, projectAisle} = await load('desktop/commerce/classicFlight.ts')
 const {requestedVenue,venueUrl} = await load('desktop/core/venue.ts')
-for (const [id,path,legacy] of [['classic','cinema','cinema'],['ocean','sea','sea'],['desert','cadillac','desert']]) {
+for (const [id,path,legacy] of [['station','station','station'],['classic','cinema','cinema'],['ocean','sea','sea'],['desert','cadillac','desert']]) {
   const origin='https://asitube.com'
   for (const suffix of ['', '/', '/index.html', '/?by=runtime']) {
     assert.equal(requestedVenue(new URL(origin+'/'+path+suffix)),id)
@@ -46,4 +46,4 @@ for(const [width,height] of [[1366,768],[1920,1080],[2560,1249]]) {
   }
 }
 assert(seen>1000&&behind>1000)
-console.log('PASS three venue routes, legacy and watch links,',seen,'projected cards and',behind,'behind camera')
+console.log('PASS four venue routes, legacy and watch links,',seen,'projected cards and',behind,'behind camera')

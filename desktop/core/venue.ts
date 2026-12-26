@@ -1,7 +1,7 @@
-export const venues = { desert: 'Cadillac in Space', ocean: 'Open Sea', classic: 'Classic Cinema' } as const
+export const venues = { desert: 'Cadillac in Space', ocean: 'Open Sea', classic: 'Classic Cinema', station: 'Orbital Station' } as const
 export type Venue = keyof typeof venues
-const routes = { classic: 'cinema', ocean: 'sea', desert: 'cadillac' }
-const legacy = { classic: 'cinema', ocean: 'sea', desert: 'desert' }
+const routes = { station: 'station', classic: 'cinema', ocean: 'sea', desert: 'cadillac' }
+const legacy = { station: 'station', classic: 'cinema', ocean: 'sea', desert: 'desert' }
 const choices = Object.keys(routes) as Venue[]
 export const venuePath = (venue: Venue) => '/' + routes[venue] + '/'
 export function requestedVenue(url: URL) {

@@ -6,10 +6,11 @@ import {createHash} from 'node:crypto';
 import {checkThumbnail} from './thumbnails.mjs';
 import {Script} from 'node:vm';
 import {execFileSync} from 'node:child_process';
+const stationFiles=['station-core.js','station.js','station-guests.js']
 const root=resolve('dist');let refs=0;
 const files=await readdir(root,{recursive:true});
 for(const file of files){
-  if(classicFiles.includes(file))continue
+  if(classicFiles.includes(file)||stationFiles.includes(file))continue
   if(file==='ocean.js') {
     // Pages checks committed assets without installing build-time dependencies.
     const source=await readFile(resolve(root,file),'utf8')
@@ -60,11 +61,11 @@ for(const [name,sha] of Object.entries(brand)){
 const manifest=JSON.parse(await readFile(resolve(root,'site.webmanifest'),'utf8'));
 if(manifest.start_url!=='/'||manifest.name!=='ASITube'||manifest.icons.length!==2||[192,512].some(n=>!manifest.icons.some(i=>i.src==='/art/asitube/icon-'+n+'.png'&&i.sizes===n+'x'+n&&i.type==='image/png')))throw Error('Check ASITube app icons');
 const allow=new Set([
-  ...classicFiles,...Object.keys(brand),'site.webmanifest',
+  ...classicFiles,...stationFiles,...Object.keys(brand),'site.webmanifest',
   ...photos,
   ...'boot.js scene.js ocean.js flow.js flow.css featured.json react-license.txt 404.html about.html app.js cinema.css cinema.js CNAME contact.js identity.html index.html legal.html mark.svg player.css player.html player.js privacy.html robots.txt sitemap.xml style.css three-license.txt world.js'.split(' '),
   ...'asitube-logo.svg asitube-mark-transparent.png asitube-mark.svg social-card-1200x630.png social-card.svg video-watermark-150.png youtube-avatar-800.png youtube-avatar.svg youtube-banner-2560x1440.png youtube-banner-mobile-preview.png youtube-banner.svg'.split(' ').map(name=>'brand/'+name),
-  'cinema/index.html','sea/index.html','cadillac/index.html','@ASITube/flow/index.html',...ids.map(id=>'watch/yt/'+id+'/index.html')
+  'station/index.html','cinema/index.html','sea/index.html','cadillac/index.html','@ASITube/flow/index.html',...ids.map(id=>'watch/yt/'+id+'/index.html')
 ]);
 for(const name of files){
   if(!(await stat(resolve(root,name))).isFile())continue;
@@ -75,7 +76,7 @@ if((await readFile('dist/CNAME','utf8')).trim()!=='asitube.com')throw Error('Wro
 const home=await readFile('dist/index.html','utf8');
 if(home.includes("i.ytimg.com")||!home.includes('Load YouTube')||!home.includes('href="/about.html"')||
   /<iframe|(?:src|poster)="https?:|rel="(?:preconnect|dns-prefetch)"/i.test(home))throw Error('Check consent gate');
-for(const route of ['cinema','sea','cadillac','@ASITube/flow',...ids.map(id=>'watch/yt/'+id)]){
+for(const route of ['station','cinema','sea','cadillac','@ASITube/flow',...ids.map(id=>'watch/yt/'+id)]){
   if(await readFile('dist/'+route+'/index.html','utf8')!==home)throw Error('Stale route '+route);
 }
 const ride=JSON.parse(await readFile('desktop/asset-manifest.json','utf8'))
@@ -103,6 +104,17 @@ if(!flow.includes('?v='+classicVersion(modules))||!flow.includes('/classic.js')|
   throw Error('Stale Classic loader or inventory')
 execFileSync(process.execPath,['--experimental-vm-modules','desktop/check-classic.mjs'],{stdio:'inherit'})
 console.log('Lazy Classic gzip bytes',sizes,'combined',checkClassicSizes(sizes))
+let stationTotal=0
+for(const name of stationFiles){
+  const buf=await readFile('dist/'+name)
+  checkSource(name,buf.toString())
+  const bytes=gzipSync(buf,{level:9}).length
+  if(bytes>=150000)throw Error('Station module over budget '+name)
+  stationTotal+=bytes
+}
+if(stationTotal>=340000)throw Error('Combined station budget exceeded')
+execFileSync(process.execPath,['--experimental-vm-modules','desktop/check-station.mjs'],{stdio:'inherit'})
+console.log('Lazy station gzip bytes',stationTotal)
 const common=['index.html','boot.js','player.js','player.html','player.css']
 for(const path of [['cinema.js','cinema.css'],['scene.js','flow.js','flow.css'],['ocean.js','flow.js','flow.css']]){
   // The browser selects one image according to viewport width. Budget the larger of the two.

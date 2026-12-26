@@ -69,3 +69,9 @@ Editable SVGs and upload-ready PNGs are in `dist/brand/`. The full YouTube banne
 Edit files in `dist/`, run `node validate.mjs`, preview using `node preview.mjs`, inspect the affected layout/interactions, then commit and push `main`. The workflow deploys automatically. Regenerate brand exports using `node create-brand.mjs` with `sharp` available.
 
 References: [GitHub custom-domain setup](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site), [GitHub HTTPS](https://docs.github.com/en/pages/getting-started-with-github-pages/securing-your-github-pages-site-with-https), [Namecheap URL forwarding](https://www.namecheap.com/support/knowledgebase/article.aspx/385/2237/how-to-set-up-a-url-redirect-for-a-domain/), [YouTube branding requirements](https://support.google.com/youtube/answer/10456525).
+
+## Orbital Station asset delivery
+
+Cloudflare Pages deployment 75d8b6bc retains all 31 previous binaries, the error page and the existing header rules. It adds 17 immutable station binaries and the /station/* header rule. The 29 shared cast references reuse existing paths. Before replacing the asset set, compare the active dashboard inventory and preserve every current public path. Run node desktop/verify-classic.mjs and node desktop/verify-station.mjs --local against staging. After the asset deployment, run node desktop/verify-station.mjs --public to verify all 48 response digests and headers before pushing the built site to main.
+
+Run node build.mjs and node validate.mjs for the site. Run node tests/station.mjs and node tests/passengers.mjs for offline regression checks. On rollback revert the site release on top of current main and keep the immutable assets for visitors with cached pages. The pre-release site revision is 6bb5ff9.

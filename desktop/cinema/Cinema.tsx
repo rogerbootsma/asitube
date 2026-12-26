@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CinemaProps, Cue } from '../../contracts/types'
 import { venues, type Venue } from '../core/venue'
+import { Station, useStationControls, prepareStation } from './Station'
 import { Classic, prepareClassic, useClassicControls } from './Classic'
 import { useCompanions } from './avatars/Companions'
 import { cueAt, pose } from './cues'
@@ -10,6 +11,7 @@ import { autoEco, flybyBudget, type Mode } from './quality'
 import { Targets, advance } from './Targets'
 import { RoomSettings, moods } from './RoomSettings'
 import { Dock } from './Dock'
+import { loadCabinCast } from './classicAssets'
 import { initialRide, privateRide, CabinLights, RimSwitch, SeatMenu } from './CabinMenu'
 import { defaultLens, useView } from './view'
 import { projectPlayer } from './playerView'
@@ -77,12 +79,22 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
   // The internal desert ID is retained for the cabin renderer and existing CSS.
   const venue = props.initialVenue
   const desert = venue === 'desert'
+  const station = venue === 'station'
+  const previousStation = useRef<Venue>('desert')
+  const [stationError, stationFailed] = useState(false)
+  const orbit = useStationControls(!!props.children)
+  useEffect(() => {
+    if (!stationError) return
+    const id = setTimeout(() => stationFailed(false),6000)
+    return () => clearTimeout(id)
+  },[stationError])
   const classic = venue === 'classic'
   const controls = useClassicControls()
   const previousRoom = useRef<Venue>('desert')
   const [classicError, setClassicError] = useState(false)
-  const [clearView, clear] = useState(false)
+  const [clearView, clear] = useState(station)
   useLayoutEffect(() => {
+    if (!station) previousStation.current = venue
     if (!classic) previousRoom.current = venue
   }, [venue])
   useEffect(() => {
@@ -172,7 +184,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
   const canvas = useRef<HTMLCanvasElement>(null)
   const renderer = useRef<Renderer | null>(null)
   const [drive, setDrive] = useState(moods.desert.includes(saved[4]) ? saved[4] : moods.desert[0])
-  const movieKey = venue==='desert' &&
+  const movieKey = (desert || station) &&
     filmSelected ? props.initialVideoKey : null
   const edges = thumbnail && thumbnail.key===movieKey ? thumbnail : null
   useEffect(()=>{
@@ -466,7 +478,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
         engine.draw(v, width, height, {
           ride: privateRide ? current.ride : undefined,
           actor: current.companions.actor,
-          actorReady: current.companions.actorReady,
+          actorReady: current.companions.actorReady, loadCabinCast,
           frog: current.companions.frog,
           hop: current.companions.hop,
           mouth,
@@ -530,7 +542,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
   }, [desert])
   const dashboard = true && desert && filmSelected &&
     !failed && props.initialVideoKey?.startsWith('yt:')
-  const canMatch = (dashboard || classic) && props.consent && !still
+  const canMatch = (dashboard || classic || station) && props.consent && !still
   useEffect(() => {
     if (!dashboard || wide || hiddenBar) return
     // The composer handles its own Escape. After a pan or a keyboard
@@ -612,22 +624,26 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
     const embed = room.current?.querySelector<HTMLElement>('.asi-screen .embed')
     if (!canMatch || !embed) return
     if (glow==='Off') setGlow('Artwork')
-    if (classic) controls.center()
+    if (station) orbit.center()
+    else if (classic) controls.center()
     else view.center()
     stopLight.current = startGlow(embed,liveZones,lightMessage,croppedVideo)
   }
   return (
-    <section ref={room} className="asi-cinema" data-venue={venue} data-sea-focus={(ocean && seaFocus || classic && clearView) && !filmSelected} aria-label="Screening room" data-wide={wide} data-compact={compact}
+    <section ref={room} className="asi-cinema" data-venue={venue} data-sea-focus={(ocean && seaFocus || (classic || station) && clearView) && !filmSelected} aria-label="Screening room" data-wide={wide} data-compact={compact}
       data-front-screen={raised ? 'raised' : undefined}
-      data-classic-rim={classic && rimEnabled && !wide && !still ? 'on' : undefined}
-      style={classic ? {
+      data-classic-rim={(classic || station) && rimEnabled && !wide && !still ? 'on' : undefined}
+      style={classic || station ? {
         '--rim-opacity':(halo==='Soft' ? .48 : 1)*Math.min(1,haloSettings.intensity/100),
         '--spread':haloSettings.distance/100, '--color':haloSettings.saturation/100,
         '--gain':Math.max(1,haloSettings.intensity/100),
       } as React.CSSProperties : undefined}>
       <div className="asi-stage">
         <div className="asi-view">
-          {classic ? <Classic key={mode} {...controls.settings}
+          {station ? <Station key={mode} eco={mode==='ECO'||mode==='AUTO'&&autoEco()} {...orbit.settings} watching={filmSelected} wide={wide} still={still} state={props.filmState}
+            live={croppedVideo} palette={edges?.zones ?? input.screenPalette} onLeave={() => setVenue(previousStation.current)}
+            onLoss={() => { stationFailed(true); setVenue(previousStation.current) }} />
+            : classic ? <Classic key={mode} {...controls.settings}
             film={filmSelected ? props.initialVideoKey ?? null : null}
             onReturnToFlow={() => {
               clear(false)
@@ -646,7 +662,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
             ref={canvas}
             {...(!failed ? view.events : { 'aria-hidden': true })}
           />}
-          {classic && !filmSelected && <button className="seaFocus" type="button"
+          {(classic || station) && !filmSelected && <button className="seaFocus" type="button"
             onClick={()=>clear(!clearView)}>{clearView ? 'Show films' : 'Hide films'}</button>}
           {ocean && viewer && !filmSelected && (waiting || friendState === 'missing') &&
             <div className="seaNotice" role="status">{friendState === 'missing'
@@ -678,10 +694,11 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
           </div>
         </div>
         <Dock
-          onVenueOpen={classic ? undefined : prepareClassic}
-          driverLabel={classic ? 'Audience' : ocean ? 'Friends' : 'Driver'}
+          onVenueOpen={classic || station ? undefined : prepareClassic}
+          driverLabel={station ? 'Creatures' : classic ? 'Audience' : ocean ? 'Friends' : 'Driver'}
           extra={
             <>
+              {station && !wide && <button className="asi-center classicCenter" type="button" onClick={orbit.center}>Back to screen</button>}
               {classic && !wide && (
                 <button className="asi-center classicCenter" type="button" onClick={controls.center}>
                   {filmSelected ? 'Center on video' : 'Center view'}
@@ -716,6 +733,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                   />
                 </svg>
               </button>
+              {stationError && <span className="classicFallback" role="status">Station graphics interrupted. Try again in Venue.</span>}
               {classicError && <span className="classicFallback" role="status">Classic Cinema couldn’t load. Try again in Venue.</span>}
               <span className="asi-room-name">{venues[venue]}</span>
               {((privateRide && dashboard) || (classic && filmSelected)) &&
@@ -756,14 +774,15 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                         key={v}
                         title={venues[v]}
                         aria-pressed={venue === v}
-                        onPointerEnter={v==='classic' && !classic ? prepareClassic : undefined}
-                        onClick={() => { setClassicError(false); setSeaError(false); setVenue(v) }}
+                        onPointerEnter={v==='station' ? prepareStation : v==='classic' && !classic ? prepareClassic : undefined}
+                        onClick={() => { clear(v==='station'); stationFailed(false); setClassicError(false); setSeaError(false); setVenue(v) }}
                       >
                         {venues[v]}
                       </button>
                     ))}
                   </div>
                 </div>
+                {station && orbit.about}
                 {seaError && <p role="status">Open Sea is unavailable. Try again or choose another venue.</p>}
                 {ocean && (
                   <div className="asi-settings">
@@ -796,7 +815,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                 />}
               </>
             ),
-            Driver: classic ? controls.audience : (
+            Driver: station ? orbit.crew : classic ? controls.audience : (
               <>
                 <div className="asi-controls">
                   {dashboard && hiddenBar && (
@@ -841,8 +860,8 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                 {ocean ? viewer && <SeaCast animals={animals} change={updateCrew} /> : companions.controls}
               </>
             ),
-            View: classic ? <>
-              {controls.view}
+            View: (classic || station) ? <>
+              {station ? orbit.view : controls.view}
               {filmSelected && <div className="frameSettings">
                 <div><strong>Rim Lights</strong><span>{rimEnabled ? 'On' : 'Off'}</span></div>
                 {frameControls}
@@ -851,7 +870,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                   {matching ? 'Stop matching' : 'Share tab for cinema lighting'}
                 </button>
                 <small role="status">{lightStatus || (canMatch
-                  ? 'Room sync lights the ceiling, curtains and seats from the film. Choose this tab only. No audio, recording or upload.'
+                  ? 'Room sync lights this venue from the film. Choose this tab only. No audio, recording or upload.'
                   : 'Load YouTube and enable motion to match the video.')}</small>
               </div>}
             </> : desert && (
@@ -988,7 +1007,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                     Auto paused these effects for smoother motion. They’ll return when the frame rate stabilizes.
                   </small>
                 )}
-                {(desert || classic) && (
+                {(desert || classic || station) && (
                   <label className="asi-lift cinemaGlow">
                     Cinema Glow <output>{!rimEnabled ? 'Off' : halo==='Soft' ? 'Subtle' : 'Vivid'}</output>
                     <input type="range" min="0" max="2" step="1" aria-label="Cinema Glow"

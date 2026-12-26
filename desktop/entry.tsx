@@ -5,6 +5,7 @@ import './orbit.css'
 import './browse.css'
 import './discussion.css'
 import './cinema/classic.css'
+import './cinema/station.css'
 
 function channel(){
   const lanes=[...new Set(films.map(f=>f.lane))].map(id=>{

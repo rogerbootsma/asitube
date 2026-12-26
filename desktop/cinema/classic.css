@@ -1,6 +1,6 @@
 /* The stage is the containing block for both siblings. The existing iframe
    stays in the dock, and only its .player receives the camera matrix. */
-.asi-cinema[data-venue=classic] {
+.asi-cinema:is([data-venue=classic],[data-venue=station]) {
   --beam: #ffd594;
   --sky: #30121c;
 }
@@ -34,9 +34,9 @@ button.classicNotice { cursor: pointer; }
   gap: 5px;
 }
 .asi-cinema .classicSeats [role=group] button { padding: 6px 0; min-width: 0; }
-.asi-cinema[data-venue=classic] .asi-status { display:none; }
+.asi-cinema:is([data-venue=classic],[data-venue=station]) .asi-status { display:none; }
 
-#root .watch[data-room=drive-in] .asi-cinema[data-venue=classic] {
+#root .watch[data-room=drive-in] .asi-cinema:is([data-venue=classic],[data-venue=station]) {
   margin-top: var(--controls);
   --foot: max(72px, 9dvh);
   --space: 0px;
@@ -126,13 +126,13 @@ button.classicNotice { cursor: pointer; }
 }
 /* The dedicated header strip is outside the picture. Keep the strip itself
    receptive when controls are faded so a resting pointer holds them open. */
-#root .watch[data-room=drive-in]:has(.asi-cinema[data-venue=classic]) > .watchStrip {
+#root .watch[data-room=drive-in]:has(.asi-cinema:is([data-venue=classic],[data-venue=station])) > .watchStrip {
   pointer-events: auto !important;
 }
 
 /* Classic projects the player, not the whole stage. Isolate its backdrop
    so only the moving picture feeds the two blurs, even during a camera move. */
-#root .watch[data-room=drive-in] .asi-cinema[data-venue=classic] .asi-screen {
+#root .watch[data-room=drive-in] .asi-cinema:is([data-venue=classic],[data-venue=station]) .asi-screen {
   & .player :is(.filmHalo,.filmSpill) { display:none; }
 }
 @media (prefers-reduced-motion:no-preference) {
@@ -170,8 +170,8 @@ button.classicNotice { cursor: pointer; }
     &:hover { border-color:#bbffdf; }
     &:disabled { opacity:.5; cursor:default; }
   }
-  .watch:has(.asi-cinema[data-venue=classic][data-wide=false]) .watchStrip:has(.rimSwitch) > :is(.skipFilm,.original,.modeKey,.windowKey) { order:1; }
-  .watch:has(.asi-cinema[data-venue=classic][data-wide=false]) .watchStrip .rimSwitch {
+  .watch:has(.asi-cinema:is([data-venue=classic],[data-venue=station])[data-wide=false]) .watchStrip:has(.rimSwitch) > :is(.skipFilm,.original,.modeKey,.windowKey) { order:1; }
+  .watch:has(.asi-cinema:is([data-venue=classic],[data-venue=station])[data-wide=false]) .watchStrip .rimSwitch {
     display:inline-flex;
     color:#cad3e3;
     &[data-lit=true] { color:#bbffdf; background:#193333; border-color:#9af9cb66; }

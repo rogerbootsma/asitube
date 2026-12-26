@@ -21,6 +21,11 @@ function lazyModule<T>(path: string) {
 export const loadClassicRoom = lazyModule<Room>('/classic.js')
 export const loadClassicGuests = lazyModule<Guests>('/guests.js')
 
+export async function loadCabinCast() {
+  const { cabinCast } = await loadClassicGuests()
+  return cabinCast(loadClassicAsset)
+}
+
 const pending = new Map<string, Promise<ArrayBuffer>>()
 const files: Record<string, {filename: string, hash: string, bytes: number}> = manifest.files
 async function download(name: string) {

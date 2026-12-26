@@ -1,0 +1,27 @@
+.stationHost { background:radial-gradient(ellipse at 40% 90%,#15334c,#040914 75%) }
+.stationNotice {position:absolute; left:50%; transform:translateX(-50%); top:12px; z-index:4; width:max-content; padding:9px 16px; background:#0b1528f7; border-radius:20px; color:#edfbff; display:flex; align-items:center; gap:12px}
+.watch[data-room=browse] .stationNotice{top:46%}
+.watch[data-room=drive-in] .stationHost:not([data-room=ready]){z-index:2;pointer-events:none;background:transparent}
+.watch[data-room=drive-in] .stationNotice{pointer-events:auto;top:auto;bottom:-58px;left:auto;right:20px;transform:none}
+.watch[data-room=drive-in] .asi-view:has(.stationHost:not([data-room=ready])){overflow:visible}
+.stationNotice progress{accent-color:#a9ffe1; width:100px}
+.stationNotice button, .stationMenu select{font:inherit; background:#142a3b; color:#bcffe8; border:1px solid #8bcac477; padding:6px 12px; border-radius:16px; cursor:pointer}
+.stationMenu label{display:flex; justify-content:space-between;align-items:center;gap:8px}
+.stationMenu select{min-width:0;max-width:72%}
+.stationCredits {font-size:14px;line-height:1.55;overflow-wrap:anywhere; padding:12px 0}
+.stationCredits summary,.stationCredits a{color:#bcffe8;cursor:pointer}
+#root .watch[data-room=drive-in] .asi-cinema[data-venue=station]{
+  & .asi-view{bottom:var(--foot)}
+  & .asi-stage{background:#060d1b}
+  /* Consent must remain legible even when a distant screen is only 200px wide.
+     The same element takes its wall transform once playback is accepted. */
+  & .asi-screen:has(.player) .player:has(.cta):not([data-corner]){
+    position:absolute!important;
+    top:50%!important;left:50%!important;
+    width:min(88cqw,150cqh,680px)!important;
+    height:auto!important;aspect-ratio:16/9;
+    transform:translate(-50%,-50%)!important;
+    border-radius:18px;
+    & p{font-size:clamp(14px,1.15vw,18px);max-width:29em}
+  }
+}

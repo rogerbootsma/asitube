@@ -386,6 +386,11 @@ export function createDraw(gl: WebGL2RenderingContext) {
     objects.sort((a, b) => a.renderOrder - b.renderOrder)
     let active: WebGLProgram | undefined
     for (const obj of objects) {
+      if (obj.userData.drawPassengers) {
+        obj.userData.drawPassengers(gl, obj.matrixWorld.elements, camera.projectionMatrix.elements)
+        active = undefined
+        continue
+      }
       const mat = obj.material as Surface
       const custom = mat instanceof T.ShaderMaterial
       if (

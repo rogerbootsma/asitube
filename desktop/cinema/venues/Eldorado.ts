@@ -1,3 +1,4 @@
+import { cabinGuests } from './cabinGuests'
 import { places } from '../places'
 import * as T from 'three'
 import { chauffeur } from '../avatars/Chauffeur'
@@ -160,7 +161,8 @@ export async function loadEldorado(trim: T.BufferGeometry, road?: T.Mesh) {
   body.position.set(0, -1.125, -1.265)
   body.userData.seated = true
   const driver = chauffeur(body, wheel, trim),
-    guest = passenger(body, trim)
+    guest = passenger(body, trim),
+    cast = cabinGuests(body)
   root.matrixAutoUpdate = false
   const look = new T.Matrix4()
   let tracking = 0, last = 0
@@ -202,6 +204,7 @@ export async function loadEldorado(trim: T.BufferGeometry, road?: T.Mesh) {
     wheel.rotation.set(tilt, 0, -0.31 * f.bend)
     driver(f)
     guest(f)
+    cast(f)
   }
   return { root, update, dispose: () => disposeStage({ scene: root, update }) }
 }

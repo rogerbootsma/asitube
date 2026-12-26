@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict'
+import {build} from 'esbuild'
+import {readFileSync} from 'node:fs'
+import {Matrix4,Vector3} from 'three'
+const source=readFileSync('desktop/station/prototypes/station/station.ts','utf8')
+const piece=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)))
+// Use the actual camera, seating, occlusion and player functions, minus GPU resources.
+const ts=`
+import * as T from 'three'
+import {front,screen,seats,cinemaSeats,places} from './plan'
+export {screen,seats}
+export function sample(w:number,h:number,id:number){
+const canvas={clientWidth:w,clientHeight:h}
+const camera=new T.PerspectiveCamera(60,w/h,.05,400)
+const film={film:'player'},options={},allSeats=seats,guests=null
+let disposed=false,reduce=false,still=false,jumped=false,zone=0
+const zoneAt=()=>0,redraw=()=>{}
+`+piece('  const view={','  const ground=model.floor')+
+piece('  function go(kind:', '  function letGo(')+
+piece('  let player:HTMLElement','  // ---- drawing')+`
+player={hasAttribute(){return false},toggleAttribute(){},style:{}}
+if(id<0)go('back',undefined,true);else go('sit',id,true)
+camera.position.copy(eye);camera.quaternion.copy(turn);fov=view.fov
+`+piece('    camera.aspect=w/h;', '    // ---- light')+`
+placePlayer()
+return {camera,css:player.style.transform,covered,view}
+}`
+const {outputFiles}=await build({stdin:{contents:ts,loader:'ts',resolveDir:process.cwd()+'/desktop/station/prototypes/station'},bundle:true,format:'esm',write:false})
+const {sample,screen,seats}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
+assert.equal(seats.length,41)
+let count=0,max=0
+for(const [w,h] of [[1366,768],[1920,1080],[2560,1249]]){
+  const skipped=[]
+  for(let id=-1;id<seats.length;id++){
+    const {css,camera,covered,view}=sample(w,h,id)
+    if([17,18].includes(id)){assert.equal(view.kind,'back');continue}
+    if(covered){skipped.push(id);continue}
+    const m=new Matrix4().fromArray(css.slice(9,-1).split(',').map(Number))
+    for(const x of [0,1])for(const y of [0,1]){
+      const actual=new Vector3(x*1920,y*1080,0).applyMatrix4(m)
+      const p=new Vector3(screen.x+(2*x-1)*screen.half,screen.y+(1-2*y)*screen.high,screen.z).project(camera)
+      max=Math.max(max,Math.hypot((p.x+1)*w/2-actual.x,(1-p.y)*h/2-actual.y));count++
+    }
+  }
+  assert.deepEqual(skipped,[])
+  console.log(w,h,'corner fallback seats',skipped)
+}
+assert(max<2)
+console.log('PASS',count,'corners, maximum projection error',max,'CSS pixels')

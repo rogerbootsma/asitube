@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { produce, assignPassenger, isProduce } from './produce'
 import { names } from './avatars/dialogue'
 
 export const privateRide = true
@@ -47,14 +48,13 @@ export function SeatMenu({ ride, change, center, reverse, viewer, actor, robot, 
       <button type="button" data-dismiss onClick={center}>Face forward</button>
       {viewer ? <>
         <small>{seat === 1 ? 'You’re driving. The chauffeur will return when you move.' :
-          'Choose the chauffeur under Driver. Pick a seated animal to swap seats.'}</small>
+          'Choose the chauffeur under Driver. Pick a seated companion to swap seats.'}</small>
         {guests.map((value, i) => (
           <label key={i}>{places[i + 2]}
             {seat === i + 2 ? <span>You</span> :
               <select aria-label={places[i + 2]} value={!i && robot ? 'robot' : value} onChange={e => {
                 if (!i && robot) clearRobot()
-                const next = e.target.value
-                change({ guests: guests.map((old, j) => i === j ? next : next && old === next ? value : old) })
+                change({ guests: assignPassenger(guests, i, e.target.value) })
               }}>
                 <option value="">Empty</option>
                 {!i && robot && <option value="robot">Robot</option>}
@@ -62,9 +62,17 @@ export function SeatMenu({ ride, change, center, reverse, viewer, actor, robot, 
                   <option value={id} key={id} disabled={seat !== 1 && actor === id}>
                     {name}{value !== id && visible.includes(id) ? ' · '+places[guests.indexOf(id)+2] : ''}
                   </option>)}
+                <optgroup label="Fruit and vegetables">
+                  <option value="random-produce">Random fruit or vegetable</option>
+                  {Object.entries(produce).map(([id, name]) =>
+                    <option value={id} key={id}>
+                      {name}{value !== id && visible.includes(id) ? ' · '+places[guests.indexOf(id)+2] : ''}
+                    </option>)}
+                </optgroup>
               </select>}
           </label>
         ))}
+        {visible.some(isProduce) && <small>Choose Random again to reroll.</small>}
         <small role="status">{visible.some(id => loaded[id] === false) ? 'Passenger unavailable.' :
           visible.some(id => !loaded[id]) ? 'Preparing passengers…' : ''}</small>
       </> : <small>Turn on Co-Viewer in Driver to add passengers.</small>}

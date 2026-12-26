@@ -1,3 +1,4 @@
+import { isProduce } from '../produce'
 import * as T from 'three'
 import { mesh, paint, type Frame } from '../stage'
 import { coat } from './Coat'
@@ -185,7 +186,7 @@ export function wildCast(scene: T.Scene, driver: T.Group, robot: T.Group, wheel?
       ]
   return (f: Frame) => {
     const ride = seated ? f.ride : undefined
-    const riders = ride ? ride.guests.map((name, i) => ride.seat === i + 2 ? '' : name) : []
+    const riders = ride ? ride.guests.map((name, i) => ride.seat === i + 2 || isProduce(name) ? '' : name) : []
     const choices = f.viewer ? [ride?.seat === 1 ? '' : f.actor, f.frog ? 'frog' : '', ...riders] : []
     for (const name of choices) {
       if (!name || name === 'robot' || actors.has(name)) continue
