@@ -126,16 +126,15 @@ export function CinemaApp({ data }: { data: Data }) {
     setPage(readPage())
   }
   useEffect(() => {
-    const entry = new URL(location.href)
-    const explicit = requestedVenue(entry)
-    if (explicit) {
-      const canonical = venueUrl(entry, explicit)
-      if (entry.href !== canonical.href) {
-        history.replaceState(history.state, '', canonical)
-        setPage(readPage())
-      }
+    // A session can reopen the cinema at /, including after Back. A copied
+    // address must also select the same venue in a fresh browser.
+    if (location.href !== url.href || (venue === 'desert' && !requestedVenue(url))) return
+    const canonical = venueUrl(url, venue)
+    if (url.href !== canonical.href) {
+      history.replaceState(history.state, '', canonical)
+      setPage(readPage())
     }
-  }, [])
+  }, [url, venue])
   function navigate(path: string, focusFilm?: string) {
     if (!desktop) return location.assign(path)
     history.pushState(focusFilm ? {resume: focusFilm} : null, '', path)

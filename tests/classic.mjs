@@ -775,6 +775,29 @@ function offline() {
   console.log('PASS replay of saved geometry only: 36 corners, max error',worst,'CSS px')
 }
 
+async function share() {
+  const p = await setup()
+  await p.addInitScript(() => sessionStorage.setItem('asi:venue','classic'))
+  await load(p,'/')
+  await ready(p,'classic')
+  assert.equal(p.url(),origin+'/cinema/')
+  const copied=p.url()
+  await clean(p)
+  await p.close()
+  const fresh = await setup()
+  await load(fresh,new URL(copied).pathname)
+  await ready(fresh,'classic')
+  assert.equal(fresh.url(),copied)
+  assert.equal(await fresh.locator('a.brand').getAttribute('href'),'/cinema/')
+  assert(!fresh.log.paths.includes('/scene.js'))
+  assert.deepEqual(fresh.log.external,[])
+  await fresh.evaluate(() => history.pushState(null, '', '/'))
+  await fresh.evaluate(() => dispatchEvent(new PopStateEvent('popstate')))
+  await fresh.waitForURL(copied, {timeout:3000})
+  assert.equal(fresh.url(),copied)
+  await clean(fresh)
+}
+
 async function camera() {
   const p = await setup({width:1440,height:840})
   p.setDefaultTimeout(4000)
@@ -881,7 +904,7 @@ async function camera() {
   await clean(p)
 }
 
-const cases = { camera, lite, fixture, matrix, panels, playback, switches, return:()=>switches(2), routes, late, visuals, controls,
+const cases = { share, camera, lite, fixture, matrix, panels, playback, switches, return:()=>switches(2), routes, late, visuals, controls,
   room: () => recovery('classic.js'), light: () => recovery('light.bin'),
   guests: () => recovery('guests.js'), base: () => recovery('base.bin') }
 async function runCase(k) {
