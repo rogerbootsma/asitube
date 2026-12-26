@@ -3,7 +3,7 @@ import type { ClassicCinema } from '../classic/prototypes/classic/cinema'
 import type { Audience } from '../classic/prototypes/audience/audience'
 import { loadClassicAsset, loadClassicGuests, loadClassicRoom } from './classicAssets'
 import { classicViews } from '../commerce/classicFlight'
-import { sampleThumbnail } from './thumbnailGlow'
+import { roomAmbience, sampleThumbnail } from './thumbnailGlow'
 
 function roomFiles() {
   return Promise.all([loadClassicRoom(), loadClassicAsset('light.bin')])
@@ -88,6 +88,8 @@ export function Classic(props: Props) {
     let calm = false, played = false, previous = -1, audienceReady = false
     let shown: boolean | undefined, snacks: boolean | undefined
     let cancelPoster: (() => void) | void, poster: Float32Array | null = null
+    // Do not carry the previous film's palette through a slow or missing poster.
+    const dark = new Float32Array(30)
     let lastLight: Float32Array | null = null
     const safe = new MutationObserver(checkPicture)
     function checkPicture() {
@@ -104,8 +106,8 @@ export function Classic(props: Props) {
     function light() {
       if (!room || !film || !running || closed) return
       const live = !calm && latest.current.live.current
-      const zones = live || poster
-      if (zones && (live || zones !== lastLight)) {
+      const zones = live || poster || dark
+      if (live || zones !== lastLight) {
         room.film.glow(zones)
         lastLight = zones
       }
@@ -172,7 +174,7 @@ export function Classic(props: Props) {
         poster = lastLight = null
         if (film) {
           room.film.show('player')
-          cancelPoster = sampleThumbnail(film, zones => { poster = zones; light() })
+          cancelPoster = sampleThumbnail(film, zones => { poster = roomAmbience(zones); light() })
         }
       }
       const next = film && !p.wide ? stage.querySelector<HTMLElement>('.asi-screen .player') : null

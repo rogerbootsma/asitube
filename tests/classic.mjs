@@ -775,6 +775,56 @@ function offline() {
   console.log('PASS replay of saved geometry only: 36 corners, max error',worst,'CSS px')
 }
 
+async function lighting() {
+  const p = await setup({width:1440,height:840})
+  p.setDefaultTimeout(4000)
+  await load(p,'/cinema/?film='+film+'#drive-in')
+  await ready(p,'classic')
+  assert.equal(await p.locator('.player .filmHalo').count(),0)
+  const f=await consent(p)
+  await f.state(1)
+  await p.waitForFunction(()=>Math.abs(window.__classic.room.camera.position.y-3.975)<1e-6,undefined,{timeout:5500})
+  const halo=p.locator('.player .filmHalo')
+  await halo.waitFor()
+  const box=await p.locator(player).boundingBox()
+  assert(box.width>1000)
+  const inner=p.frames().find(frame=>frame.url()===embed)
+  const sample=async (name,color)=>{
+    await inner.evaluate(bg=>document.body.style.background=bg,color)
+    await p.waitForTimeout(240)
+    const shot=await p.screenshot({path:dir+'/lighting-'+name+'.png'})
+    const {data,info}=await sharp(shot).removeAlpha().raw().toBuffer({resolveWithObject:true})
+    const pixel=(x,y)=> {
+      const i=(Math.round(y)*info.width+Math.round(x))*3
+      return [...data.subarray(i,i+3)]
+    }
+    const mid=box.y+box.height*.52
+    return [pixel(box.x-12,mid),pixel(box.x+box.width+12,mid),pixel(box.x+60,mid)]
+  }
+  const split=await sample('split','linear-gradient(90deg,red 48%,blue 52%)')
+  const flipped=await sample('flipped','linear-gradient(90deg,blue 48%,red 52%)')
+  const black=await sample('black','black')
+  const toggle=button(p,'Rim Lights')
+  await toggle.press('Enter')
+  await halo.waitFor({state:'hidden'})
+  const off=await sample('off','red')
+  await toggle.press('Enter')
+  await halo.waitFor()
+  await f.same()
+  results.light={split,flipped,black,off}
+  console.log(results.light)
+  const red=rgb=>rgb[0]-rgb[2],blue=rgb=>-red(rgb)
+  assert(red(split[0])>red(flipped[0])+40 && blue(split[1])>blue(flipped[1])+40)
+  assert(Math.abs(red(black[0])-red(black[1]))<45)
+  assert(red(split[0])>red(off[0])+20)
+  assert(red(split[2])>230 && blue(flipped[2])>230)
+  await f.state(2)
+  await p.waitForFunction(()=>Math.abs(window.__classic.room.camera.position.z-1.3)<1e-6,undefined,{timeout:4500})
+  await halo.waitFor()
+  await f.same(film,2)
+  await clean(p)
+}
+
 async function share() {
   const p = await setup()
   await p.addInitScript(() => sessionStorage.setItem('asi:venue','classic'))
@@ -904,7 +954,7 @@ async function camera() {
   await clean(p)
 }
 
-const cases = { share, camera, lite, fixture, matrix, panels, playback, switches, return:()=>switches(2), routes, late, visuals, controls,
+const cases = { lighting, share, camera, lite, fixture, matrix, panels, playback, switches, return:()=>switches(2), routes, late, visuals, controls,
   room: () => recovery('classic.js'), light: () => recovery('light.bin'),
   guests: () => recovery('guests.js'), base: () => recovery('base.bin') }
 async function runCase(k) {

@@ -53,6 +53,17 @@ export function edgePalette(pixels: Uint8ClampedArray) {
   return out
 }
 
+// The poster is not a live frame. Keep its lighting soft and symmetric in
+// the hall, while preserving the original directional zones for the cabin.
+export function roomAmbience(zones: Float32Array) {
+  const out = new Float32Array(30)
+  for (let c = 0; c < 3; c++) {
+    const wash = (zones[c] + zones[3+c]) * .5
+    for (let i = c; i < out.length; i += 3) out[i] = Math.min(.13, wash * .24)
+  }
+  return out
+}
+
 export function edgeGradient(zones: Float32Array) {
   const color = (zone:number) => {
     const rgb=zones.slice(6+3*zone,9+3*zone).map(v=>Math.round(255*Math.sqrt(v)))

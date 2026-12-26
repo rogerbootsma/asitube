@@ -266,6 +266,11 @@ export function Screen({
       ) : (
         <div key="provider" className={yt ? 'embed' : 'embed post'} ref={target} />
       )}
+      {/* Both masked layers travel with the projected screen. Keep the provider node stable. */}
+      {open && initialVenue === 'classic' && yt && consent && gathered && !failed && <>
+        <div className="filmHalo" data-picture="" aria-hidden="true" />
+        <div className="filmSpill" aria-hidden="true" />
+      </>}
     </div>
   )
   return (

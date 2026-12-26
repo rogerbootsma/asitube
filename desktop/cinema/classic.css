@@ -127,3 +127,37 @@ button.classicNotice { cursor: pointer; }
 #root .watch[data-room=drive-in]:has(.asi-cinema[data-venue=classic]) > .watchStrip {
   pointer-events: auto !important;
 }
+
+/* Classic projects the player, not the whole stage. Isolate its backdrop
+   so only the moving picture feeds the two blurs, even during a camera move. */
+#root .watch[data-room=drive-in] .asi-cinema[data-venue=classic] .asi-screen {
+  & .player :is(.filmHalo,.filmSpill) { display:none; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #root .watch[data-room=drive-in] .asi-cinema[data-classic-rim=on] .asi-screen
+    .player[style*="matrix3d"]:has(.filmHalo):not([data-corner],[data-hidden]) {
+    overflow: visible;
+    container-type: inline-size;
+    clip-path: inset(-32% -18%);
+    & :is(.filmHalo,.filmSpill) {
+      display: block;
+      inset: -18cqw;
+      padding: 18cqw;
+      border-radius: 0;
+      opacity: var(--rim-opacity);
+    }
+    & .filmSpill {
+      opacity: calc(.7 * var(--rim-opacity));
+      backdrop-filter: blur(calc(5.2cqw * var(--spread))) saturate(var(--color))
+        brightness(calc(2.1 * var(--gain)));
+    }
+  }
+}
+@media (min-width:900px) and (min-height:650px) {
+  .watch:has(.asi-cinema[data-venue=classic][data-wide=false]) .watchStrip:has(.rimSwitch) > :is(.skipFilm,.original,.modeKey,.windowKey) { order:1; }
+  .watch:has(.asi-cinema[data-venue=classic][data-wide=false]) .watchStrip .rimSwitch {
+    display:inline-flex;
+    color:#cad3e3;
+    &[data-lit=true] { color:#bbffdf; background:#193333; border-color:#9af9cb66; }
+  }
+}

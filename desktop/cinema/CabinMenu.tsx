@@ -73,7 +73,7 @@ export function SeatMenu({ ride, change, center, reverse, viewer, actor, robot, 
 }
 
 export function RimSwitch({anchor,active,controls,toggle}:{
-  anchor:RefObject<HTMLCanvasElement | null>
+  anchor:RefObject<HTMLElement | null>
   active:boolean
   controls:ReactNode
   toggle:()=>void
@@ -81,7 +81,7 @@ export function RimSwitch({anchor,active,controls,toggle}:{
   const [host, setHost] = useState<HTMLElement | null>(null)
   const id=useId()
   useEffect(() => {
-    const strip = anchor.current?.closest('.watch')?.querySelector<HTMLElement>('.watchStrip .flowSwitch')?.parentElement
+    const strip = anchor.current?.closest('.watch')?.querySelector<HTMLElement>('.watchStrip')
     setHost(strip ?? null)
   }, [anchor])
   return host ? createPortal(

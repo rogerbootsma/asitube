@@ -615,7 +615,13 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
   }
   return (
     <section ref={room} className="asi-cinema" data-venue={venue} data-sea-focus={(ocean && seaFocus || classic && clearView) && !filmSelected} aria-label="Screening room" data-wide={wide} data-compact={compact}
-      data-front-screen={raised ? 'raised' : undefined}>
+      data-front-screen={raised ? 'raised' : undefined}
+      data-classic-rim={classic && rimEnabled && !wide && !still ? 'on' : undefined}
+      style={classic ? {
+        '--rim-opacity':(halo==='Soft' ? .48 : 1)*Math.min(1,haloSettings.intensity/100),
+        '--spread':haloSettings.distance/100, '--color':haloSettings.saturation/100,
+        '--gain':Math.max(1,haloSettings.intensity/100),
+      } as React.CSSProperties : undefined}>
       <div className="asi-stage">
         <div className="asi-view">
           {classic ? <Classic key={mode} {...controls.settings}
@@ -704,8 +710,8 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
               </button>
               {classicError && <span className="classicFallback" role="status">Classic Cinema couldn’t load. Try again in Venue.</span>}
               <span className="asi-room-name">{venues[venue]}</span>
-              {privateRide && dashboard &&
-                <RimSwitch anchor={canvas} active={rimEnabled} toggle={toggleRim}
+              {((privateRide && dashboard) || (classic && filmSelected)) &&
+                <RimSwitch anchor={room} active={rimEnabled} toggle={toggleRim}
                   controls={frameControls} />}
               {desert && canMatch && matching && (
                 <button type="button" className="stopLight" data-live={lightStatus==='Live'}
@@ -823,12 +829,15 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
             ),
             View: classic ? <>
               {controls.view}
-              {filmSelected && <div className="asi-controls">
+              {filmSelected && <div className="frameSettings">
+                <div><strong>Rim Lights</strong><span>{rimEnabled ? 'On' : 'Off'}</span></div>
+                {frameControls}
+                <strong>Room reflections</strong>
                 <button type="button" disabled={!canMatch} aria-pressed={matching} onClick={matchPicture}>
                   {matching ? 'Stop matching' : 'Share tab for cinema lighting'}
                 </button>
                 <small role="status">{lightStatus || (canMatch
-                  ? 'Share this ASITube tab to match the room to the picture. No audio or recording.'
+                  ? 'Rim Lights follow the video automatically. Share this tab to also light the walls, seats and audience. No audio or recording.'
                   : 'Load YouTube and enable motion to match the video.')}</small>
               </div>}
             </> : desert && (
@@ -965,7 +974,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                     Auto paused these effects for smoother motion. They’ll return when the frame rate stabilizes.
                   </small>
                 )}
-                {true && desert && (
+                {(desert || classic) && (
                   <label className="asi-lift cinemaGlow">
                     Cinema Glow <output>{!rimEnabled ? 'Off' : halo==='Soft' ? 'Subtle' : 'Vivid'}</output>
                     <input type="range" min="0" max="2" step="1" aria-label="Cinema Glow"
