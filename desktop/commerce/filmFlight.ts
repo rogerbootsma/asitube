@@ -94,7 +94,7 @@ export function animateFlights(nav: HTMLElement) {
     const previous = wing
     const classic = venue?.dataset.venue === 'classic'
     const projection = classic && classicViews.get(stage)
-    wing = blend(wing,home ? w*.355 : (w-movieWidth)/2)
+    wing = blend(wing,home ? w*.355 : classic ? w*.2 : (w-movieWidth)/2)
     top = blend(top,home ? 72 : movieTop)
     rows = blend(rows,home ? .615*h-72 : movieHeight)
     const yaw=Number(camera.filmYaw || 0), pitch=Number(camera.filmPitch || 0)

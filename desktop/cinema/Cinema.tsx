@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CinemaProps, Cue } from '../../contracts/types'
 import { venues, type Venue } from '../core/venue'
+import { FlowSwitch } from '../FlowSwitch'
 import { Station, useStationControls, prepareStation } from './Station'
 import { Classic, prepareClassic, useClassicControls } from './Classic'
 import { useCompanions } from './avatars/Companions'
@@ -105,13 +106,11 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
   const setVenue = props.onVenue
   const ocean = venue === 'ocean'
   const room = useRef<HTMLElement>(null)
-  const [seaFocus, setSeaFocus] = useState(() => !props.children && (location.pathname === '/sea/' || new URLSearchParams(location.search).has('sea')))
   const [weather, setWeather] = useState(rememberSea)
   const [calm, setCalm] = useState(() => {
     try { return sessionStorage.getItem('asi:calmSea') !== 'off' } catch { return true }
   })
   const [seaRaised, setSeaRaised] = useState(false)
-  const [seaPanned, setSeaPanned] = useState(false)
   const [centerSea, resetSea] = useState(0)
   const [presets, setPresets] = useState<[string, string][]>([])
   function updateWeather(id: string) {
@@ -540,14 +539,16 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
       renderer.current = null
     }
   }, [desert])
-  const dashboard = true && desert && filmSelected &&
-    !failed && props.initialVideoKey?.startsWith('yt:')
+  const youtubeFilm = filmSelected && props.initialVideoKey?.startsWith('yt:')
+  const dashboard = desert && youtubeFilm && !failed
+  const showBar = youtubeFilm && !wide && (!desert || (dashboard && !hiddenBar))
+  const signoffVenue = {desert:'cosmic_convertible', station:'iss_cupola', classic:'classic_cinema', ocean:undefined}[venue]
   const canMatch = (dashboard || classic || station) && props.consent && !still
   useEffect(() => {
-    if (!dashboard || wide || hiddenBar) return
+    if (!showBar) return
     // The composer handles its own Escape. After a pan or a keyboard
     // visit to Side Flow, close it only if no other menu owns the key.
-    const stage = canvas.current?.closest('.asi-stage')
+    const stage = room.current?.querySelector('.asi-stage')
     if (!stage) return
     function dismiss(event: KeyboardEvent) {
       if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing ||
@@ -563,7 +564,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
     }
     document.addEventListener('keydown', dismiss)
     return () => document.removeEventListener('keydown', dismiss)
-  }, [dashboard, wide, hiddenBar])
+  }, [showBar])
   const lastHalo = useRef(halo==='Off' ? 'Vivid' : halo)
   function setFrameMode(mode:string) {
     if (mode!=='Off') lastHalo.current=mode
@@ -630,7 +631,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
     stopLight.current = startGlow(embed,liveZones,lightMessage,croppedVideo)
   }
   return (
-    <section ref={room} className="asi-cinema" data-venue={venue} data-sea-focus={(ocean && seaFocus || (classic || station) && clearView) && !filmSelected} aria-label="Screening room" data-wide={wide} data-compact={compact}
+    <section ref={room} className="asi-cinema" data-venue={venue} data-sea-focus={clearView && !filmSelected} aria-label="Screening room" data-wide={wide} data-compact={compact}
       data-front-screen={raised ? 'raised' : undefined}
       data-classic-rim={(classic || station) && rimEnabled && !wide && !still ? 'on' : undefined}
       style={classic || station ? {
@@ -659,7 +660,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
             still={still} wide={wide} auto={mode==='AUTO'} eco={mode==='AUTO' ? autoEco() : mode==='ECO'}
             fallback={() => { setClassicError(true); setVenue(previousRoom.current) }} />
             : ocean ? <Ocean animals={viewer ? animals : []} watching={filmSelected} gathered={filmSelected && !!props.gathered}
-            calm={calm} raised={seaRaised} center={centerSea} onPanned={setSeaPanned}
+            calm={calm} raised={seaRaised} center={centerSea}
             onFriends={reportFriends} retry={attempt}
             preset={weather} onPreset={updateWeather} onPresets={setPresets}
             reduced={still} eco={mode === 'AUTO' ? autoEco() : mode === 'ECO'}
@@ -667,13 +668,10 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
             ref={canvas}
             {...(!failed ? view.events : { 'aria-hidden': true })}
           />}
-          {(classic || station) && !filmSelected && <button className="seaFocus" type="button"
-            onClick={()=>clear(!clearView)}>{clearView ? 'Show films' : 'Hide films'}</button>}
+          {!filmSelected && <FlowSwitch enabled={!clearView} toggle={() => clear(!clearView)} />}
           {ocean && viewer && !filmSelected && (waiting || friendState === 'missing') &&
             <div className="seaNotice" role="status">{friendState === 'missing'
               ? <>Some friends couldn’t load. {retryFriends}</> : 'Loading friends…'}</div>}
-          {ocean && !filmSelected && <button className="seaFocus" type="button"
-            onClick={() => setSeaFocus(!seaFocus)}>{seaFocus ? 'Show films' : 'Hide films'}</button>}
           <div className="asi-status" data-muted={dashboard && hiddenBar}>
             <span aria-live="polite">
               {failed
@@ -699,21 +697,14 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
           </div>
         </div>
         <Dock
+          center={wide ? undefined : {
+            label: filmSelected && (classic || station) ? 'Center on video' : 'Center view',
+            run: station ? orbit.center : classic ? controls.center : ocean ? () => resetSea(n => n+1) : view.center,
+          }}
           onVenueOpen={classic || station ? undefined : prepareClassic}
           driverLabel={station ? 'Creatures' : classic ? 'Audience' : ocean ? 'Friends' : 'Driver'}
           extra={
             <>
-              {station && !wide && <button className="asi-center classicCenter" type="button" onClick={orbit.center}>{filmSelected?'Center on video':'Center view'}</button>}
-              {classic && !wide && (
-                <button className="asi-center classicCenter" type="button" onClick={controls.center}>
-                  {filmSelected ? 'Center on video' : 'Center view'}
-                </button>
-              )}
-              {(ocean ? seaPanned : desert && (view.pitch !== 0 || view.yaw !== 0)) && (
-                <button className="asi-center" type="button" onClick={ocean ? () => resetSea(n => n+1) : view.center}>
-                  Center view
-                </button>
-              )}
               <button
                 className="asi-expand"
                 type="button"
@@ -756,14 +747,14 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                   aria-label={matching && lightStatus!=='Panned' ? 'Stop live light' : lightAction}
                   title={lightHint}>{lightAction}</button>
               )}
-              {true && dashboard && !wide && !hiddenBar && (
+              {showBar && (
                 <WatchBar key={props.initialVideoKey}
                   compact={compact}
-                  signoffVenue={venue === 'desert' ? 'cosmic_convertible' : undefined}
+                  signoffVenue={signoffVenue}
                   title={films.find(f=>f.video_key===props.initialVideoKey)?.title}
                   film={props.initialVideoKey!}
-                  animal={viewer && !driving && companions.actor !== 'robot' ? companions.actor : null}
-                  ask={companions.ask} close={() => hideBar(true)}
+                  animal={dashboard && viewer && !driving && companions.actor !== 'robot' ? companions.actor : null}
+                  ask={companions.ask} close={dashboard ? () => hideBar(true) : undefined}
                   hasTrack={!!track} setTrack={setTrack} />
               )}
             </>

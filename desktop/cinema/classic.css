@@ -106,12 +106,6 @@ button.classicNotice { cursor: pointer; }
   }
   & .classicNotice { left: 80px; bottom: calc(10px + var(--foot)); }
   & .asi-expand { order: -1; margin-right: auto; }
-  & .asi-dock .classicCenter {
-    position: static;
-    flex: none;
-    padding: 8px 14px;
-    color: #ffe2ac;
-  }
   & .asi-dock .asi-tools { margin-left: 0; }
   /* Keep the same player visible and usable when its wall leaves the view. */
   & .asi-screen:has(.player) .player[data-corner]:not([data-hidden]) {

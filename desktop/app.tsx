@@ -1,3 +1,4 @@
+import { FlowSwitch } from './FlowSwitch'
 import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense, type MouseEvent } from 'react'
 import SideStream, { shelf } from './commerce/SideStream'
@@ -326,25 +327,12 @@ export function CinemaApp({ data }: { data: Data }) {
                                 onClick={() => toggleNext(next.video_key)}>×</button>
                             </div>
                           )}
-                          {open && venue !== 'classic' && (
-                            <button
-                              className="modeKey flowSwitch"
-                              aria-label="Side Flow"
-                              type="button"
-                              aria-pressed={showFlow}
-                              title={showFlow ? 'Show cards only when paused' : 'Show cards during playback too'}
-                              onClick={() => {
-                                if (compactFlow !== null) return setCompactFlow(!compactFlow)
-                                setSideFlow(!sideFlow)
-                                try { localStorage.setItem('asi:sideFlow', sideFlow ? 'off' : 'on') } catch {}
-                              }}
-                            >
-                              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-                                <rect x="5.5" y="6" width="13" height="12" rx="2" />
-                                <path d="M2 8v8M22 8v8" />
-                              </svg>
-                              Side Flow
-                            </button>
+                          {open && (
+                            <FlowSwitch playback enabled={showFlow} toggle={() => {
+                              if (compactFlow !== null) return setCompactFlow(!compactFlow)
+                              setSideFlow(!sideFlow)
+                              try { localStorage.setItem('asi:sideFlow', sideFlow ? 'off' : 'on') } catch {}
+                            }} />
                           )}
                           {open && following && sequence.length>1 && <button className="skipFilm" onClick={()=>switchFilm(next?.video_key || following.video_key)}>Next</button>}
                           <a
@@ -376,7 +364,7 @@ export function CinemaApp({ data }: { data: Data }) {
           <div ref={holder} className="river" hidden={!!current}>
             <SideStream
               current={current?.video_key}
-              sideFlow={venue !== 'classic' && roomMode !== '2d' && (showFlow || (venue === 'station' ? !filmPlaying : filmPaused))}
+              sideFlow={roomMode !== '2d' && (showFlow || (venue === 'station' ? !filmPlaying : filmPaused))}
               upcoming={upcoming} toggleNext={toggleNext}
               switchFilm={key => playback.current?.switchFilm(key)}
               play={key => playback.current?.play(key)}

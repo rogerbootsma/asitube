@@ -86,7 +86,7 @@
     .watch .asi-stage:has(.commentTrigger) .cinemaFlow { transition-property: opacity, left; }
   }
   /* Recenter the projection canvas for Side Flow, leaving its clocks intact. */
-  .watch .asi-stage:has(.asi-dock .ytComment):not(:has(.asi-panel:not([hidden]))) .cinemaFlow {
+  .watch .asi-cinema[data-venue=desert] .asi-stage:has(.asi-dock .ytComment):not(:has(.asi-panel:not([hidden]))) .cinemaFlow {
     --left-band: calc(var(--discussion-width) + 2 * var(--discussion-gap));
     --picture: min(var(--film-width), calc(100vw - var(--left-band) - var(--discussion-right)));
     --inset: max(min(6vw, 96px), calc(2 * var(--left-band) + var(--picture) - 100vw));
@@ -97,17 +97,26 @@
 /* A centered, landscape film leaves the near left lane under the drawer.
    Suppress keyboard focus there while the card clocks keep running. */
 @media (min-width:1024px) and (min-height:650px) and (min-aspect-ratio:3/2) and (max-aspect-ratio:19/10) {
-  #root[data-film-yaw="0"] .asi-stage:has(.ytComment) .cinemaFlow
+  #root[data-film-yaw="0"] .asi-cinema[data-venue=desert] .asi-stage:has(.ytComment) .cinemaFlow
     .filmPass:is([data-pass="0"],[data-pass="2"],[data-pass="4"],[data-pass="6"]) { visibility:hidden !important; }
 }
+/* Reserve the same column in the 3D view, projected player and hit targets. */
+#root .watch[data-room=drive-in] .asi-cinema:is([data-venue=classic],[data-venue=station])[data-wide=false] {
+  & .asi-stage:has(.ytComment):not(:has(.asi-panel:not([hidden]))) {
+    --discussion-left:calc(var(--discussion-width) + 2 * var(--discussion-gap));
+    & .asi-view, & .asi-dock .asi-screen:has(.player), & .cinemaFlow {left:var(--discussion-left)}
+  }
+  & .asi-expand {margin-right:0}
+  & .watchBar {order:-1;margin-right:auto}
+}
 @media (min-width:720px), (min-width:440px) and (max-height:519px) {
-  #root .watch[data-room='drive-in'] .asi-cinema[data-venue='desert'][data-wide='false']
+  #root .watch[data-room='drive-in'] .asi-cinema:is([data-venue='desert'],[data-venue='ocean'])[data-wide='false']
     .asi-dock:not(:has(.asi-panel:not([hidden]))) .asi-screen:has(.player) {
     max-width: var(--film-width,100vw);
     translate: 0 0;
     transition: translate .26s ease, max-width .26s ease;
   }
-  #root .watch[data-room='drive-in'] .asi-cinema[data-venue='desert'][data-wide='false']
+  #root .watch[data-room='drive-in'] .asi-cinema:is([data-venue='desert'],[data-venue='ocean'])[data-wide='false']
     .asi-dock:not(:has(.asi-panel:not([hidden]))):has(.ytComment) .asi-screen:has(.player) {
     --discussion-left: calc(var(--discussion-width) + 2 * var(--discussion-gap));
     max-width: calc(100vw - var(--discussion-left) - var(--discussion-right));
@@ -158,7 +167,7 @@
     top:calc(var(--controls,60px) + 8px);
     width:min(94vw,calc(var(--discussion-seat) * 16 / 9));
   }
-  #root .watch[data-room='drive-in'] .asi-cinema[data-venue='desert'][data-wide='false']
+  #root .watch[data-room='drive-in'] .asi-cinema:is([data-venue='desert'],[data-venue='ocean'])[data-wide='false']
     .asi-dock:not(:has(.asi-panel:not([hidden]))):has(.ytComment) .asi-screen:has(.embed) {
     top: 8px !important; width:min(94vw,calc(var(--discussion-seat) * 16 / 9));
     transform-origin:50% calc(50cqh - 8px);
@@ -176,7 +185,7 @@
     --film-width: min(68vw, 70dvh);
   }
   @media (prefers-reduced-motion: no-preference) {
-    #root .watch[data-room='drive-in'] .asi-cinema[data-venue='desert'][data-wide='false']
+    #root .watch[data-room='drive-in'] .asi-cinema:is([data-venue='desert'],[data-venue='ocean'])[data-wide='false']
       .asi-dock:not(:has(.asi-panel:not([hidden]))) .asi-screen:has(.player) {
       transition: translate .26s ease, max-width .36s ease, width .36s ease;
     }

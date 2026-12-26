@@ -31,7 +31,7 @@ export function WatchBar({ animal, film, title, signoffVenue, compact, ask, clos
   animal: string | null
   film: string
   ask: (text: string) => void
-  close: () => void
+  close?: () => void
   hasTrack: boolean
   setTrack: (sheet: CueSheet | null) => void
 }) {
@@ -154,8 +154,8 @@ export function WatchBar({ animal, film, title, signoffVenue, compact, ask, clos
       </button>}
       <YouTubeComment key={film} film={film} title={title} venue={signoffVenue}
         drawer={drawer} close={closeComment} />
-      <button type="button" aria-label="Dismiss reaction bar" title="Hide until restored in Driver"
-        onClick={close}><Icon name="close" /></button>
+      {close && <button type="button" aria-label="Dismiss reaction bar" title="Hide until restored in Driver"
+        onClick={close}><Icon name="close" /></button>}
       {open && animal && (
         <form onSubmit={e => { e.preventDefault(); send(question) }}>
           <div>

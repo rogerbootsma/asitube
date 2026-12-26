@@ -69,7 +69,11 @@ export async function testHost(page,target,requests){
         const el=document.querySelector(s)
         if(!el || !el.getClientRects().length)return true
         const style=getComputedStyle(el)
-        return style.opacity!=='1'||style.backgroundColor!=='rgba(0, 0, 0, 0)'||style.backgroundImage!=='none'
+        const surface=el.closest('.asi-tools')||el
+        const bg=getComputedStyle(surface).backgroundColor
+        const alpha=Number(bg.match(/, ([.\d]+)\)$/)?.[1]??1)
+        return style.opacity!=='1'||(el.matches('header,.brand')
+          ? alpha!==0||style.backgroundImage!=='none' : !(alpha>0&&alpha<1))
       }),selectors)
       assert.deepEqual(unexpected,[])
     }
@@ -77,13 +81,25 @@ export async function testHost(page,target,requests){
     await page.goto(root+'/station/')
     await ready()
     await page.locator('.cinemaFlow[data-browse=true][data-off=false] .filmPass').first().waitFor({state:'attached',timeout:2500})
-    await floating(['header.top','.browseBar','.streamTools','.seaFocus','.asi-tools','.asi-launch'])
-    await press('Hide films')
-    await press('Show films')
+    await floating(['header.top','.brand','.browseBar','.streamTools','.seaFocus','.asi-tools','.asi-launch'])
+    if(process.env.ASITUBE_MENU_SHOTS){
+      await page.locator('.stationHost').evaluate(el=>el.style.background='#e8ddcb')
+      await page.screenshot({path:'qa/menu-browse.png'})
+    }
+    const flow=button('Video Flow')
+    assert.equal(await flow.getAttribute('aria-pressed'),'true')
+    await flow.click()
+    assert.equal(await flow.getAttribute('aria-pressed'),'false')
+    await flow.click()
+    const center=button('Center view')
+    assert(await center.locator('svg').isVisible())
+    assert(await center.evaluate(el=>el.nextElementSibling.querySelector('button').ariaLabel==='Venue'))
+    await center.click()
+    assert(await page.evaluate(()=>window.centered))
     console.log('PASS station entry, floating controls and film flow')
     await page.goto(root+station)
     await ready()
-    const watchControls=['.watchStrip','.watchStrip > .windowKey','.modeKey','.asi-tools','.asi-launch','.classicCenter']
+    const watchControls=['.watchStrip','.watchStrip > .windowKey','.modeKey','.asi-tools','.asi-launch','.asi-center']
     const expectFlow=async on=>{
       await page.locator('.cinemaFlow[data-browse=false][data-off='+!on+'] .sidePick').first().waitFor({state:'attached',timeout:1500})
       assert.equal(await page.evaluate(()=>localStorage.getItem('asi:sideFlow')),'off')
@@ -102,7 +118,7 @@ export async function testHost(page,target,requests){
     const rect=await embed.boundingBox()
     const x=rect.x+rect.width/2,y=rect.y+rect.height/2
     const bars=async(top,bottom)=>{
-      const result=await page.evaluate(()=>['.watchStrip','.classicCenter','.asi-tools','.asi-expand'].map(s=>+getComputedStyle(document.querySelector(s)).opacity))
+      const result=await page.evaluate(()=>['.watchStrip','.watchBar','.asi-tools','.asi-expand'].map(s=>+getComputedStyle(document.querySelector(s)).opacity))
       console.log('menus',result)
       assert.deepEqual(result,[top,bottom,bottom,bottom])
     }
@@ -117,6 +133,10 @@ export async function testHost(page,target,requests){
     await page.waitForTimeout(500)
     await bars(1,1)
     await floating(watchControls)
+    if(process.env.ASITUBE_MENU_SHOTS){
+      await page.locator('.stationHost').evaluate(el=>el.style.background='#e8ddcb')
+      await page.screenshot({path:'qa/menu-watch.png'})
+    }
     await page.mouse.wheel(0,220)
     await page.waitForFunction(()=>window.zoomSteps?.some(k=>k>1),null,{timeout:1800})
     await page.mouse.wheel(0,-220)
@@ -127,7 +147,11 @@ export async function testHost(page,target,requests){
     const playback=async state=>{
       await host.evaluate(s=>window.change(s),state)
       await page.waitForFunction(on=>document.querySelector('.watch').hasAttribute('data-film-playing')===on,state===1,{timeout:1300})
-      await page.waitForTimeout(590)
+      await page.waitForFunction(()=>['.watchStrip','.watchBar','.asi-tools','.cinemaFlow'].every(selector=>{
+        const alpha=+getComputedStyle(document.querySelector(selector)).opacity
+        return alpha>.005&&alpha<.995
+      }),null,{timeout:1400})
+      await page.waitForFunction(value=>['.watchStrip','.cinemaFlow'].every(s=>+getComputedStyle(document.querySelector(s)).opacity===value),state===1?0:1,{timeout:1450})
       await bars(state===1?0:1,state===1?0:1)
       await expectFlow(state!==1)
     }
@@ -135,13 +159,13 @@ export async function testHost(page,target,requests){
     await page.mouse.move(900,12)
     await page.waitForTimeout(400)
     await bars(0,0)
-    await page.waitForTimeout(1040)
+    await page.waitForTimeout(1250)
     await bars(1,0)
     await press('Enter fullscreen')
     await page.waitForFunction(()=>!!document.fullscreenElement)
     const size=await page.evaluate(()=>[innerWidth,innerHeight])
     await page.mouse.move(1100,size[1]-8)
-    await page.waitForTimeout(1460)
+    await page.waitForTimeout(1690)
     await bars(0,1)
     assert.deepEqual(await bounds(),[[0,0,0,0],[0,0,0,0]])
     await press('Center on video')
@@ -152,7 +176,7 @@ export async function testHost(page,target,requests){
     await bars(0,1)
     await press('View')
     await page.mouse.move(40,400)
-    await page.waitForTimeout(450)
+    await page.waitForTimeout(1100)
     await bars(0,0)
     await playback(2)
     await floating(watchControls)
@@ -171,12 +195,13 @@ export async function testHost(page,target,requests){
     console.log('PASS station edges, paused and playing, panel, nested frame clicks and scroll, stable player')
     return
   }
-  if(target==='matrix'){
+  if(target==='matrix'||target==='comments'){
     const stub=(name,body)=>page.route('**/'+name+'.js*',r=>r.fulfill({contentType:'text/javascript',body}))
     await stub('scene','window.ASIScene={start:()=>({draw(){},dispose(){}})}')
     await stub('ocean','export const mountOcean=()=>({canvas:document.createElement("canvas"),set(){},dispose(){}})')
     await stub('classic','export const createClassicCinema=()=>({themes:new Proxy({},{get:()=>({name:"Test"})}),ready:Promise.resolve(),frames:1,lamps(){},player(){},calm(){},theme(){},film:{show(){},glow(){}},playing(){},sit(){},stop(){},start(){},dispose(){}})')
     await stub('guests','export const createAudience=()=>({settings:{},show(){},fill(){},dispose(){},cue(){},serve(){}})')
+    if(target==='comments')return (await import('./venue-comments.mjs')).testComments(page,root,film)
     await page.goto(root+'/watch/yt/'+film+'/')
     await page.locator('[data-venue=desert]').waitFor({timeout:3000})
     assert(!requests.some(r=>r.includes('/station')))

@@ -51,7 +51,6 @@ export function rememberSea() {
 type Options = { preset: string, retry: number, animals: string[], eco: boolean, reduced: boolean, watching: boolean, gathered: boolean, controls: boolean, calm: boolean, raised: boolean, center: number }
 type Sea = { set: (options: Partial<Options>) => void, dispose: () => void, canvas: HTMLCanvasElement }
 type Props = Omit<Options, 'controls'> & {
-  onPanned: (moved: boolean) => void
   fallback: () => void
   onFriends: (state: FriendsState) => void
   onPresets: (list: [string, string][]) => void
@@ -66,8 +65,7 @@ export function Ocean(props: Props) {
   useEffect(() => {
     const element = host.current!
     const screen = element.closest('.asi-stage')!.querySelector<HTMLElement>('.asi-screen')!
-    let width = screen.offsetWidth, yaw = 0, pitch = 0, lens = 67, moved = false
-    latest.current.onPanned(false)
+    let width = screen.offsetWidth, yaw = 0, pitch = 0, lens = 67
     function project() {
       const height = element.clientHeight
       projectPlayer(screen, width, height, yaw, pitch, height / (2 * Math.tan(lens * Math.PI / 360)))
@@ -120,13 +118,11 @@ export function Ocean(props: Props) {
       previous = read()
       sea = mountOcean(element, {
         ...previous, hostQuality: true, onError: fail,
-        onLook: (turn: number, tilt: number, fov: number, zoomed: boolean) => {
+        onLook: (turn: number, tilt: number, fov: number) => {
           if (closed) return
           yaw = turn
           pitch = tilt
           lens = fov
-          const offCenter = !!(turn || tilt || zoomed)
-          if (offCenter !== moved) latest.current.onPanned(moved = offCenter)
           project()
         },
         onPresets: (list: [string, string][]) => {

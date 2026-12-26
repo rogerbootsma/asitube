@@ -628,7 +628,7 @@ async function late() {
 async function visuals() {
   const p = await setup()
   await start(p,true)
-  await button(p,'Hide films').click()
+  await button(p,'Video Flow').click()
   await seat(p,'F')
   const capture = async name => {
     const n = await p.evaluate(() => window.__classic.room.frames)

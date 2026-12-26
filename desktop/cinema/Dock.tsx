@@ -13,12 +13,14 @@ export function Dock({
   children,
   sections,
   extra,
+  center,
   driverLabel = 'Driver',
   onVenueOpen,
 }: {
   children: ReactNode
   sections: Record<Menu, ReactNode>
   extra: ReactNode
+  center?: { label: string; run: () => void }
   driverLabel?: string
   onVenueOpen?: () => void
 }) {
@@ -69,6 +71,18 @@ export function Dock({
           if ((e.target as Element).matches('[data-dismiss]')) close()
         }}
       >
+        {center && (
+          <button type="button" className="asi-launch asi-center" aria-label={center.label}
+            title={center.label} onClick={() => { open(null); center.run() }}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="7.5" />
+              <path d="M12 2v5m0 10v5M2 12h5m10 0h5" />
+              <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+            </svg>
+            <span>{center.label}</span>
+          </button>
+        )}
         {(Object.keys(icons) as Menu[]).map(
           (name) =>
             sections[name] && (

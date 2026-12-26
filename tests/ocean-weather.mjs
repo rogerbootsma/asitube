@@ -46,7 +46,7 @@ try{
   await wait(0)
   await page.mouse.move(20,20)
   await btn('Return to stream').click()
-  await btn('Hide films').click()
+  await btn('Video Flow').click()
   await set({animals:['tiger','dog','monkey','gorilla','frog']})
   await page.locator('canvas[data-riders="tiger,dog,monkey,gorilla,frog"]').waitFor()
   for(const preset of presets){

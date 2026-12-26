@@ -264,15 +264,6 @@
   background: #362a1d;
   color: var(--beam);
 }
-.asi-cinema .asi-dock .asi-center {
-  position: absolute;
-  bottom: calc(var(--rail) + 10px);
-  left: 12px;
-  background: #0c0c10d9;
-  border: 1px solid #ffffff4d;
-  font-size: 12px;
-  min-height: 36px;
-}
 .asi-cinema .asi-dock :focus-visible {
   outline: 2px solid var(--beam);
   outline-offset: 2px;
@@ -533,9 +524,6 @@
 .asi-cinema .asi-status output {
   color: white;
 }
-.asi-cinema[data-wide='true'] .asi-dock:has(.asi-screen :is(.embed, iframe)) .asi-center {
-  display: none;
-}
 /* The player is mounted in place while the bar changes. Keep panels outside the video. */
 .asi-cinema[data-venue] .asi-stage:has(canvas) .asi-dock .asi-screen:is(:has(iframe), :has(.embed)) {
   top: calc((100cqh - var(--rail)) * 0.306) !important;
@@ -737,5 +725,3 @@
 .asi-rim input { accent-color: #bbffdf; cursor: pointer; margin: 0; }
 .asi-rim input[type='range'] { width: 100%; height: 26px; }
 .asi-rim input[type='checkbox'] { width: 18px; height: 18px; }
-
-.asi-cinema .asi-dock:has(.asi-panel:not([hidden])) .asi-center { display: none; }

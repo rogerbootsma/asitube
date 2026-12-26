@@ -109,6 +109,11 @@ body:has(.river) {
   cursor: pointer;
 }
 .asi-cinema .seaFocus {
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  & span {font-size:.87em; font-weight:700; padding:3px 8px; border-radius:20px; background:#fff2}
+  &[aria-pressed=true] span {color:#05281e; background:#acffdf}
   position: absolute;
   top: 82px;
   left: 22px;
@@ -125,8 +130,11 @@ body:has(.river) {
 .watch:has(.asi-cinema[data-sea-focus=true]) .river [aria-label^="Film river"] {
   display: none;
 }
+.asi-cinema[data-sea-focus=true] .cinemaFlow {opacity:0;interactivity:inert}
 .asi-cinema[data-sea-focus=true] .cinemaFlow .filmPass {
-  visibility: hidden !important;
+  &, & * {pointer-events:none!important}
+  visibility:hidden!important;
+  @media (prefers-reduced-motion:no-preference) {transition:visibility 0s .5s}
   animation-play-state: paused;
 }
 .asi-view .cabinLayer[hidden] {
@@ -219,10 +227,6 @@ body:has(.river) {
 }
 #root .watch[data-room='drive-in']:has(.cta) .asi-panel {
   max-height: calc(100dvh - var(--controls) - max(80px, 10dvh) - 8px);
-}
-#root .watch[data-room] .asi-center {
-  bottom: max(80px, 10dvh);
-  z-index: 4;
 }
 #root .watch[data-room] .asi-room-name {
   display: none;
@@ -669,7 +673,7 @@ body:has(.river) {
    viewport in a side view, including the space behind the front screen. */
 .cinemaFlow, .watchStrip .flowSwitch, .watchStrip .rimSwitch { display: none; }
 @media (min-width: 900px) and (min-height: 650px) and (min-aspect-ratio: 4/3) {
-  .watch:has(.asi-cinema[data-venue='desert'][data-wide='false']):not(:has(.asi-panel:not([hidden]))) {
+  .watch:has(.asi-cinema[data-wide='false']):not(:has(.asi-panel:not([hidden]))) {
     .watchStrip :is(.flowSwitch,.rimSwitch) { display: inline-flex; color: #cad3e3; }
     .watchStrip:has(.rimSwitch) .flowSwitch ~ :not(.rimSwitch) { order: 1; }
     .watchStrip .flowSwitch[aria-pressed='true'], .watchStrip .rimSwitch[data-lit='true'] {
@@ -680,6 +684,10 @@ body:has(.river) {
   }
 }
 /* The same stage and CSS clocks stay alive from browsing through playback. */
+.watch {
+  --control-fade: opacity .5s ease-in-out;
+  --menu-hide-duration: 1s;
+}
 .watch .cinemaFlow {
   display:block;
   position:absolute;
@@ -693,12 +701,12 @@ body:has(.river) {
 .cinemaFlow[data-off=true] .filmPass { animation-play-state:paused; }
 .cinemaFlow[data-browse=false][data-off=true] { opacity:0; }
 @media (prefers-reduced-motion:no-preference) {
-  .cinemaFlow[data-browse=false] { transition:opacity .5s ease-in-out; }
+  .watch .cinemaFlow { transition:var(--control-fade); }
 }
 .cinemaFlow[data-browse=true][data-off=true], .cinemaFlow[data-browse=true][data-off=true] .filmPass,
 .cinemaFlow .filmPass[data-playing=true] { visibility:hidden !important; }
 .asi-cinema:has(.asi-panel:not([hidden])) .cinemaFlow .filmPass,
-.asi-cinema:is([data-wide=true],:not([data-venue=desert],[data-venue=station])) .cinemaFlow[data-browse=false] .filmPass {
+.asi-cinema[data-wide=true] .cinemaFlow[data-browse=false] .filmPass {
   visibility:hidden !important;
   animation-play-state:paused;
 }
@@ -978,13 +986,12 @@ body:has(.river) {
   }
   #root .watch:has(.watchBar) .asi-status strong { color: #a4ffda; }
   #root .watch:has(.watchBar form) .asi-status { visibility: hidden; }
-  #root .watch:has(.watchBar) .asi-center { bottom: max(80px,10dvh); left: auto; right: 18px; }
 }
 @media (max-width: 1110px) {
   .watchBar a span { display: none; }
 }
 
-#siteNav{position:fixed;left:18px;bottom:max(6px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;padding:6px 12px;background:#070c1dda;border:1px solid #ffffff24;border-radius:30px;z-index:18;font:600 13px system-ui}
+#siteNav{position:fixed;left:18px;bottom:max(6px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;padding:6px 12px;background:#070c1db8;border:1px solid #ffffff24;border-radius:30px;z-index:18;font:600 13px system-ui}
 #siteNav a{background:none;border:0;padding:4px 1px;color:#e4ebff;text-decoration:none;font:inherit}
 #siteNav a:hover{color:#a7ffdf;text-decoration:underline}
 body:has(.watch:not([data-room="browse"]),[aria-label="Film preview"],dialog[open],.asi-panel:not([hidden])) #siteNav{display:none}
@@ -995,11 +1002,59 @@ body:has(.watch:not([data-room="browse"]),[aria-label="Film preview"],dialog[ope
 
 #root .watch .plainScreen .player:has(.cta) {background: linear-gradient(#06081355,#060813d9),var(--film-image) center / contain no-repeat #060813;}
 
+/* A common backdrop for control groups, never a strip across the scene. */
+#root .watch[data-room]:has(.asi-cinema[data-wide=false]) {
+  --control-surface:rgb(5 12 28 / .70);
+  & > :is(header.top,.watchStrip) {
+    background:transparent;
+    border-color:transparent;
+    box-shadow:none;
+    backdrop-filter:none;
+  }
+  & header :is(.browseBar,.streamTools), & .watchStrip :is(.windowKey,.modeKey,.original,.skipFilm),
+  & .asi-dock :is(.asi-tools,.asi-expand,.watchBar), & .seaFocus {
+    border:1px solid #d5e6ff47;
+    background:var(--control-surface);
+    border-radius:40px;
+    box-shadow:inset 0 1px #ffffff0f,0 3px 12px #02061738;
+  }
+  & .asi-dock, & .watchStrip .filmLabel {text-shadow:0 1px 2px #02061766}
+  & .asi-dock {z-index:2}
+  & .watchStrip .filmLabel {
+    flex:0 1 auto;
+    max-width:32vw;
+    margin-right:auto;
+    padding:3px 13px;
+    border-radius:16px;
+    background:var(--control-surface);
+  }
+  & .watchStrip :is(.original,.skipFilm) {padding:8px 12px}
+  & .watchStrip .rimSwitch[data-lit=false] {background:var(--control-surface)}
+  & .watchStrip .rimSwitch[data-lit=true] {background:#082e2cd9}
+  & .watchStrip :is(.modeKey,.windowKey,.original,.skipFilm):hover,
+  & .asi-expand:hover, & .seaFocus:hover {background:#233451e6}
+  & .flowSwitch[aria-pressed=true] {
+    color:#bbffe6;
+    background:#082e2cd9;
+    border-color:#99ffd681;
+  }
+  & .flowSwitch[aria-pressed=false] svg path {display:none}
+  & .watchBar > .commentTrigger:first-child:not(:hover,[aria-expanded=true]) {background:transparent;color:#eef4ff}
+  & .asi-launch {white-space:nowrap}
+  @media(max-width:1250px) {
+    & .asi-launch {width:44px;padding:0}
+    & .asi-launch span {display:none}
+  }
+  @media(max-width:1100px) {
+    & .watchStrip :is(.original,.skipFilm) {padding-inline:7px}
+  }
+}
+
 /* Keep the screen, light, reaction captions and passing films on their own layers. */
 #root .watch[data-room='drive-in'] {
   @media (prefers-reduced-motion: no-preference) {
-    & :is(.watchStrip, .asi-tools, .watchBar, .asi-expand, .asi-center, .stopLight) {
-      transition: opacity .5s ease-in-out;
+    & :is(.watchStrip, .asi-tools, .watchBar, .asi-expand, .stopLight) {
+      transition: var(--control-fade);
     }
   }
   &[data-film-playing]:not([data-cinema-full]):not([data-show-menus]):not(:has(
@@ -1007,12 +1062,12 @@ body:has(.watch:not([data-room="browse"]),[aria-label="Film preview"],dialog[ope
     .classicHost:active, .asi-screen .player[data-corner],
     .rimPanel:popover-open, .filmLabel [role=alert],
     .asi-cinema:is([data-venue=classic],[data-venue=station]) ~ .watchStrip:hover,
-    .asi-cinema:is([data-venue=classic],[data-venue=station]) .asi-dock:hover:not(:has(.asi-screen:hover)),
     :is(.watchStrip, .asi-tools, .watchBar) :focus-visible,
-    :is(.asi-expand, .asi-center, .stopLight):focus-visible
-  )) :is(.watchStrip, .asi-tools, .watchBar, .asi-expand, .asi-center, .stopLight) {
+    :is(.asi-expand, .stopLight):focus-visible
+  )):not(:has(.asi-cinema:is([data-venue=classic],[data-venue=station]) .asi-dock:hover):not(:has(.asi-screen:hover)))
+  :is(.watchStrip, .asi-tools, .watchBar, .asi-expand, .stopLight) {
     opacity: 0;
-    @media (prefers-reduced-motion: no-preference) { transition-duration: 1s; }
+    @media (prefers-reduced-motion: no-preference) { transition-duration: var(--menu-hide-duration); }
     &:not(.asi-cinema:is([data-venue=classic],[data-venue=station]) ~ .watchStrip), & * { pointer-events: none !important; }
   }
 }

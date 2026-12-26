@@ -136,6 +136,7 @@ export function windowFlow(canvas:HTMLCanvasElement,painter:Painter,signal:Abort
   const cards=new Map<HTMLElement,ReturnType<typeof makeCard>>()
   const frustum=new T.Frustum(),pv=new T.Matrix4()
   let x=-1,y=-1,nav:HTMLElement|null=null,checking=false,lastCheck=-Infinity
+  let style:CSSStyleDeclaration|undefined
   const pointer=new T.Vector2(),ray=new T.Raycaster()
   const hits:T.Intersection[]=[]
   stage?.addEventListener('pointermove',event=>{
@@ -144,15 +145,21 @@ export function windowFlow(canvas:HTMLCanvasElement,painter:Painter,signal:Abort
   },{capture:true,signal})
   stage?.addEventListener('pointerleave',()=>{x=y=-1},{signal})
   function clear(){
-    nav?.removeAttribute('data-pane');nav=null
+    nav?.removeAttribute('data-pane');nav=null;style=undefined
     for(const card of cards.values())card.dispose()
     cards.clear();scene.clear()
   }
   function draw(gl:T.WebGLRenderer,camera:T.PerspectiveCamera,enabled:boolean){
-    const active=enabled && stage?.closest('.asi-cinema')?.getAttribute('data-sea-focus')!=='true'
-      ? stage?.querySelector<HTMLElement>('.cinemaFlow[data-off=false]') : null
+    const active=enabled && stage?.querySelector<HTMLElement>('.cinemaFlow')
     if(!active){if(nav)clear();return}
-    if(active!==nav){clear();nav=active}
+    if(active!==nav){clear();nav=active;style=getComputedStyle(active)}
+    // The cards live in WebGL, outside the CSS opacity group. Read its live
+    // value once per frame so pause, resume and reversals share the UI clock.
+    const opacity=Number(style!.opacity)
+    const interactive=!nav.inert && opacity>.2
+    if(!interactive)nav.removeAttribute('data-pane')
+    // Keep the poster textures warm while hidden, without drawing or hit-testing.
+    if(!opacity || (nav.dataset.browse==='true' && nav.inert))return
     for(const [tile,card] of cards)if(tile.parentElement!==nav){
       scene.remove(card.mesh);card.dispose();cards.delete(tile)
     }
@@ -160,7 +167,11 @@ export function windowFlow(canvas:HTMLCanvasElement,painter:Painter,signal:Abort
       const card=makeCard(tile,geometry,painter)
       cards.set(tile,card);scene.add(card.mesh)
     }
-    const poses=Array.from(cards.values(),card=>flight(Number(card.tile.dataset.pass),Number(card.css.getPropertyValue('--flight'))))
+    const poses=Array.from(cards.values(),card=>{
+      const pose=flight(Number(card.tile.dataset.pass),Number(card.css.getPropertyValue('--flight')))
+      pose.fade*=opacity
+      return pose
+    })
     frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const rect=canvas.getBoundingClientRect()
     let i=0,any=false
@@ -177,6 +188,7 @@ export function windowFlow(canvas:HTMLCanvasElement,painter:Painter,signal:Abort
     const auto=gl.autoClear
     gl.autoClear=false
     try{gl.render(scene,camera)}finally{gl.autoClear=auto}
+    if(!interactive)return
     // Probe the station's resolved colour attachment, never the film or display.
     // Only one async pixel in flight. Opaque cabin surfaces keep their mouse events.
     const u=(x-rect.left)/rect.width,v=(rect.bottom-y)/rect.height,now=performance.now()
@@ -190,7 +202,7 @@ export function windowFlow(canvas:HTMLCanvasElement,painter:Painter,signal:Abort
       painter.throughPane(gl,u,v).then(open=>{
         if(nav===active&&!signal.aborted){
           const near=Math.abs(x-rect.left-u*rect.width)<12&&Math.abs(rect.bottom-y-v*rect.height)<12
-          active.toggleAttribute('data-pane',open&&near&&!canvas.hasAttribute('data-free'))
+          active.toggleAttribute('data-pane',open&&near&&!active.inert&&!canvas.hasAttribute('data-free'))
         }
       }).finally(()=>{checking=false})
     }
