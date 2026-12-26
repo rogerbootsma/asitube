@@ -92,7 +92,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
   const controls = useClassicControls()
   const previousRoom = useRef<Venue>('desert')
   const [classicError, setClassicError] = useState(false)
-  const [clearView, clear] = useState(station)
+  const [clearView, clear] = useState(false)
   useLayoutEffect(() => {
     if (!station) previousStation.current = venue
     if (!classic) previousRoom.current = venue
@@ -698,7 +698,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
           driverLabel={station ? 'Creatures' : classic ? 'Audience' : ocean ? 'Friends' : 'Driver'}
           extra={
             <>
-              {station && !wide && <button className="asi-center classicCenter" type="button" onClick={orbit.center}>Back to screen</button>}
+              {station && !wide && <button className="asi-center classicCenter" type="button" onClick={orbit.center}>{filmSelected?'Center on video':'Back to screen'}</button>}
               {classic && !wide && (
                 <button className="asi-center classicCenter" type="button" onClick={controls.center}>
                   {filmSelected ? 'Center on video' : 'Center view'}
@@ -775,7 +775,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                         title={venues[v]}
                         aria-pressed={venue === v}
                         onPointerEnter={v==='station' ? prepareStation : v==='classic' && !classic ? prepareClassic : undefined}
-                        onClick={() => { clear(v==='station'); stationFailed(false); setClassicError(false); setSeaError(false); setVenue(v) }}
+                        onClick={() => { clear(false); stationFailed(false); setClassicError(false); setSeaError(false); setVenue(v) }}
                       >
                         {venues[v]}
                       </button>

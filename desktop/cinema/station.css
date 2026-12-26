@@ -25,3 +25,17 @@
     & p{font-size:clamp(14px,1.15vw,18px);max-width:29em}
   }
 }
+
+/* Only the station draws these faces. The original, focusable controls share
+   their exact projected rectangle and are mouse-active through glass only. */
+.asi-cinema[data-venue=station] .cinemaFlow[data-browse=true] {
+  & .filmPass {
+    width:640px;
+    height:413px;
+    transform-origin:0 0;
+    opacity:0!important;
+  }
+  &:not([data-pane]) .filmPass {
+    &, & *, &::after { pointer-events:none!important; }
+  }
+}

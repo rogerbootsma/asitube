@@ -30,7 +30,7 @@ export function useStationControls(watching:boolean){
     setGuests(!guests)
     try{localStorage.setItem('asi:stationGuests',guests?'off':'on')}catch{}
   }
-  const center=()=>scene.current?.go('back')
+  const center=()=>scene.current?.center()
   const station=present ? scene.current : null
   const chairs=station?.seats.slice(0,41).filter(s=>!watching || (s.id!==17 && s.id!==18)) ?? []
   function step(delta:number){
@@ -50,15 +50,20 @@ export function useStationControls(watching:boolean){
         <button type="button" aria-label="Previous seat" onClick={()=>step(-1)}>‹</button>
         <button type="button" aria-pressed={location.kind==='sit'} onClick={()=>step(0)}>Sit</button>
         <button type="button" aria-label="Next seat" onClick={()=>step(1)}>›</button>
-        <button type="button" onClick={center}>Back</button>
+        <button type="button" onClick={()=>station.go('back')}>Back</button>
       </div>
       {location.kind==='sit' && <small>{station.seats[location.seat]?.label}</small>}
       <div role="group" aria-label="Explore">
         <button type="button" onClick={()=>{station.go('walk');station.renderer.domElement.focus()}}>Walk</button>
         <button type="button" onClick={()=>station.go('outside')}>Outside</button>
-        <button type="button" onClick={()=>{center();station.moment('day');setTime('day')}}>Reset view</button>
+        <button type="button" onClick={()=>{station.go('back');station.moment('day');setTime('day')}}>Reset view</button>
       </div>
-      <small>Drag to look around. Walk with W A S D. Press H to return to the screen.</small>
+      {watching && <div role="group" aria-label="Screen distance">
+        <button type="button" onClick={()=>station.zoom(1.13)}>Zoom out</button>
+        <button type="button" onClick={center}>Center</button>
+        <button type="button" onClick={()=>station.zoom(.88)}>Zoom in</button>
+      </div>}
+      <small>Drag to look around. Walk with W A S D. Scroll or press + / − to zoom. Press H to center the screen.</small>
       <label>Places<select value="" onChange={e=>station.go('place',e.target.value)}>
         <option value="" disabled>Choose a place</option>
         {Object.entries(station.places).map(([id,p])=><option key={id} value={id}>{p.name}</option>)}
@@ -134,7 +139,7 @@ export function Station(props:Props){
         const p=latest.current
         const next=p.watching&&!p.wide ? stage.querySelector<HTMLElement>('.asi-screen .player') : null
         if(player!==next){s.player(player=next);previous=null}
-        s.playing(p.state===1 && !!player)
+        if(!player||p.state!==3)s.playing(p.state===1 && !!player)
         if(quiet!==p.still)s.calm(quiet=p.still)
         if(player){
           const video=!p.still && p.live.current

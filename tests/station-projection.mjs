@@ -7,15 +7,17 @@ const piece=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,s
 // Use the actual camera, seating, occlusion and player functions, minus GPU resources.
 const ts=`
 import * as T from 'three'
+import {FilmView} from './filmView'
 import {front,screen,seats,cinemaSeats,places} from './plan'
 export {screen,seats}
-export function sample(w:number,h:number,id:number){
+export function sample(w:number,h:number,id:number,elapsed=0){
+const playing=elapsed>0
 const canvas={clientWidth:w,clientHeight:h}
 const camera=new T.PerspectiveCamera(60,w/h,.05,400)
 const film={film:'player'},options={},allSeats=seats,guests=null
 let disposed=false,reduce=false,still=false,jumped=false,zone=0
 const zoneAt=()=>0,redraw=()=>{}
-`+piece('  const view={','  const ground=model.floor')+
+`+piece('  const framing=','  const ground=model.floor')+
 piece('  function go(kind:', '  function letGo(')+
 piece('  let player:HTMLElement','  // ---- drawing')+`
 player={hasAttribute(){return false},toggleAttribute(){},style:{}}
@@ -44,6 +46,22 @@ for(const [w,h] of [[1366,768],[1920,1080],[2560,1249]]){
   }
   assert.deepEqual(skipped,[])
   console.log(w,h,'corner fallback seats',skipped)
+}
+for(const [w,h] of [[1366,768],[1920,1080],[2560,1249]]){
+  const failed=new Set()
+  for(let id=-1;id<seats.length;id++){
+    if([17,18].includes(id))continue
+    for(let i=1;i<=17;i++){
+      const {covered,camera}=sample(w,h,id,i*.05)
+      if(covered)failed.add(id)
+      if(i===17){
+        const p=new Vector3(screen.half,screen.y+screen.high,screen.z).project(camera)
+        assert(Math.abs(Math.max(p.x,p.y)-.93)<1e-6)
+      }
+    }
+  }
+  assert.deepEqual([...failed],[])
+  console.log(w,h,'PASS 17 approach steps per view')
 }
 assert(max<2)
 console.log('PASS',count,'corners, maximum projection error',max,'CSS pixels')

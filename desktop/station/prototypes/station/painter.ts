@@ -143,6 +143,13 @@ export class Painter{
   // loose: things in the station itself move, such as doors.
   // busy: something besides the view changes, such as the film or the sun.
   // again: start afresh, after something jumped.
+  async throughPane(gl:T.WebGLRenderer,u:number,v:number){
+    const target=this.once,pixel=new Uint8Array(4)
+    try{
+      await gl.readRenderTargetPixelsAsync(target,Math.floor(u*target.width),Math.floor(v*target.height),1,1,pixel)
+      return pixel[3]<204
+    }catch{return false}
+  }
   draw(gl:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,earth:T.Texture,busy:boolean,again=false,loose=false){
     const size=gl.getDrawingBufferSize(this.uniforms.size.value),u=this.uniforms
     const w=Math.ceil(size.x*this.scale),h=Math.ceil(size.y*this.scale)

@@ -3,6 +3,8 @@ import {createFilm} from '../classic/film'
 import {createEarth} from '../planetoid/earth'
 import {boxNumbers} from './light'
 import {along,tourTime,walkTime} from './tour'
+import {windowFlow} from './windowFlow'
+import {FilmView} from './filmView'
 import {Painter} from './painter'
 import type {Guests} from './guests'
 import {modelKit,fetchModel} from './model'
@@ -50,13 +52,14 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     start(){if(!disposed&&api&&!running){running=true;api.start()}},
     stop(){running=false;cancelAnimationFrame(raf);raf=0;api?.stop()},
     player(el:HTMLElement|null){api?.player(el)},
-    playing(on:boolean){if(playing!==on){playing=on;api?.redraw()}},
+    playing(on:boolean){if(playing!==on){playing=on;api?.playback()}},
     calm(on:boolean){reduce=on;api?.calm(on)},
     creatures(on:boolean){return api?.invite(on)},
     moment(id:string){api?.goTo(id)},
     sit(id:number){api?.go('sit',id)},
     go(kind:View,id?:number|string,quick=false){api?.go(kind,id,quick)},
     press(key:string,down:boolean){api?.press(key,down)},
+    center(){api?.center()},
     zoom(k:number){api?.zoom(k)},
     look(x:number,y:number){api?.turnBy(x,y)},
     redraw(){api?.redraw()},
@@ -117,13 +120,14 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     finally{coming=false}
   }
   // ---- where you are ---------------------------------------------------
+  const framing=new FilmView()
   const view={kind:'back' as View,seat:front,place:'door',yaw:0,tilt:0,far:19,fov:58}
   const feet=new T.Vector3(.0,1.5,7.4),eye=new T.Vector3(),turn=new T.Quaternion(),q=new T.Quaternion(),v=new T.Vector3(),X=new T.Vector3(1,0,0),Y=new T.Vector3(0,1,0)
   let floor=1.5,trip=1,fromEye=new T.Vector3(),fromTurn=new T.Quaternion(),fromFov=58,fov=58
   const keys=new Set<string>()
   // Looking round has some weight: `pull` is how far the view still has to turn, `spin` how fast it turns now.
   const pull={x:0,y:0},spin={x:0,y:0},gait=new T.Vector3()
-  const turnBy=(x:number,y:number)=>{pull.x+=x;pull.y=clamp(view.tilt+pull.y+y,-1.5,1.5)-view.tilt;if(reduce)settleLook();redraw()}
+  const turnBy=(x:number,y:number)=>{if(player&&(x||y))framing.look();pull.x+=x;pull.y=clamp(view.tilt+pull.y+y,-1.5,1.5)-view.tilt;if(reduce)settleLook();redraw()}
   const settleLook=()=>{view.yaw+=pull.x;view.tilt+=pull.y;pull.x=pull.y=spin.x=spin.y=0}
   const gliding=()=>Math.abs(pull.x)+Math.abs(pull.y)>1e-5||Math.abs(spin.x)+Math.abs(spin.y)>2e-4
   function glide(dt:number){
@@ -168,6 +172,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     else if(kind==='outside'){{const s=earth.light.sunWay.value;view.yaw=[-1.2,1.95,-1.95,1.2].map(a=>[a,-Math.sin(a)*s.x+Math.cos(a)*s.z] as const).sort((a,b)=>b[1]-a[1])[0][0]};view.tilt=-.19;view.far=45;view.fov=42}
     else{view.fov=66;if(before==='outside'||before==='back')view.yaw=0}
     stood()
+    framing.reset(turn)
     // Only widen a seat's initial field of view if a wall corner would be clipped.
     // The camera already compensates for aspect ratios narrower than 1.45.
     if(kind==='sit' && view.seat<cinemaSeats && player){
@@ -185,6 +190,13 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
 
     options.onView?.(kind,view.seat)
     redraw()
+  }
+  function center(){
+    letGo()
+    if(player && framing.centered && (view.kind==='back'||view.kind==='sit'&&view.seat<cinemaSeats)){
+      framing.playback();redraw();return
+    }
+    go(player&&view.kind==='sit'&&view.seat<cinemaSeats?'sit':'back')
   }
   let veil=0
   // Free looking: after a click the view follows the mouse, until the next click.
@@ -215,10 +227,10 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   function blocked(){
     const seats=allSeats.slice(0,cinemaSeats),flip=seats.map(s=>s.turn.clone().invert());let n=0
     for(let i=0;i<9;i++)for(let j=0;j<6;j++){
-      ray.set(screen.x+screen.half*(i/4-1),screen.y+screen.high*(j/2.5-1),screen.z).sub(eye);const far=ray.length();ray.divideScalar(far)
+      ray.set(screen.x+screen.half*(i/4-1),screen.y+screen.high*(j/2.5-1),screen.z).sub(camera.position);const far=ray.length();ray.divideScalar(far)
       if(seats.some((s,k)=>{
         if(view.kind==='sit'&&k===view.seat)return false
-        const o=eye.clone().sub(s.at).applyQuaternion(flip[k]),d=ray.clone().applyQuaternion(flip[k])
+        const o=camera.position.clone().sub(s.at).applyQuaternion(flip[k]),d=ray.clone().applyQuaternion(flip[k])
         for(const [y0,y1,w,z] of s.kind==='hanging'?[[-.5,.10,.66,0]]:s.kind==='daybed'?[[.1,.72,.6,.6]]:s.kind==='sack'?guests?.on&&guests.taken(k)?[[-.19,.36,.40,.25],[.1,.62,.27,0]]:[[-.19,.36,.40,.25]]:[[.1,.72,.48,.2]]){const h=(z-o.z)/d.z;if(h<=0||h>far)continue;const x=o.x+d.x*h,y=o.y+d.y*h;if(Math.abs(x)<w&&y>y0&&y<y1)return true}
         return false
       }))n++
@@ -288,7 +300,9 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
       w=canvas.clientWidth;h=canvas.clientHeight
       renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(8400000/(w*h)))*steps[level][2]);renderer.setSize(w,h,false);jumped=true
     }
-    camera.aspect=w/h;camera.fov=Math.min(108,T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(fov/2))*Math.max(1,1.45/camera.aspect))));camera.updateProjectionMatrix();camera.updateMatrixWorld()
+    camera.aspect=w/h;camera.fov=Math.min(108,T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(fov/2))*Math.max(1,1.45/camera.aspect))));camera.updateProjectionMatrix()
+    const dolly=trip>=1 && (view.kind==='back'||view.kind==='sit'&&view.seat<cinemaSeats) && framing.apply(camera,!!player&&playing,elapsed,reduce)
+    camera.updateMatrixWorld()
     // ---- light
     // The restaurant looks the other way, so there the Earth is tipped the other way too. It turns over while you
     // are in the passage or the docking hall, which have no windows. From outside the station flies level.
@@ -309,7 +323,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     const tip=earth.state.pitch*Math.PI/180;light.tiltSin.value=Math.sin(tip);light.tiltCos.value=Math.cos(tip)
     const lively=film.update(still?0:elapsed)
     const flying=earth.state.speed>0
-    const live=!still&&(flying||trip<1||keys.size>0||gliding()||gait.lengthSq()>0||(free&&steer.lengthSq()>0)||view.kind==='tour'||turning||doors||wings!==model.wings||veil>0||(view.kind==='walk'&&Math.abs(floor-feet.y)>.001)||Math.abs(goal-hush)>.004||Math.abs(lit-lampsNow)>.004)
+    const live=!still&&(dolly||flying||trip<1||keys.size>0||gliding()||gait.lengthSq()>0||(free&&steer.lengthSq()>0)||view.kind==='tour'||turning||doors||wings!==model.wings||veil>0||(view.kind==='walk'&&Math.abs(floor-feet.y)>.001)||Math.abs(goal-hush)>.004||Math.abs(lit-lampsNow)>.004)
     if(model.shown.fine!==level<2){model.shown.fine=level<2;model.refresh()}const lines_=canvas.height*Math.sqrt(steps[level][1]);model.uniforms.pixelSize.value=2*Math.tan(camera.fov*Math.PI/360)/canvas.height;zone=zoneAt(camera.position);model.pick(camera,lines_,zone);model.uniforms.expose.value=zone===7?.66+1.05*dark:1
     gain[7]=.2+.75*dark;model.uniforms.night.value=Math.sqrt(dark)*(zone===7||zone===1?1:.6)
     // ---- the picture
@@ -330,6 +344,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
       alive=here&&guests!.busy;painter.crowd.value=here?1:0
       renderer.setRenderTarget(null)
       painter.draw(renderer,scene,camera,picture??blank,lively||flying||shifted||glanced||live||still||alive,jumped,doors||wings!==model.wings)
+      flights.draw(renderer,camera,!player && zone===0)
       if(guests)guests.root.visible=false
     }
     earth.space.visible=true;model.solid.visible=model.glass.visible=false;model.proxy.visible=true
@@ -358,8 +373,9 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
       const attrs=['position','left','top','width','height','transform-origin','transform']
       const prev=attrs.map(k=>[k,el.style.getPropertyValue(k),el.style.getPropertyPriority(k)])
       restore=()=>{for(const [k,v,p] of prev)el.style.setProperty(k,v,p);el.removeAttribute('data-corner')}
-      if(view.kind==='sit'&&view.seat<cinemaSeats)go([17,18].includes(view.seat)?'back':'sit',view.seat,true)
+      go(view.kind==='sit'&&view.seat<cinemaSeats&&![17,18].includes(view.seat)?'sit':'back',view.seat,true)
     }
+    else framing.playback()
     film.show(el?'player':'none')
     model.shown.screen=!!el;model.refresh();jumped=true;redraw()
   }
@@ -401,7 +417,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   function zoom(k:number){
     if(!(k>0))return
     if(view.kind==='outside')view.far=clamp(view.far*k,16,150)
-    else view.fov=clamp(view.fov*k,14,95)
+    else if(!(player && (view.kind==='back'||view.kind==='sit'&&view.seat<cinemaSeats) && framing.zoom(k)))view.fov=clamp(view.fov*k,14,108)
     redraw()
   }
   canvas.addEventListener('wheel',e=>{
@@ -416,7 +432,9 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     const k=e.key.toLowerCase()
     if(k==='escape')letGo()
     else if(k==='g'){if(!e.repeat)options.onToggle?.()}
-    else if(k==='home'||k==='h')go('back')
+    else if(k==='home'||k==='h')center()
+    else if(k==='+'||k==='=')zoom(.93)
+    else if(k==='-')zoom(1.07)
     else if(['w','a','s','d','arrowright','arrowleft','arrowup','arrowdown','shift'].includes(k)){
       if(k.length===1&&view.kind!=='walk')go('walk')
       press(k,true)
@@ -429,9 +447,10 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){cancelAnimationFrame(raf);raf=0;reset()}else redraw()
   },{signal})
+  const flights=windowFlow(canvas,painter,signal)
   const observer=new ResizeObserver(redraw);observer.observe(canvas)
   cleanup=()=>{
-    clearTimeout(patterns);observer.disconnect()
+    clearTimeout(patterns);observer.disconnect();flights.dispose()
     canvas.onpointermove=canvas.onpointerdown=canvas.onlostpointercapture=canvas.onpointerleave=canvas.ondblclick=null
     reset();restore?.();player=null
     if(query)gl.deleteQuery(query)
@@ -443,7 +462,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   go('back',undefined,true)
   await painter.prepare(renderer,scene,camera)
   check()
-  return {film,view,go,turnBy,press,zoom,goTo,invite,redraw,player:setPlayer,
+  return {film,view,go,center,playback(){framing.playback();redraw()},turnBy,press,zoom,goTo,invite,redraw,player:setPlayer,
     start(){last=0;redraw()},stop:reset,
     calm(value:boolean){if(guests)guests.settings.lively=!value;redraw()},
     get frames(){return frames}}
