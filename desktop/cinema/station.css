@@ -41,9 +41,32 @@
   }
 }
 
-/* Reveal only the requested edge. Keep open panels and keyboard focus usable. */
-#root .watch[data-room=drive-in][data-cinema-full]:has(.asi-cinema[data-venue=station]) {
-  & > .watchStrip {background:linear-gradient(#050917c9,transparent)}
+/* Float the controls over the windows. Leave open panels and lists opaque. */
+#root .watch[data-room]:has(.asi-cinema[data-venue=station][data-wide=false]) {
+  & > :is(header.top,.watchStrip),
+  & header :is(.browseBar,.streamTools,.windowKey,.modeKey,.grouping button),
+  & :is(.asi-tools,.asi-launch,.asi-launch svg,.asi-expand,.asi-center,.seaFocus) {
+    background:transparent;
+    border-color:transparent;
+    box-shadow:none;
+    backdrop-filter:none;
+  }
+  & > header, & header button, & :is(.asi-launch,.asi-expand,.asi-center,.seaFocus) {
+    text-shadow:0 1px 3px #000,0 0 7px #020617;
+  }
+  & :is(header,.asi-tools,.asi-expand) svg {filter:drop-shadow(0 1px 2px #000)}
+  & header button[aria-pressed=true] {text-shadow:none}
+  & :is(.windowKey,.modeKey,.asi-launch,.asi-expand,.asi-center,.seaFocus):hover,
+  & .asi-launch:hover svg {color:#bbffdf}
+}
+body:has(.asi-cinema[data-venue=station][data-wide=false]) #siteNav {
+  background:transparent;
+  border-color:transparent;
+  text-shadow:0 1px 3px #000,0 0 7px #020617;
+}
+
+/* Reveal only the requested edge during playback. Keep open panels and keyboard focus usable. */
+#root .watch[data-room=drive-in][data-cinema-full][data-film-playing]:has(.asi-cinema[data-venue=station]) {
   @media (prefers-reduced-motion:no-preference) {
     & :is(.watchStrip,.asi-tools,.asi-expand,.asi-center,.stopLight){transition:opacity .32s ease}
   }

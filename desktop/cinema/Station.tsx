@@ -89,8 +89,8 @@ export function Station(props:Props){
   useLayoutEffect(()=>{latest.current=props;sync.current()})
   useLayoutEffect(()=>{
     const watch=canvas.current?.closest<HTMLElement>('.watch')
-    if(watch && phase==='ready' && props.watching && !props.wide)return fullscreenMenus(watch)
-  },[phase,props.watching,props.wide])
+    if(watch && phase==='ready' && props.watching && props.state===1 && !props.wide)return fullscreenMenus(watch)
+  },[phase,props.watching,props.state,props.wide])
   useLayoutEffect(()=>{
     if(phase!=='ready'||!props.watching||props.wide||!props.consent)return
     const embed=canvas.current?.closest('.asi-stage')?.querySelector<HTMLElement>('.player .embed:not(.post,.previewPrint)')

@@ -64,8 +64,28 @@ export async function testHost(page,target,requests){
       onmessage=e=>{if(e.data.film){window.current=e.data.film;change(2)}}
       parent.postMessage({init:true},location.origin)
     </script>`}))
+    const floating=async selectors=>{
+      const unexpected=await page.evaluate(list=>list.filter(s=>{
+        const el=document.querySelector(s)
+        if(!el || !el.getClientRects().length)return true
+        const style=getComputedStyle(el)
+        return style.opacity!=='1'||style.backgroundColor!=='rgba(0, 0, 0, 0)'||style.backgroundImage!=='none'
+      }),selectors)
+      assert.deepEqual(unexpected,[])
+    }
+    await page.goto(root+'/station/')
+    await ready()
+    await page.locator('.cinemaFlow[data-browse=true][data-off=false] .filmPass').first().waitFor({state:'attached',timeout:2500})
+    await floating(['header.top','.browseBar','.streamTools','.seaFocus','.asi-tools','.asi-launch'])
+    await press('Hide films')
+    await press('Show films')
+    console.log('PASS station entry, floating controls and film flow')
     await page.goto(root+station)
     await ready()
+    const watchControls=['.watchStrip','.watchStrip > .windowKey','.modeKey','.asi-tools','.asi-launch','.classicCenter']
+    await floating(watchControls)
+    // The expand shortcut becomes available once the embed mounts.
+    watchControls.push('.asi-expand')
     await press('Load YouTube')
     const embed=page.locator('.embed > iframe')
     const frame=await embed.elementHandle()
@@ -89,7 +109,8 @@ export async function testHost(page,target,requests){
     await page.mouse.click(x,y)
     assert(await filmFrame.evaluate(()=>window.clicked))
     await page.waitForTimeout(500)
-    await bars(0,0)
+    await bars(1,1)
+    await floating(watchControls)
     await page.mouse.wheel(0,220)
     await page.waitForFunction(()=>window.zoomSteps?.some(k=>k>1),null,{timeout:1800})
     await page.mouse.wheel(0,-220)
@@ -97,6 +118,13 @@ export async function testHost(page,target,requests){
     console.log('nested frame zoom',await page.evaluate(()=>window.zoomSteps))
     const after=await embed.boundingBox()
     assert(Math.abs(rect.y-after.y)<1)
+    const playback=async state=>{
+      await host.evaluate(s=>window.change(s),state)
+      await page.waitForFunction(on=>document.querySelector('.watch').hasAttribute('data-film-playing')===on,state===1,{timeout:1300})
+      await page.waitForTimeout(590)
+      await bars(state===1?0:1,state===1?0:1)
+    }
+    await playback(1)
     await page.mouse.move(900,12)
     await page.waitForTimeout(400)
     await bars(0,0)
@@ -104,7 +132,6 @@ export async function testHost(page,target,requests){
     await bars(1,0)
     await press('Enter fullscreen')
     await page.waitForFunction(()=>!!document.fullscreenElement)
-    await host.evaluate(()=>window.change(1))
     const size=await page.evaluate(()=>[innerWidth,innerHeight])
     await page.mouse.move(1100,size[1]-8)
     await page.waitForTimeout(1460)
@@ -120,6 +147,11 @@ export async function testHost(page,target,requests){
     await page.mouse.move(40,400)
     await page.waitForTimeout(450)
     await bars(0,0)
+    await playback(2)
+    await floating(watchControls)
+    await playback(1)
+    await playback(0)
+    await floating(watchControls)
     assert(await frame.evaluate(e=>e.isConnected&&e===document.querySelector('.embed > iframe')))
     console.log('PASS station edges, paused and playing, panel, nested frame clicks and scroll, stable player')
     return
