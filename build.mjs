@@ -14,7 +14,7 @@ await import('./desktop/build.mjs')
 // A fresh document must load a matching set of scripts and styles on Pages.
 const version=await versionForSite()
 const links=films.map(f=>'<li><a href="https://www.youtube.com/watch?v='+f.id+'">'+f.title.replaceAll('&','&amp;')+'</a></li>').join('')
-for (const path of ['', '@ASITube/flow/', ...films.map(f=>'watch/yt/'+f.id+'/')]) {
+for (const path of ['', 'cinema/', 'sea/', 'cadillac/', '@ASITube/flow/', ...films.map(f=>'watch/yt/'+f.id+'/')]) {
   await mkdir('dist/'+path,{recursive:true})
   await writeFile('dist/'+path+'index.html',html.replace('/boot.js','/boot.js?v='+version).replace('<!--films-->',links))
 }

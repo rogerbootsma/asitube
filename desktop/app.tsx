@@ -5,7 +5,7 @@ import { marquee } from './commerce/flowPoster'
 import { cover } from './covers'
 import { watch, source, duration } from './core/links'
 import BrowseBar from './BrowseBar'
-import { recalledRoom, rememberVenue, requestedVenue } from './core/venue'
+import { recalledRoom, rememberVenue, requestedVenue, venuePath, venueUrl, type Venue } from './core/venue'
 import './app.css'
 
 const Screen = lazy(async () => ({ default: (await import('./core/Screen')).Screen }))
@@ -21,7 +21,6 @@ type Item = {
 type Lane = { label: string; id: string; films: Item[] }
 type Data = { scope: string; title: string; lanes: Lane[] }
 const channel=(id:string)=>id.startsWith('@')?'https://www.youtube.com/'+id:'https://www.youtube.com/channel/'+id
-const route = '/'
 function readPage() {
   return {url: new URL(location.href), resume: history.state?.resume as string | undefined}
 }
@@ -116,8 +115,27 @@ export function CinemaApp({ data }: { data: Data }) {
   const hash = url.hash
   const runtime = url.searchParams.get('by') === 'runtime'
   const query = runtime ? '?by=runtime' : ''
+  const route = requestedVenue(url) || venue !== 'desert' ? venuePath(venue) : '/'
   const collection = route + query
-  const link = (f: Item) => watch(f.video_key) + query
+  const link = (f: Item) => route === '/' ? watch(f.video_key) + query
+    : collection + (query ? '&' : '?') + 'film=' + f.video_key.slice(3)
+  function changeVenue(next: Venue) {
+    const dest = venueUrl(new URL(location.href), next)
+    history.replaceState(history.state, '', dest)
+    setVenue(next)
+    setPage(readPage())
+  }
+  useEffect(() => {
+    const entry = new URL(location.href)
+    const explicit = requestedVenue(entry)
+    if (explicit) {
+      const canonical = venueUrl(entry, explicit)
+      if (entry.href !== canonical.href) {
+        history.replaceState(history.state, '', canonical)
+        setPage(readPage())
+      }
+    }
+  }, [])
   function navigate(path: string, focusFilm?: string) {
     if (!desktop) return location.assign(path)
     history.pushState(focusFilm ? {resume: focusFilm} : null, '', path)
@@ -160,7 +178,8 @@ export function CinemaApp({ data }: { data: Data }) {
     return lanes.length === 1 ? lanes[0].films : shelf(lanes)
   }, [selected, categories, all])
   const films = categories.flatMap((l) => l.films)
-  const current = films.find((f) => watch(f.video_key) === url.pathname)
+  const filmId = requestedVenue(url) && url.searchParams.get('film')
+  const current = films.find(f => watch(f.video_key) === url.pathname || (filmId && f.video_key === 'yt:' + filmId))
   const closeFilm = current ? () => navigate(collection, current.video_key) : undefined
   const sequence = selected.length ? mix : films
   const following = current ? sequence[(sequence.indexOf(current) + 1) % sequence.length] : undefined
@@ -184,7 +203,7 @@ export function CinemaApp({ data }: { data: Data }) {
   }
   useEffect(() => {
     function change() {
-      const explicit = requestedVenue(new URLSearchParams(location.search))
+      const explicit = requestedVenue(new URL(location.href))
       if (explicit) setVenue(explicit)
       setPage(readPage())
     }
@@ -245,7 +264,7 @@ export function CinemaApp({ data }: { data: Data }) {
               onCompactChange={onCompactChange}
               roomMode={desktop ? roomMode : undefined}
               initialVenue={venue}
-              onVenue={setVenue}
+              onVenue={changeVenue}
               cues={false}
               roomNavigation={desktop ? (key) => choose(key, '#drive-in') : undefined}
               renderControls={
@@ -363,7 +382,7 @@ export function CinemaApp({ data }: { data: Data }) {
               films={mix} all={all} toggleGroup={toggleGroup}
               renderHeader={(chooseGroup, actions) => browseSlot && createPortal(
                 <>
-                  <BrowseBar key={query} runtime={runtime} follow={follow} labels={categories.map(l => l.label)}
+                  <BrowseBar route={route} key={query} runtime={runtime} follow={follow} labels={categories.map(l => l.label)}
                     selected={selected} choose={chooseGroup} />
                   <div className="streamTools">{actions}<Fullscreen /></div>
                 </>, browseSlot

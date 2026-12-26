@@ -141,9 +141,15 @@ function unload(){
   $('permission').hidden=false;$('embed').hidden=true
   lighting()
 }
+const venueRoute=/^\/(cinema|sea|cadillac)\/$/.test(location.pathname)
 function route(){
-  const url=watch?new URL('watch/yt/'+current().id+'/#drive-in',root):new URL('/',root)
+  const url=venueRoute?new URL(location.href):watch?new URL('watch/yt/'+current().id+'/#drive-in',root):new URL('/',root)
   url.search=location.search
+  if(venueRoute){
+    if(watch)url.searchParams.set('film',current().id)
+    else url.searchParams.delete('film')
+    url.hash=watch?'drive-in':''
+  }
   history.replaceState(watch?null:{resume:'yt:'+current().id},'',url)
 }
 function enter(){
@@ -399,7 +405,8 @@ function animate(now){
   }else lastStill=null
   try{draw(v,w,h,t,eco,paused,!!frame,zones,ms,cue)}catch(err){console.warn(err);fallback()}
 }
-const deep=films.find(f=>location.pathname==='/watch/yt/'+f.id+'/')
+const venueFilm=venueRoute&&new URLSearchParams(location.search).get('film')
+const deep=films.find(f=>f.id===venueFilm||location.pathname==='/watch/yt/'+f.id+'/')
 if(deep){index=films.indexOf(deep);watch=true}
 else if(history.state?.resume){
   const selected=films.findIndex(f=>history.state.resume==='yt:'+f.id)

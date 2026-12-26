@@ -16,6 +16,10 @@ http.createServer(async(req,res)=>{
       return
     }
     const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname)
+    if(/^\/(cinema|sea|cadillac)$/.test(pathname)){
+      res.writeHead(301,{Location:pathname+'/'+new URL(req.url,'http://localhost').search}).end()
+      return
+    }
     const name=pathname.slice(1)
     const asset=assets.has(name)
     const file=asset?resolve(stage,name):resolve(root,'.'+(pathname.endsWith('/')?pathname+'index.html':pathname))

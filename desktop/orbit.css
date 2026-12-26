@@ -1004,6 +1004,7 @@ body:has(.watch:not([data-room="browse"]),[aria-label="Film preview"],dialog[ope
   }
   &[data-film-playing]:not([data-show-menus]):not(:has(
     .asi-panel:not([hidden]), .watchBar form, .watchBar [aria-pressed=true],
+    .classicHost:active, .asi-screen .player[data-corner],
     .rimPanel:popover-open, .filmLabel [role=alert],
     .asi-cinema[data-venue=classic] ~ .watchStrip:hover,
     .asi-cinema[data-venue=classic] .asi-dock:hover:not(:has(.asi-screen:hover)),

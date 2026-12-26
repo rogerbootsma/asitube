@@ -64,7 +64,7 @@ const allow=new Set([
   ...photos,
   ...'boot.js scene.js ocean.js flow.js flow.css featured.json react-license.txt 404.html about.html app.js cinema.css cinema.js CNAME contact.js identity.html index.html legal.html mark.svg player.css player.html player.js privacy.html robots.txt sitemap.xml style.css three-license.txt world.js'.split(' '),
   ...'asitube-logo.svg asitube-mark-transparent.png asitube-mark.svg social-card-1200x630.png social-card.svg video-watermark-150.png youtube-avatar-800.png youtube-avatar.svg youtube-banner-2560x1440.png youtube-banner-mobile-preview.png youtube-banner.svg'.split(' ').map(name=>'brand/'+name),
-  '@ASITube/flow/index.html',...ids.map(id=>'watch/yt/'+id+'/index.html')
+  'cinema/index.html','sea/index.html','cadillac/index.html','@ASITube/flow/index.html',...ids.map(id=>'watch/yt/'+id+'/index.html')
 ]);
 for(const name of files){
   if(!(await stat(resolve(root,name))).isFile())continue;
@@ -75,7 +75,7 @@ if((await readFile('dist/CNAME','utf8')).trim()!=='asitube.com')throw Error('Wro
 const home=await readFile('dist/index.html','utf8');
 if(home.includes("i.ytimg.com")||!home.includes('Load YouTube')||!home.includes('href="/about.html"')||
   /<iframe|(?:src|poster)="https?:|rel="(?:preconnect|dns-prefetch)"/i.test(home))throw Error('Check consent gate');
-for(const route of ['@ASITube/flow',...ids.map(id=>'watch/yt/'+id)]){
+for(const route of ['cinema','sea','cadillac','@ASITube/flow',...ids.map(id=>'watch/yt/'+id)]){
   if(await readFile('dist/'+route+'/index.html','utf8')!==home)throw Error('Stale route '+route);
 }
 const ride=JSON.parse(await readFile('desktop/asset-manifest.json','utf8'))

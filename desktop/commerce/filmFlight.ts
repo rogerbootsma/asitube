@@ -1,3 +1,4 @@
+import { classicViews, projectAisle } from './classicFlight'
 import { cardAttention } from '../cinema/avatars/cardAttention'
 // One continuous path per film. A phase of 1 is just beyond the windshield,
 // not the end of the animation. Recycle only at 2, after the rear fade.
@@ -56,7 +57,9 @@ export function projectFlight(slot: number, phase: number, hold: number,
 
 export function animateFlights(nav: HTMLElement) {
   const camera = nav.closest<HTMLElement>('#root')!.dataset
-  const screen = nav.parentElement!.querySelector<HTMLElement>('.asi-screen')!
+  const stage = nav.parentElement!
+  const venue = stage.closest<HTMLElement>('.asi-cinema')
+  const screen = stage.querySelector<HTMLElement>('.asi-screen')!
   const cards = Array.from(nav.querySelectorAll<HTMLElement>('.filmPass'), tile => ({
     tile, slot:Number(tile.dataset.pass), css:getComputedStyle(tile),
     target:{key:'',x:0,y:0,secondsLeft:0}, last:0,
@@ -87,6 +90,8 @@ export function animateFlights(nav: HTMLElement) {
     // Open space for the screen without resetting any card's position along its path.
     const blend = (from:number,to:number) => Math.abs(to-from)<.15 ? to : from + (to-from)*rate
     const previous = wing
+    const classic = venue?.dataset.venue === 'classic'
+    const projection = classic && classicViews.get(stage)
     wing = blend(wing,home ? w*.355 : (w-movieWidth)/2)
     top = blend(top,home ? 72 : movieTop)
     rows = blend(rows,home ? .615*h-72 : movieHeight)
@@ -100,7 +105,9 @@ export function animateFlights(nav: HTMLElement) {
       c.last = phase
       // Browse already shows a large center preview. Hold its source at its
       // current depth. Only playback needs to enlarge a card in the side aisle.
-      const pose = projectFlight(c.slot,phase,browse ? 0 : hold,w,h,wing,top,yaw,pitch,zoom,rows)
+      const pose = classic
+        ? projection ? projectAisle(projection,c.slot,phase,w,h,Math.min(.92*wing, .41*innerHeight)) : null
+        : projectFlight(c.slot,phase,browse ? 0 : hold,w,h,wing,top,yaw,pitch,zoom,rows)
       if (pose && browse && phase < 1 && pose.fade>.3) {
         const target = c.target
         target.key = c.tile.dataset.video!

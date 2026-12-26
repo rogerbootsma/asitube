@@ -91,7 +91,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
   const setVenue = props.onVenue
   const ocean = venue === 'ocean'
   const room = useRef<HTMLElement>(null)
-  const [seaFocus, setSeaFocus] = useState(() => !props.children && new URLSearchParams(location.search).has('sea'))
+  const [seaFocus, setSeaFocus] = useState(() => !props.children && (location.pathname === '/sea/' || new URLSearchParams(location.search).has('sea')))
   const [weather, setWeather] = useState(rememberSea)
   const [calm, setCalm] = useState(() => {
     try { return sessionStorage.getItem('asi:calmSea') !== 'off' } catch { return true }
@@ -668,6 +668,11 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
           driverLabel={classic ? 'Audience' : ocean ? 'Friends' : 'Driver'}
           extra={
             <>
+              {classic && !wide && (
+                <button className="asi-center classicCenter" type="button" onClick={controls.center}>
+                  {filmSelected ? 'Center on video' : 'Center view'}
+                </button>
+              )}
               {(ocean ? seaPanned : desert && (view.pitch !== 0 || view.yaw !== 0)) && (
                 <button className="asi-center" type="button" onClick={ocean ? () => resetSea(n => n+1) : view.center}>
                   Center view

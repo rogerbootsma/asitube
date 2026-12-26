@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 
 type Props = {
+  route: string
   runtime: boolean
   follow: (e: MouseEvent<HTMLAnchorElement>) => void
   labels: string[]
@@ -8,7 +9,7 @@ type Props = {
   choose: (index: number) => void
 }
 
-function Grouping({runtime, follow}: Pick<Props, 'runtime' | 'follow'>) {
+function Grouping({route, runtime, follow}: Pick<Props, 'route' | 'runtime' | 'follow'>) {
   const [open, show] = useState(false)
   const hovered = useRef(false)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -72,7 +73,7 @@ function Grouping({runtime, follow}: Pick<Props, 'runtime' | 'follow'>) {
       <div id="grouping-options" hidden={!open}>
         <div>
           {['Genre','Runtime'].map((name,i) => (
-            <a key={name} href={i ? '/?by=runtime' : '/'} aria-current={runtime === !!i ? 'page' : undefined}
+            <a key={name} href={route + (i ? '?by=runtime' : '')} aria-current={runtime === !!i ? 'page' : undefined}
               onClick={e => { close(); trigger.current?.focus(); follow(e) }}>{name}</a>
           ))}
         </div>
@@ -81,7 +82,7 @@ function Grouping({runtime, follow}: Pick<Props, 'runtime' | 'follow'>) {
   )
 }
 
-export default function BrowseBar({runtime, follow, labels, selected, choose}: Props) {
+export default function BrowseBar({route, runtime, follow, labels, selected, choose}: Props) {
   const bar = useRef<HTMLDivElement>(null)
   const rail = useRef<HTMLDivElement>(null)
   const [offset, setOffset] = useState(0)
@@ -174,7 +175,7 @@ export default function BrowseBar({runtime, follow, labels, selected, choose}: P
         e.preventDefault()
         buttons[next]?.focus()
       }}>
-      <Grouping runtime={runtime} follow={follow}/>
+      <Grouping route={route} runtime={runtime} follow={follow}/>
       <button type="button" className="allFilms" aria-pressed={!selected.length}
         onClick={() => {setOffset(0); rail.current!.scrollLeft = 0; choose(-1)}}>All</button>
       <div className="categoryWindow">

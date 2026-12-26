@@ -103,7 +103,24 @@ button.classicNotice { cursor: pointer; }
     & .player:has(.embed) { width: min(100cqw, 177.777cqh) !important; }
   }
   & .classicNotice { left: 80px; bottom: calc(18px - var(--foot)); }
-  & .asi-expand { margin-right: auto; }
+  & .asi-expand { order: -1; margin-right: auto; }
+  & .asi-dock .classicCenter {
+    position: static;
+    flex: none;
+    padding: 8px 14px;
+    color: #ffe2ac;
+  }
+  & .asi-dock .asi-tools { margin-left: 0; }
+  /* Keep the same player visible and usable when its wall leaves the view. */
+  & .asi-screen:has(.player) .player[data-corner]:not([data-hidden]) {
+    position: absolute !important;
+    inset: 12px auto auto 12px !important;
+    width: clamp(368px, 28cqw, 480px) !important;
+    height: auto !important;
+    aspect-ratio: 16/9;
+    transform: none !important;
+    box-shadow: 0 4px 24px #000b;
+  }
 }
 /* The dedicated header strip is outside the picture. Keep the strip itself
    receptive when controls are faded so a resting pointer holds them open. */

@@ -1,12 +1,23 @@
-// The static desktop export has no shared contracts package at runtime.
 export const venues = { desert: 'Cadillac in Space', ocean: 'Open Sea', classic: 'Classic Cinema' } as const
 export type Venue = keyof typeof venues
-const routes = { classic: 'cinema', ocean: 'sea', desert: 'desert' }
-export function requestedVenue(params: URLSearchParams) {
-  return (Object.keys(routes) as Venue[]).find(id => params.has(routes[id]))
+const routes = { classic: 'cinema', ocean: 'sea', desert: 'cadillac' }
+const legacy = { classic: 'cinema', ocean: 'sea', desert: 'desert' }
+const choices = Object.keys(routes) as Venue[]
+export const venuePath = (venue: Venue) => '/' + routes[venue] + '/'
+export function requestedVenue(url: URL) {
+  return choices.find(id => url.pathname.replace(/\/?(?:index\.html)?$/, '/') === venuePath(id))
+    ?? choices.find(id => url.searchParams.has(legacy[id]))
+}
+export function venueUrl(url: URL, venue: Venue) {
+  const next = new URL(url)
+  const watch = url.pathname.match(/^\/watch\/yt\/([\w-]{11})\/$/)
+  next.pathname = venuePath(venue)
+  for (const key of Object.values(legacy)) next.searchParams.delete(key)
+  if (watch) next.searchParams.set('film',watch[1])
+  return next
 }
 export function recalledRoom(): Venue {
-  const route = requestedVenue(new URLSearchParams(location.search))
+  const route = requestedVenue(new URL(location.href))
   if (route) return route
   try {
     const saved = sessionStorage.getItem('asi:venue')
@@ -16,12 +27,4 @@ export function recalledRoom(): Venue {
 }
 export function rememberVenue(venue: Venue) {
   try { sessionStorage.setItem('asi:venue', venue) } catch {}
-  // An explicit deep link must follow a subsequent manual choice, even on refresh.
-  const url = new URL(location.href)
-  const prior = requestedVenue(url.searchParams)
-  if (prior && prior !== venue) {
-    for (const key of Object.values(routes)) url.searchParams.delete(key)
-    url.searchParams.set(routes[venue], '')
-    history.replaceState(history.state, '', url)
-  }
 }

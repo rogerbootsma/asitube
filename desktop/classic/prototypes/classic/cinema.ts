@@ -285,14 +285,15 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
     if (regroup) group()
     light.update(newFilm); newFilm = false
     camera.position.copy(pose.at); camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ'); camera.fov = reach(pose.fov); camera.aspect = aspect
-    // With an attached player the entire aperture must fit the unoccluded
-    // part of the canvas, including while its host panel is sliding.
+    // Fit the centered film once per layout. Turning the head must not widen the lens.
     camera.updateMatrixWorld()
     if (player) {
+      aimScreen.set(pose.at.x * .25, 3.3, screen.z)
+      fitView.lookAt(pose.at, aimScreen, camera.up).setPosition(pose.at).invert()
       let required = 0
       const xRoom = Math.max(.12, .965 - Math.abs(shift.x)), yRoom = Math.max(.12, .965 - Math.abs(shift.y))
       for (const x of [-screen.half, screen.half]) for (const y of [screen.low, screen.high]) {
-        corner.set(x, y, screen.z, 1).applyMatrix4(camera.matrixWorldInverse)
+        corner.set(x, y, screen.z, 1).applyMatrix4(fitView)
         required = Math.max(required, Math.abs(corner.x) / (-corner.z * aspect * xRoom), Math.abs(corner.y) / (-corner.z * yRoom))
       }
       camera.fov = Math.max(camera.fov, 360 / Math.PI * Math.atan(required))
@@ -311,6 +312,7 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
   holder.visible = has('seats')
   // Pixels of the element to pixels of the canvas, through the camera's own lens.
   let player: HTMLElement | null = null, playerWide = 0, placed = '', hiddenPlayer = false
+  const fitView = new THREE.Matrix4(), aimScreen = new THREE.Vector3()
   const corner = new THREE.Vector4(), whole = new THREE.Matrix4(), step1 = new THREE.Matrix4()
   const properties = ['position','left','top','width','height','transform-origin','transform']
   let restore: (() => void) | null = null
@@ -328,8 +330,10 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
     if (!el) { if (film.film === 'player') film.show('none'); return }
     const previous = properties.map(k => [k, el.style.getPropertyValue(k), el.style.getPropertyPriority(k)])
     const hidden = el.getAttribute('data-hidden')
+    const docked = el.hasAttribute('data-corner')
     restore = () => {
       for (const [k,v,p] of previous) el.style.setProperty(k,v,p)
+      el.toggleAttribute('data-corner', docked)
       if (hidden === null) el.removeAttribute('data-hidden')
       else el.setAttribute('data-hidden',hidden)
     }
@@ -343,9 +347,12 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
     const w = canvas.clientWidth, h = canvas.clientHeight, { half, low, high, z } = screen
     whole.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     const at = [[-half, high], [half, high], [half, low], [-half, low]].map(([x, y]) => { corner.set(x, y, z, 1).applyMatrix4(whole); return [corner.x, corner.y, corner.w] })
-    // Behind the visitor, or blocked by a seat, a column or the stage curtain?
-    let away = !w || !h || level.open < 0.995 || at.some((c) => c[2] < 0.4) || at.every((c) => Math.abs(c[0]) > c[2] && Math.sign(c[0]) === Math.sign(at[0][0]))
-    if (!away) {
+    // Keep one usable, visible player when the projection would clip its controls.
+    // The projected screen stays on the front wall. Never reparent the iframe.
+    const dock = at.some(([x,y,d]) => d < .4 || Math.abs(x) > d || Math.abs(y) > d)
+    if (el.hasAttribute('data-corner') !== dock) el.toggleAttribute('data-corner', dock)
+    let away = !w || !h || level.open < .995
+    if (!away && !dock) {
       let blocked = 0
       for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) {
         hit.set(-half + (half * i) / 4, low + ((high - low) * j) / 5, z)
@@ -359,7 +366,7 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
     // Out of sight, the wall itself shows the player's soft colors instead.
     if (hiddenPlayer !== away) { hiddenPlayer = away; changed = true }
     if (el.hasAttribute('data-hidden') !== away) el.toggleAttribute('data-hidden', away)
-    if (away) return
+    if (away || dock) return
     // As many real pixels as it covers, so the player picks a fitting quality.
     const on = Math.hypot(((at[1][0] / at[1][2] - at[0][0] / at[0][2]) * w) / 2, ((at[1][1] / at[1][2] - at[0][1] / at[0][2]) * h) / 2)
     if (!playerWide || (!trip && Math.abs(on / playerWide - 1) > 0.2)) playerWide = Math.max(640, Math.min(2560, Math.round(on / 160) * 160))
@@ -461,7 +468,7 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
       guests = hooks
       return () => { if (guests === hooks) { guests = null; changed = true } }
     },
-    ready, renderer, film, seats: seats as readonly Readonly<Seat>[], places, covers, themes, views, shapes, pacer, camera,
+    ready, renderer, film, seats: seats as readonly Readonly<Seat>[], places, covers, themes, views, shapes, pacer, camera, viewProjection: sight.elements,
     dress, theme, pick,
     // The doors to the hallways: 0 left, 1 right, as seen from the seats' backs.
     doors(side: 0 | 1 | 'both', open: boolean, at_once = false) { for (const i of side === 'both' ? [0, 1] : [side]) { byItself[i] = false; doors(i, open, at_once) } },
@@ -487,7 +494,7 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
     curtain(open: boolean, at_once = false) { goal.open = open ? 1 : 0; if (at_once) level.open = goal.open; changed = true },
     // Lays any element, such as a YouTube player, into the free space and keeps it
     // there from every seat. It must share the canvas's parent. The element gets
-    // data-hidden when it is out of view or something stands in front of it.
+    // data-corner for a clipped view and data-hidden for a blocked screen.
     player: attach,
     choose(ids: Iterable<number>) { chosen = new Set(ids); changed = true },
     point(id: number) { if (id !== hover) { hover = id; changed = true } },
@@ -499,12 +506,6 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
       trip = null; route.length = 0
       const k = pose.fov / 50
       pose.yaw += dx * k; pose.pitch = Math.max(-1.2, Math.min(1.1, pose.pitch + dy * k))
-      if (player) {
-        const p = places[sitting]
-        const home = poseOf([p.x, p.y + 1.18, p.z - .3], [p.x * .25, 3.3, screen.z], 62)
-        pose.yaw = Math.max(home.yaw - .19, Math.min(home.yaw + .19, pose.yaw))
-        pose.pitch = Math.max(home.pitch - .1, Math.min(home.pitch + .1, pose.pitch))
-      }
       changed = true
     },
     zoom(k: number) { if (k > 0) { pose.fov = Math.max(player ? 24 : 16, Math.min(78, pose.fov * k)); changed = true } },

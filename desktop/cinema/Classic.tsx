@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ClassicCinema } from '../classic/prototypes/classic/cinema'
 import type { Audience } from '../classic/prototypes/audience/audience'
 import { loadClassicAsset, loadClassicGuests, loadClassicRoom } from './classicAssets'
+import { classicViews } from '../commerce/classicFlight'
 import { sampleThumbnail } from './thumbnailGlow'
 
 function roomFiles() {
@@ -23,6 +24,7 @@ export function useClassicControls() {
   const [names, setNames] = useState<string[]>([])
   return {
     settings: { seat, theme, guests, snacks, reset, setNames },
+    center: () => center(n => n+1),
     view: <div className="asi-controls classicSeats">
       <div role="group" aria-label="Seat row">
         {rows.map((row, i) => <button key={row} type="button" aria-label={'Seat '+row}
@@ -150,6 +152,7 @@ export function Classic(props: Props) {
       if (!room || closed || !running) return
       if (!room.frames) { frame = requestAnimationFrame(afterDraw); return }
       first = true
+      classicViews.set(stage, room.viewProjection)
       setReady(true)
       // Let the browser paint the room before starting the cast download.
       frame = requestAnimationFrame(() => { if (!closed) void invite() })
@@ -226,6 +229,7 @@ export function Classic(props: Props) {
     }).catch(fail)
     return () => {
       closed = true
+      classicViews.delete(stage)
       actions.current = null
       target.removeEventListener('webglcontextlost', fail)
       document.removeEventListener('visibilitychange', sync)
@@ -254,7 +258,7 @@ export function Classic(props: Props) {
         onPointerMove={e=>{
           const last = drag.current
           if (!last || !e.currentTarget.hasPointerCapture(e.pointerId)) return
-          actions.current?.look((last.x-e.clientX)*.0025,(e.clientY-last.y)*.0025)
+          actions.current?.look((last.x-e.clientX)*.0025,(last.y-e.clientY)*.0025)
           drag.current = {x:e.clientX,y:e.clientY}
         }}
         onWheel={e=>{ if (!e.ctrlKey) actions.current?.zoom(Math.exp(Math.sign(e.deltaY)*.08)) }}

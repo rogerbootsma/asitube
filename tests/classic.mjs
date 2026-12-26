@@ -775,7 +775,83 @@ function offline() {
   console.log('PASS replay of saved geometry only: 36 corners, max error',worst,'CSS px')
 }
 
-const cases = { lite, fixture, matrix, panels, playback, switches, return:()=>switches(2), routes, late, visuals, controls,
+async function camera() {
+  const p = await setup({width:1440,height:840})
+  p.setDefaultTimeout(4000)
+  await load(p,'/cinema/')
+  await ready(p,'classic')
+  const view=p.locator('.classicHost canvas')
+  const pose=()=>p.evaluate(()=>{
+    const {rotation:r}=window.__classic.room.camera
+    return {yaw:r.y,pitch:r.x}
+  })
+  const settle=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))))
+  const cards=()=>p.evaluate(()=>Array.from(document.querySelectorAll('.filmPass'),el=>{
+    const box=el.getBoundingClientRect()
+    return {visible:getComputedStyle(el).visibility==='visible',x:box.x+box.width/2,y:box.y+box.height/2}
+  }))
+  const drag=async (dx,dy)=>{
+    const start=await p.evaluate(({dx,dy})=>{
+      const c=document.querySelector('.classicHost canvas')
+      for(let y=670;y>130;y-=24) for(let x=28;x<1410;x+=16)
+        if(x+dx<1430 && y+dy>90 && document.elementFromPoint(x,y)===c)return {x,y}
+    },{dx,dy})
+    assert(start,'No free canvas for drag')
+    await p.mouse.move(start.x,start.y)
+    await p.mouse.down()
+    await p.mouse.move(start.x+dx,start.y+dy,{steps:5})
+    await p.mouse.up()
+    await settle()
+  }
+  await button(p,'Pause').click()
+  await settle()
+  const a=await cards(), initial=await pose()
+  await p.screenshot({path:dir+'/front-cards.jpg'})
+  await drag(60,-55)
+  const b=await cards(), turned=await pose()
+  const shifts=a.map((c,i)=>c.visible&&b[i].visible?Math.hypot(c.x-b[i].x,c.y-b[i].y):0)
+  results.browse={initial,turned,shifts}
+  await button(p,'Center view').press('Enter')
+  await settle()
+  const c=await cards()
+  results.browse.returned=c.every((v,i)=>!a[i].visible||(v.visible&&Math.hypot(v.x-a[i].x,v.y-a[i].y)<1))
+  console.log('browse',results.browse)
+  await button(p,'List').click()
+  await p.getByRole('region',{name:'Film list'}).getByRole('button',{name:/FIDELITY/}).click()
+  const f=await consent(p)
+  await f.state(1)
+  await p.locator('.watch[data-film-playing]').waitFor()
+  await settle()
+  const front=await pose()
+  await drag(1013,-25)
+  const back=await pose()
+  const docked=await p.locator('.asi-screen .player').evaluate(el=>{
+    const r=el.getBoundingClientRect()
+    return {active:el.hasAttribute('data-corner'),width:r.width,height:r.height,shown:r.top>=0&&r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight}
+  })
+  await p.screenshot({path:dir+'/look-back.jpg'})
+  await f.same()
+  await button(p,'Center on video').click()
+  await settle()
+  const centered=await pose()
+  await f.same()
+  results.film={front,back,docked,centered,url:p.url()}
+  console.log('watch',results.film)
+  await p.screenshot({path:dir+'/recenter.jpg'})
+  assert.equal(await p.locator('.player[data-corner]').count(),0)
+  await button(p,'Return to stream').press('Enter')
+  await settle()
+  assert.equal(new URL(p.url()).pathname,'/cinema/')
+  assert.equal(new URL(p.url()).search,'')
+  assert(turned.pitch>initial.pitch && shifts.filter(d=>d>25).length>=2 && results.browse.returned)
+  assert(Math.abs(back.yaw-front.yaw)>3 && back.pitch>front.pitch)
+  assert(docked.active && docked.shown && docked.height>=200)
+  assert(Math.abs(front.pitch-centered.pitch)+Math.abs(front.yaw-centered.yaw)<.001)
+  assert(results.film.url.includes('/cinema/?film='+film))
+  await clean(p)
+}
+
+const cases = { camera, lite, fixture, matrix, panels, playback, switches, return:()=>switches(2), routes, late, visuals, controls,
   room: () => recovery('classic.js'), light: () => recovery('light.bin'),
   guests: () => recovery('guests.js'), base: () => recovery('base.bin') }
 async function runCase(k) {
