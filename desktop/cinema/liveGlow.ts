@@ -29,7 +29,7 @@ type CropAPI = { fromElement: (element: Element) => Promise<unknown> }
 // Called only by the viewer's live-light button. Never fall back to
 // scanning a whole display, a different tab, or an uncropped stream.
 export function startGlow(element: HTMLElement, values: {current: Float32Array | null},
-  status: (state: string) => void) {
+  status: (state: string) => void, cropped?: {current: HTMLVideoElement | null}) {
   const devices = navigator.mediaDevices as Devices
   const crop = (window as Window & { CropTarget?: CropAPI }).CropTarget
   const handle = crypto.randomUUID()
@@ -43,6 +43,7 @@ export function startGlow(element: HTMLElement, values: {current: Float32Array |
     stopped = true
     window.clearInterval(timer)
     window.removeEventListener('pagehide',stop)
+    if (cropped) cropped.current = null
     stream?.getTracks().forEach(track => track.stop())
     preview.srcObject = null
     if (configured) devices.setCaptureHandleConfig?.({handle:'',permittedOrigins:[]})
@@ -98,7 +99,11 @@ export function startGlow(element: HTMLElement, values: {current: Float32Array |
           && !room?.querySelector('.asi-panel:not([hidden])')) return report('Panned')
         const now = performance.now()
         if (preview.readyState < 2 || track.muted || preview.currentTime === frameTime) {
-          if (now-lastPicture>2000) report('Waiting')
+          if (now-lastPicture>2000 || track.muted) {
+            if (cropped) cropped.current = null
+            values.current = null
+            report('Waiting')
+          }
           return
         }
         frameTime = preview.currentTime
@@ -109,6 +114,7 @@ export function startGlow(element: HTMLElement, values: {current: Float32Array |
           ctx!.drawImage(preview,.04*w,.09*h,.92*w,.76*h,0,0,12,6)
           values.current=measureGlow(ctx!.getImageData(0,0,12,6).data,rgb)
           ctx!.clearRect(0,0,12,6)
+          if (cropped) cropped.current = preview
           if (rgb.some(value=>value>.001)) darkSince=0
           else if (!darkSince) darkSince=now
           report(darkSince && now-darkSince>3000 ? 'Black' : 'Live')

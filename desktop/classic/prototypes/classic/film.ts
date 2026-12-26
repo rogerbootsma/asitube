@@ -97,6 +97,18 @@ void main(){
     for(int i=0;i<8;i++){int k=i<4?i:i+1;vec2 d=uv-vec2(k%3,2-k/3)*.5;float w=1./(dot(d,d)+.03);sum+=zones[i]*w;all+=w;}
     c=sum/all;
   }
+  else if(which==7){
+    // Downsample only the interior of the verified player crop. The lighting
+    // field includes the middle of the film, unlike the eight edge samples.
+    vec2 p=vec2(.04,.15)+uv*vec2(.92,.76),stepUV=vec2(.24/48.,.21/27.);
+    vec3 sum=vec3(0.);
+    for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){
+      vec3 s=texture(video,p+stepUV*vec2(float(i),float(j))).rgb;
+      sum+=s*s;
+    }
+    c=sum*.25;
+  }
+  else if(which==8)c=texture(video,uv).rgb;
   else if(which==1)c=orbit(p*1.15);
   else if(which==2)c=neon(p*1.1);
   else if(which==3)c=aurora(p);
@@ -121,19 +133,36 @@ export function createFilm(renderer: THREE.WebGLRenderer, lite: boolean) {
   const page = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material), camera = new THREE.Camera()
   page.frustumCulled = false
   const aim = new Float32Array(24)
-  let mirrored = false, settling = 0
+  // A real VideoTexture feeds a small, soft field of light, never a second
+  // visible movie. The existing room, probes and specular shaders share it.
+  let field: THREE.WebGLRenderTarget | null = null
+  let mirrored = false, settling = 0, sampledFrame = -1
+  function frameNumber() {
+    return picture && 'requestVideoFrameCallback' in picture
+      ? material.uniforms.video.value?.version : picture?.currentTime
+  }
+  function releaseVideo() {
+    material.uniforms.video.value?.dispose()
+    material.uniforms.video.value = null
+    field?.dispose()
+    field = null
+    picture = null
+    mirrored = false
+    sampledFrame = -1
+  }
   let now: Film = 'none', picture: HTMLVideoElement | null = null, stale = true, clock = 0
   return {
     texture: target.texture, width: W,
     get film() { return now },
     // Changes only when there is something new to show.
-    get moving() { return now === 'video' ? !!picture && !picture.paused : now === 'player' ? mirrored || settling > 0 : now !== 'none' },
-    show(film: Film) { now = film; mirrored = false; material.uniforms.which.value = order.indexOf(film); stale = true },
+    get moving() { return now === 'video' ? !!picture && !picture.paused : now === 'player' ? (mirrored ? frameNumber() !== sampledFrame : settling > 0) : now !== 'none' },
+    show(film: Film) { if (picture && film !== 'video') releaseVideo(); now = film; mirrored = false; material.uniforms.which.value = order.indexOf(film); stale = true },
     // Any <video> on the page. Its picture then also lights the room.
     video(v: HTMLVideoElement) {
+      releaseVideo()
       picture = v
-      material.uniforms.video.value?.dispose()
       const t = new THREE.VideoTexture(v); t.colorSpace = THREE.NoColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false
+      t.needsUpdate = true
       material.uniforms.video.value = t
       this.show('video')
     },
@@ -142,15 +171,39 @@ export function createFilm(renderer: THREE.WebGLRenderer, lite: boolean) {
     // cabin washes, then eight zones round the edge. They light the room.
     glow(zones: ArrayLike<number>) {
       for (let i = 0; i < 24; i++) aim[i] = zones[6 + i]
-      if (now !== 'player') this.show('player')
+      if (now !== 'player' || mirrored) this.show('player')
       settling = 1.2
     },
     // The real moving picture of the player, if the page has it: the cropped tab
     // capture that liveGlow.ts already makes. Then surfaces mirror the film itself.
-    mirror(v: HTMLVideoElement) { this.video(v); now = 'player'; mirrored = true },
+    mirror(v: HTMLVideoElement) {
+      if (mirrored && picture === v) return
+      this.video(v)
+      field = new THREE.WebGLRenderTarget(48, 27, { depthBuffer: false, generateMipmaps: false })
+      now = 'player'
+      mirrored = true
+      settling = 0
+    },
+    get synced() { return mirrored },
     bright(k: number) { if (material.uniforms.shown.value !== k) { material.uniforms.shown.value = k; stale = true } },
     update(dt: number) {
       if (!stale && !this.moving) return false
+      if (mirrored && field && picture) {
+        if (picture.readyState < 2 || !picture.videoWidth) return false
+        const video = material.uniforms.video.value
+        sampledFrame = frameNumber() ?? -1
+        material.uniforms.which.value = 7
+        renderer.setRenderTarget(field)
+        renderer.render(page, camera)
+        // Keep the original mip scale for the ceiling, curtains and light volume.
+        material.uniforms.which.value = 8
+        material.uniforms.video.value = field.texture
+        renderer.setRenderTarget(target)
+        renderer.render(page, camera)
+        material.uniforms.video.value = video
+        stale = false
+        return true
+      }
       clock += dt; material.uniforms.time.value = clock
       if (settling > 0) {
         // Colors glide for a moment, so a cut in the film is quick but never harsh.
@@ -165,6 +218,6 @@ export function createFilm(renderer: THREE.WebGLRenderer, lite: boolean) {
     },
     warm() { const was = renderer.getRenderTarget(); renderer.setRenderTarget(target); const p = renderer.compileAsync(page, camera); renderer.setRenderTarget(was); return p },
     seek(t: number) { clock = t; stale = true },
-    dispose() { target.dispose(); material.uniforms.video.value?.dispose(); material.dispose(); page.geometry.dispose() },
+    dispose() { target.dispose(); releaseVideo(); material.dispose(); page.geometry.dispose() },
   }
 }

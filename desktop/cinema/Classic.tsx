@@ -55,7 +55,7 @@ type Props = ReturnType<typeof useClassicControls>['settings'] & {
   film: string | null
   state: number
   pause: () => void
-  live: {current: Float32Array | null}
+  live: {current: HTMLVideoElement | null}
   fallback: () => void
 }
 
@@ -106,8 +106,13 @@ export function Classic(props: Props) {
     function light() {
       if (!room || !film || !running || closed) return
       const live = !calm && latest.current.live.current
-      const zones = live || poster || dark
-      if (live || zones !== lastLight) {
+      if (live && live.readyState >= 2 && live.srcObject) {
+        room.film.mirror(live)
+        lastLight = null
+        return
+      }
+      const zones = poster || dark
+      if (zones !== lastLight) {
         room.film.glow(zones)
         lastLight = zones
       }

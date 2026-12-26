@@ -72,10 +72,11 @@ export function SeatMenu({ ride, change, center, reverse, viewer, actor, robot, 
   )
 }
 
-export function RimSwitch({anchor,active,controls,toggle}:{
+export function RimSwitch({anchor,active,controls,toggle,roomSync}:{
   anchor:RefObject<HTMLElement | null>
   active:boolean
   controls:ReactNode
+  roomSync?: ReactNode
   toggle:()=>void
 }) {
   const [host, setHost] = useState<HTMLElement | null>(null)
@@ -85,7 +86,7 @@ export function RimSwitch({anchor,active,controls,toggle}:{
     setHost(strip ?? null)
   }, [anchor])
   return host ? createPortal(
-    <div className="rimSwitch" data-lit={active}>
+    <>{roomSync}<div className="rimSwitch" data-lit={active}>
     <button type="button" aria-label="Rim Lights" aria-pressed={active} title={active ? 'Turn off rim lights' : 'Light the edges of the screen'} onClick={toggle}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
         <circle cx="12" cy="12" r="6" /><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2" />
@@ -99,7 +100,7 @@ export function RimSwitch({anchor,active,controls,toggle}:{
     <div id={id} popover="auto" className="frameSettings rimPanel">
       <strong>Rim Lights</strong>{controls}
     </div>
-    </div>,host) : null
+    </div></>,host) : null
 }
 
 export function CabinLights({ ride, change }: Controls) {

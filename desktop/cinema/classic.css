@@ -154,6 +154,20 @@ button.classicNotice { cursor: pointer; }
   }
 }
 @media (min-width:900px) and (min-height:650px) {
+  .watchStrip .roomSync {
+    flex:none;
+    color:#e4e9f4;
+    border:1px solid #cce3ff3d;
+    background:#101523;
+    border-radius:24px;
+    font:650 14px/1 system-ui;
+    padding:0 12px;
+    height:42px;
+    cursor:pointer;
+    &[aria-pressed=true] { color:#bbffdf; background:#193333; border-color:#9af9cb66; }
+    &:hover { border-color:#bbffdf; }
+    &:disabled { opacity:.5; cursor:default; }
+  }
   .watch:has(.asi-cinema[data-venue=classic][data-wide=false]) .watchStrip:has(.rimSwitch) > :is(.skipFilm,.original,.modeKey,.windowKey) { order:1; }
   .watch:has(.asi-cinema[data-venue=classic][data-wide=false]) .watchStrip .rimSwitch {
     display:inline-flex;

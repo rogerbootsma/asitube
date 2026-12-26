@@ -58,6 +58,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
   const rimEnabled = halo!=='Off' && haloSettings.intensity>0
   const haloNode = useRef<HTMLDivElement>(null)
   const [thumbnail,setThumbnail] = useState<{key:string;zones:Float32Array;gradient:string} | null>(null)
+  const croppedVideo = useRef<HTMLVideoElement | null>(null)
   const liveZones = useRef<Float32Array | null>(null)
   const stopLight = useRef<(() => void) | null>(null)
   const matching = ['Live','Choosing tab','Panned','Waiting','Black'].includes(lightStatus)
@@ -610,8 +611,9 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
     const embed = room.current?.querySelector<HTMLElement>('.asi-screen .embed')
     if (!canMatch || !embed) return
     if (glow==='Off') setGlow('Artwork')
-    view.center()
-    stopLight.current = startGlow(embed,liveZones,lightMessage)
+    if (classic) controls.center()
+    else view.center()
+    stopLight.current = startGlow(embed,liveZones,lightMessage,croppedVideo)
   }
   return (
     <section ref={room} className="asi-cinema" data-venue={venue} data-sea-focus={(ocean && seaFocus || classic && clearView) && !filmSelected} aria-label="Screening room" data-wide={wide} data-compact={compact}
@@ -626,7 +628,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
         <div className="asi-view">
           {classic ? <Classic key={mode} {...controls.settings}
             film={filmSelected ? props.initialVideoKey ?? null : null}
-            state={props.filmState} pause={props.pauseFilm} live={liveZones}
+            state={props.filmState} pause={props.pauseFilm} live={croppedVideo}
             still={still} wide={wide} auto={mode==='AUTO'} eco={mode==='AUTO' ? autoEco() : mode==='ECO'}
             fallback={() => { setClassicError(true); setVenue(previousRoom.current) }} />
             : ocean ? <Ocean animals={viewer ? animals : []} watching={filmSelected} gathered={filmSelected && !!props.gathered}
@@ -712,7 +714,13 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
               <span className="asi-room-name">{venues[venue]}</span>
               {((privateRide && dashboard) || (classic && filmSelected)) &&
                 <RimSwitch anchor={room} active={rimEnabled} toggle={toggleRim}
-                  controls={frameControls} />}
+                  controls={frameControls}
+                  roomSync={classic && props.consent && <button type="button" className="roomSync"
+                    aria-label="Room sync" aria-pressed={matching} disabled={!canMatch}
+                    title={matching ? 'Stop sharing for room lighting' : 'Share this tab to light the ceiling, curtains and seats from the film'}
+                    onClick={matchPicture}>
+                    {lightStatus==='Live' ? 'Room live ×' : matching ? lightStatus+' ×' : lightStatus ? 'Retry sync' : 'Room sync'}
+                  </button>} />}
               {desert && canMatch && matching && (
                 <button type="button" className="stopLight" data-live={lightStatus==='Live'}
                   onClick={lightStatus==='Panned' ? view.center : matchPicture}
@@ -837,7 +845,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                   {matching ? 'Stop matching' : 'Share tab for cinema lighting'}
                 </button>
                 <small role="status">{lightStatus || (canMatch
-                  ? 'Rim Lights follow the video automatically. Share this tab to also light the walls, seats and audience. No audio or recording.'
+                  ? 'Room sync lights the ceiling, curtains and seats from the film. Choose this tab only. No audio, recording or upload.'
                   : 'Load YouTube and enable motion to match the video.')}</small>
               </div>}
             </> : desert && (

@@ -775,6 +775,81 @@ function offline() {
   console.log('PASS replay of saved geometry only: 36 corners, max error',worst,'CSS px')
 }
 
+async function roomsync() {
+  const p=await setup({width:1440,height:840})
+  p.setDefaultTimeout(5000)
+  await load(p,'/cinema/?film='+film+'#drive-in')
+  await ready(p,'classic')
+  const f=await consent(p)
+  await f.state(2)
+  await p.evaluate(()=>{
+    // This stream has no connection to the screen, a tab, audio, or the iframe.
+    const c=document.createElement('canvas'), ctx=c.getContext('2d')
+    c.width=320;c.height=180
+    const stream=c.captureStream(10),track=stream.getVideoTracks()[0]
+    const q=window.__classic
+    q.track=track
+    q.pattern='red'
+    const paint=()=>{
+      ctx.fillStyle=q.pattern==='center'?'black':q.pattern
+      ctx.fillRect(0,0,c.width,c.height)
+      if(q.pattern==='center'){
+        ctx.fillStyle='white'
+        ctx.fillRect(94,66,132,39)
+      }
+    }
+    paint()
+    q.timer=setInterval(paint,100)
+    Object.defineProperty(window,'CropTarget',{configurable:true,value:{fromElement:async el=>el}})
+    const d=navigator.mediaDevices
+    d.setCaptureHandleConfig=({handle})=>{q.handle=handle}
+    track.getCaptureHandle=()=>({handle:q.handle})
+    track.cropTo=async el=>{
+      if(!el.matches('.asi-screen .embed'))throw Error('wrong crop')
+      q.cropped=true
+    }
+    d.getDisplayMedia=async opts=>{
+      if(opts.audio || opts.video.displaySurface!=='browser')throw Error('invalid request')
+      return stream
+    }
+  })
+  const sync=button(p,'Room sync')
+  await button(p,'Rim Lights').press('Enter')
+  assert.equal(await button(p,'Rim Lights').getAttribute('aria-pressed'),'false')
+  assert.equal(await p.evaluate(()=>window.__classic.room.film.synced),false)
+  await sync.press('Enter')
+  await p.waitForFunction(()=>window.__classic.cropped && window.__classic.room.film.synced)
+  const box=await p.locator(player).boundingBox()
+  console.log('Room sync active, player bounds',box)
+  const read=async name=>{
+    await p.evaluate(pattern=>{window.__classic.pattern=pattern},name)
+    await p.waitForTimeout(620)
+    const shot=await p.screenshot({path:dir+'/room-'+name+'.png'})
+    const {data,info}=await sharp(shot).removeAlpha().raw().toBuffer({resolveWithObject:true})
+    function patch(x,y,w,h){
+      const rgb=[0,0,0]
+      for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)
+        for(let k=0;k<3;k++)rgb[k]+=data[3*(j*info.width+i)+k]
+      return rgb.map(v=>Math.round(v/(w*h)*10)/10)
+    }
+    return {ceiling:patch(470,104,500,91),left:patch(50,340,270,180),right:patch(1120,340,270,180)}
+  }
+  const red=await read('red'),blue=await read('blue'),black=await read('black'),center=await read('center')
+  results.reflections={red,blue,black,center}
+  console.log(results.reflections)
+  await sync.press('Enter')
+  await p.waitForFunction(()=>!window.__classic.room.film.synced && window.__classic.track.readyState==='ended')
+  await p.evaluate(()=>clearInterval(window.__classic.timer))
+  await f.same(film,2)
+  await clean(p)
+  assert(box.x>320 && box.x+box.width<1120 && box.y>195)
+  for(const key of ['ceiling','left','right']){
+    assert(red[key][0]>blue[key][0]+2 && blue[key][2]>red[key][2]+2,'No hue change on '+key)
+    assert(black[key][0]+2<red[key][0],'No blackout on '+key)
+  }
+  assert(center.ceiling[1]>black.ceiling[1]+1,'Middle of picture did not light ceiling')
+}
+
 async function lighting() {
   const p = await setup({width:1440,height:840})
   p.setDefaultTimeout(4000)
@@ -954,7 +1029,7 @@ async function camera() {
   await clean(p)
 }
 
-const cases = { lighting, share, camera, lite, fixture, matrix, panels, playback, switches, return:()=>switches(2), routes, late, visuals, controls,
+const cases = { roomsync, lighting, share, camera, lite, fixture, matrix, panels, playback, switches, return:()=>switches(2), routes, late, visuals, controls,
   room: () => recovery('classic.js'), light: () => recovery('light.bin'),
   guests: () => recovery('guests.js'), base: () => recovery('base.bin') }
 async function runCase(k) {
