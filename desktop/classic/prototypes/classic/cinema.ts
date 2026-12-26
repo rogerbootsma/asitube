@@ -291,7 +291,13 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
     camera.updateMatrixWorld()
     camera.updateProjectionMatrix()
     // Leave room for a panel: the middle of the view moves to the middle of what is free.
-    if (!target && !options.still) { camera.projectionMatrix.elements[8] = shift.x; camera.projectionMatrix.elements[9] = shift.y; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert() }
+    if (!target && !options.still) {
+      const m = camera.projectionMatrix.elements
+      m[5] *= frameFraction
+      m[8] = shift.x
+      m[9] = (1 + shift.y) * frameFraction - 1
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+    }
     seen.setFromProjectionMatrix(sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     const px = pixels.h * camera.projectionMatrix.elements[5] * 0.5
     hall.fit(camera.position, seen, px, -Math.cos(camera.rotation.y)); foyer.fit(seen); arrange(px)
@@ -303,6 +309,14 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
   holder.visible = has('seats')
   // Pixels of the element to pixels of the canvas, through the camera's own lens.
   let player: HTMLElement | null = null, playerWide = 0, placed = '', hiddenPlayer = false
+  let safeArea: HTMLElement | null = null, frameFraction = 1
+  function frameSize(w: number, h: number, full: boolean) {
+    // Frame the film above the dock, then extend the frustum down through the seats.
+    const usable = full ? h : Math.min(h, safeArea?.clientHeight || h)
+    if (aspect !== w / usable || frameFraction !== usable / h) changed = true
+    aspect = w / usable
+    frameFraction = usable / h
+  }
   const corner = new THREE.Vector4(), whole = new THREE.Matrix4(), step1 = new THREE.Matrix4()
   const properties = ['position','left','top','width','height','transform-origin','transform']
   let restore: (() => void) | null = null
@@ -317,6 +331,7 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
   function attach(el: HTMLElement | null) {
     if (el === player || (disposed && el)) return
     restore?.(); restore = null; player = el
+    safeArea = el?.closest<HTMLElement>('.asi-screen') ?? null
     filmView.detach()
     playerWide = 0; placed = ''; hiddenPlayer = false; changed = true
     if (!el) { if (film.film === 'player') film.show('none'); return }
@@ -341,7 +356,7 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
     const at = [[-half, high], [half, high], [half, low], [-half, low]].map(([x, y]) => { corner.set(x, y, z, 1).applyMatrix4(whole); return [corner.x, corner.y, corner.w] })
     // Keep one usable, visible player when the projection would clip its controls.
     // The projected screen stays on the front wall. Never reparent the iframe.
-    const dock = at.some(([x,y,d]) => d < .4 || Math.abs(x) > d || Math.abs(y) > d)
+    const dock = at.some(([x,y,d]) => d < .4 || Math.abs(x) > d || y > d || y < (1 - 2 * frameFraction) * d)
     if (el.hasAttribute('data-corner') !== dock) el.toggleAttribute('data-corner', dock)
     let away = !w || !h || level.open < .995
     if (!away && !dock) {
@@ -379,8 +394,7 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
     const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 720
     const most = w * h * Math.min(devicePixelRatio, 2) ** 2, k = lite ? Math.min(1, Math.sqrt(9e5 / (w * h))) : Math.min(Math.min(devicePixelRatio, 2), Math.sqrt(pacer.budget / (w * h)))
     const W = force?.w ?? Math.max(1, Math.round(w * k)), H = force?.h ?? Math.max(1, Math.round(h * k))
-    if (!force && aspect !== w / h) changed = true
-    aspect = force ? W / H : w / h
+    frameSize(force ? W : w, force ? H : h, !!force || !!options.still)
     if (W !== pixels.w || H !== pixels.h) { pixels = { w: W, h: H }; renderer.setPixelRatio(1); renderer.setSize(W, H, false); lens.resize(W, H); changed = true }
     return most
   }

@@ -28,6 +28,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
   initialVenue: Venue
   filmState: number
   pauseFilm: () => void
+  onReturnToFlow?: () => void
   consent: boolean
   screenPalette?: Float32Array
   gathered?: boolean
@@ -628,6 +629,11 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
         <div className="asi-view">
           {classic ? <Classic key={mode} {...controls.settings}
             film={filmSelected ? props.initialVideoKey ?? null : null}
+            onReturnToFlow={() => {
+              clear(false)
+              controls.center()
+              if (filmSelected) input.onReturnToFlow?.()
+            }}
             state={props.filmState} pause={props.pauseFilm} live={croppedVideo}
             still={still} wide={wide} auto={mode==='AUTO'} eco={mode==='AUTO' ? autoEco() : mode==='ECO'}
             fallback={() => { setClassicError(true); setVenue(previousRoom.current) }} />

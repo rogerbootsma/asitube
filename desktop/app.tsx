@@ -179,7 +179,7 @@ export function CinemaApp({ data }: { data: Data }) {
   const films = categories.flatMap((l) => l.films)
   const filmId = requestedVenue(url) && url.searchParams.get('film')
   const current = films.find(f => watch(f.video_key) === url.pathname || (filmId && f.video_key === 'yt:' + filmId))
-  const closeFilm = current ? () => navigate(collection, current.video_key) : undefined
+  const closeFilm = current ? () => navigate(venue === 'classic' ? route : collection, current.video_key) : undefined
   const sequence = selected.length ? mix : films
   const following = current ? sequence[(sequence.indexOf(current) + 1) % sequence.length] : undefined
   const [upcoming, setUpcoming] = useState<string[]>([])

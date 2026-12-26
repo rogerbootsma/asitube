@@ -277,6 +277,7 @@ export function Screen({
     <>
       {open ? (
         <Cinema
+          onReturnToFlow={onCloseScreen}
           gathered={consent && !failed && gathered}
           playStart={playStart}
           screenPalette={screenPalette}

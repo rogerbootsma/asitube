@@ -375,7 +375,7 @@ async function compare(p, cdp, label, measurements = results.alignment) {
   await wait(p, () => {
     const c = window.__classic.room
     const canvas = c.renderer.domElement
-    return Math.abs(c.camera.aspect - canvas.clientWidth / canvas.clientHeight) < .001 &&
+    return Math.abs(c.camera.aspect - canvas.clientWidth / document.querySelector('.asi-screen').clientHeight) < .001 &&
       document.querySelector('.asi-screen .player:not([data-hidden])')
   })
   let actual, expected, offsets
@@ -900,6 +900,77 @@ async function lighting() {
   await clean(p)
 }
 
+async function flowreturn() {
+  const p = await setup({width:1440,height:840})
+  p.setDefaultTimeout(4500)
+  const path='/cinema/?film='+film+'#drive-in'
+  await load(p,path)
+  await ready(p,'classic')
+  const layout=async () => {
+    await p.locator('.asi-screen .player[style*="matrix3d"]').waitFor()
+    const info=await p.evaluate(()=>{
+      const canvas=document.querySelector('.classicHost canvas')
+      const picture=document.querySelector('.asi-screen .player').getBoundingClientRect()
+      const dock=document.querySelector('.asi-dock')
+      return {bottom:canvas.getBoundingClientRect().bottom,height:innerHeight,
+        clear:picture.bottom<=dock.getBoundingClientRect().top+1,
+        transparent:getComputedStyle(dock).backgroundColor,room:document.elementFromPoint(32,400)===canvas}
+    })
+    console.log(info)
+    assert.equal(info.bottom,info.height)
+    assert.equal(info.transparent,'rgba(0, 0, 0, 0)')
+    assert(info.clear && info.room)
+  }
+  const back=async () => {
+    await p.mouse.dblclick(32,400)
+    await p.waitForURL(origin+'/cinema/')
+    await button(p,'List').waitFor()
+    await p.waitForFunction(()=>[...document.querySelectorAll('.filmPass')].some(el=>
+      getComputedStyle(el).visibility==='visible' && el.getBoundingClientRect().width>0))
+    assert.equal(await p.locator('.asi-screen .player,iframe').count(),0)
+    assert.equal(await p.locator('.asi-cinema').getAttribute('data-venue'),'classic')
+  }
+  await layout()
+  await p.mouse.move(32,400)
+  await p.mouse.down()
+  await p.mouse.move(120,370,{steps:4})
+  await p.mouse.up()
+  assert.equal(p.url(),origin+path)
+  await button(p,'Center on video').dblclick()
+  assert.equal(p.url(),origin+path)
+  await button(p,'Load YouTube').waitFor()
+  await back()
+  assert.deepEqual(p.log.external,[])
+  await button(p,'List').click()
+  await p.getByRole('region',{name:'Film list'}).getByRole('button',{name:/FIDELITY/}).click()
+  const f=await consent(p)
+  await f.state(1)
+  await p.waitForFunction(()=>Math.abs(window.__classic.room.camera.position.y-3.975)<1e-6)
+  await f.same()
+  await layout()
+  const cdp=await p.context().newCDPSession(p)
+  await compare(p,cdp,'full-height room',results.returnAlignment=[])
+  assert(Math.max(...results.returnAlignment[0].offsets)<2)
+  await back()
+  await clean(p)
+  await p.close()
+
+  const wide=await setup({width:1920,height:940})
+  wide.setDefaultTimeout(4500)
+  await load(wide,path.replace('?film=', '?by=runtime&film='))
+  await ready(wide,'classic')
+  const paused=await consent(wide)
+  await paused.state(1)
+  await wide.locator('.watch[data-film-playing]').waitFor()
+  await paused.state(2)
+  await wide.locator('.watch:not([data-film-playing])').waitFor()
+  await wide.mouse.dblclick(32,400)
+  await wide.waitForURL(origin+'/cinema/')
+  await button(wide,'List').waitFor()
+  assert.equal(await wide.locator('iframe').count(),0)
+  await clean(wide)
+}
+
 async function share() {
   const p = await setup()
   await p.addInitScript(() => sessionStorage.setItem('asi:venue','classic'))
@@ -1029,7 +1100,7 @@ async function camera() {
   await clean(p)
 }
 
-const cases = { roomsync, lighting, share, camera, lite, fixture, matrix, panels, playback, switches, return:()=>switches(2), routes, late, visuals, controls,
+const cases = { flowreturn, roomsync, lighting, share, camera, lite, fixture, matrix, panels, playback, switches, return:()=>switches(2), routes, late, visuals, controls,
   room: () => recovery('classic.js'), light: () => recovery('light.bin'),
   guests: () => recovery('guests.js'), base: () => recovery('base.bin') }
 async function runCase(k) {

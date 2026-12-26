@@ -37,7 +37,7 @@ export function useClassicControls() {
         </select>
       </label>
       <button type="button" onClick={()=>center(n=>n+1)}>Reset view</button>
-      <small>Drag or use arrow keys to look around. Scroll or press + and − to zoom. Home faces the screen.</small>
+      <small>Drag or use arrow keys to look around. Scroll or press + and − to zoom. Home faces the screen. Double-click the room to return to Flow.</small>
     </div>,
     audience: <div className="asi-controls">
       <button type="button" aria-pressed={guests} onClick={()=>show(!guests)}>Creatures</button>
@@ -54,6 +54,7 @@ type Props = ReturnType<typeof useClassicControls>['settings'] & {
   wide: boolean
   film: string | null
   state: number
+  onReturnToFlow: () => void
   pause: () => void
   live: {current: HTMLVideoElement | null}
   fallback: () => void
@@ -251,20 +252,30 @@ export function Classic(props: Props) {
     }
   }, [])
 
-  const drag = useRef<{x:number;y:number} | null>(null)
+  const drag = useRef<{id:number;x:number;y:number;startX:number;startY:number} | null>(null)
+  const dragged = useRef(false)
+  const firstDrag = useRef(false)
   return <>
     <div className="classicHost" data-room={ready ? 'ready' : 'loading'} data-guests={status}
       data-quality={props.eco ? 'eco' : props.auto ? 'auto' : 'high'}>
-      <canvas ref={canvas} tabIndex={0} aria-label="Classic Cinema. Drag or use arrow keys to look. Home resets the view."
+      <canvas ref={canvas} tabIndex={0} aria-label="Classic Cinema. Drag or use arrow keys to look. Home resets the view. Double-click the room to return to Flow."
+        onClick={e=>{ if (e.detail === 1) firstDrag.current = dragged.current }}
+        onDoubleClick={e=>{
+          if (props.wide || e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
+              firstDrag.current || dragged.current || e.currentTarget.closest('.asi-stage')?.querySelector('.asi-panel:not([hidden])')) return
+          props.onReturnToFlow()
+        }}
         onPointerDown={e=>{
-          if (e.button !== 0) return
+          if (!e.isPrimary || e.button !== 0) return
+          dragged.current = false
           e.currentTarget.setPointerCapture(e.pointerId)
-          drag.current = {x:e.clientX,y:e.clientY}
+          drag.current = {id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY}
         }}
         onLostPointerCapture={()=>{drag.current=null}}
         onPointerMove={e=>{
           const last = drag.current
-          if (!last || !e.currentTarget.hasPointerCapture(e.pointerId)) return
+          if (!last || last.id !== e.pointerId || !e.currentTarget.hasPointerCapture(e.pointerId)) return
+          if (Math.abs(e.clientX-last.startX)+Math.abs(e.clientY-last.startY)>5) dragged.current = true
           // A fast jump into an embedded frame can swallow pointerup.
           if (!(e.buttons & 1)) {
             drag.current = null
@@ -272,7 +283,8 @@ export function Classic(props: Props) {
             return
           }
           actions.current?.look((last.x-e.clientX)*.0025,(last.y-e.clientY)*.0025)
-          drag.current = {x:e.clientX,y:e.clientY}
+          last.x = e.clientX
+          last.y = e.clientY
         }}
         onWheel={e=>{ if (!e.ctrlKey) actions.current?.zoom(Math.exp(Math.sign(e.deltaY)*.08)) }}
         onKeyDown={e=>{
