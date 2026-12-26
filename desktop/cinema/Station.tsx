@@ -64,7 +64,7 @@ export function useStationControls(watching:boolean){
         <button type="button" onClick={center}>Center</button>
         <button type="button" onClick={()=>station.zoom(.88)}>Zoom in</button>
       </div>}
-      <small>Drag to look around. Walk with W A S D. Scroll or press + / − to zoom. Press H to center the screen.</small>
+      <small>Drag to look around. Walk with W A S D. Scroll or press + / − to zoom. Press H to center the view. Double-click the cabin to return to Flow.</small>
       <label>Places<select value="" onChange={e=>station.go('place',e.target.value)}>
         <option value="" disabled>Choose a place</option>
         {Object.entries(station.places).map(([id,p])=><option key={id} value={id}>{p.name}</option>)}
@@ -77,7 +77,7 @@ export function useStationControls(watching:boolean){
 }
 type Props=ReturnType<typeof useStationControls>['settings'] & {
   eco:boolean; state:number; consent:boolean; watching:boolean; wide:boolean; still:boolean; live:{current:HTMLVideoElement|null}
-  palette?:Float32Array; onLeave:()=>void; onLoss:()=>void
+  palette?:Float32Array; onLeave:()=>void; onLoss:()=>void; onReturnToFlow:()=>void
 }
 export function Station(props:Props){
   const canvas=useRef<HTMLCanvasElement>(null)
@@ -144,6 +144,7 @@ export function Station(props:Props){
       lib.setSource(name=>closed?Promise.reject(new Error('Station closed')):loadStation(name))
       const s=scene=lib.createStation(node,{
         lite:props.eco,onError:failed,onGuestError:()=>{if(!closed)props.report('failed')},onToggle:()=>latest.current.toggle(),
+        onReturnToFlow:()=>{if(!latest.current.wide)latest.current.onReturnToFlow()},
         onView:(kind,seat)=>{if(!closed)props.setLocation({kind,seat})},
         onFirst:()=>{first=requestAnimationFrame(()=>{
           if(closed)return
@@ -189,7 +190,7 @@ export function Station(props:Props){
     return ()=>{cancelled=true}
   },[phase,props.guests,props.attempt])
   return <div className="classicHost stationHost" data-room={phase}>
-    <canvas key={attempt} ref={canvas} tabIndex={0} aria-label="Orbital Station. Drag to look, W A S D to walk."/>
+    <canvas key={attempt} ref={canvas} tabIndex={0} aria-label="Orbital Station. Drag to look, W A S D to walk. Double-click the cabin to return to Flow."/>
     {phase!=='ready' && <div role="status" className="stationNotice">
       {!attempt || phase==='failed' ? <>
         {!attempt?'The station needs 44 MB. Load it?':'Station unavailable.'}

@@ -78,9 +78,21 @@ body:has(.asi-cinema[data-venue=station][data-wide=false]) #siteNav {
   }
 }
 
+#root .watch:has(.asi-cinema[data-venue=station][data-wide=false]) .watchStrip .flowSwitch {
+  display:inline-flex;
+  color:#e4ebff;
+  &[aria-pressed=true]{color:#bbffdf}
+  &[aria-pressed=false] svg path {display:none}
+}
+.asi-cinema[data-venue=station] .cinemaFlow[data-browse=false] {
+  & .sidePick {bottom:21%}
+  & .passActions {inset:79% 0 0;opacity:1;pointer-events:auto;gap:0}
+  & .passActions button {width:50%;height:100%;aspect-ratio:auto}
+}
+
 /* Only the station draws these faces. The original, focusable controls share
    their exact projected rectangle and are mouse-active through glass only. */
-.asi-cinema[data-venue=station] .cinemaFlow[data-browse=true] {
+.asi-cinema[data-venue=station] .cinemaFlow {
   & .filmPass {
     width:640px;
     height:413px;

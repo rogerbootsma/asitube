@@ -698,12 +698,12 @@ body:has(.river) {
 .cinemaFlow[data-browse=true][data-off=true], .cinemaFlow[data-browse=true][data-off=true] .filmPass,
 .cinemaFlow .filmPass[data-playing=true] { visibility:hidden !important; }
 .asi-cinema:has(.asi-panel:not([hidden])) .cinemaFlow .filmPass,
-.asi-cinema:is([data-wide=true],:not([data-venue=desert])) .cinemaFlow[data-browse=false] .filmPass {
+.asi-cinema:is([data-wide=true],:not([data-venue=desert],[data-venue=station])) .cinemaFlow[data-browse=false] .filmPass {
   visibility:hidden !important;
   animation-play-state:paused;
 }
 @media (aspect-ratio < 4/3), (max-width:899px), (max-height:649px) {
-  .cinemaFlow[data-browse=false] .filmPass { visibility:hidden !important; animation-play-state:paused; }
+  .asi-cinema:not([data-venue=station]) .cinemaFlow[data-browse=false] .filmPass { visibility:hidden !important; animation-play-state:paused; }
 }
 .watch[data-room="drive-in"]:has(.asi-screen:hover) .filmPass { filter: brightness(.75); }
 @property --flight {

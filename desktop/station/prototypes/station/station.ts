@@ -13,7 +13,7 @@ import {cinemaSeats,front,places,screen,seats as initialSeats,zoneAt} from './pl
 export {setSource} from '../files'
 import {release} from './release'
 type View='sit'|'walk'|'place'|'outside'|'back'|'tour'
-type Options={lite?:boolean; onError?:(error:unknown)=>void; onGuestError?:()=>void; onToggle?:()=>void; onFirst?:()=>void; onView?:(kind:View,seat:number)=>void}
+type Options={lite?:boolean; onError?:(error:unknown)=>void; onGuestError?:()=>void; onToggle?:()=>void; onReturnToFlow?:()=>void; onFirst?:()=>void; onView?:(kind:View,seat:number)=>void}
 const clamp=T.MathUtils.clamp
 export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   const context=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'})
@@ -332,7 +332,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     const gain=model.uniforms.lampGain.value as number[];boxNumbers.lamps.forEach((g,i)=>{const alone=[0,.8,0,1,1,.5,.5,0][i];gain[i]=g*(1+alone*(want.lamps*.72/Math.max(.02,lampsNow)-1))})
     sun.multiplyScalar(1-.80*hush);glow.multiplyScalar(1-.60*hush);earth.dimmer.value=1-.58*hush
     painter.uniforms.dimmer.value=earth.dimmer.value
-    light.filmGain.value=1.5+1.2*hush+3.*dark;light.filmOn.value=film.film==='none'&&!player?0:1;painter.uniforms.screenAt.value.z=light.filmOn.value?screen.z:1e6
+    light.filmGain.value=1.5+1.2*hush+3.*dark;light.filmOn.value=film.film==='none'&&!player?0:1
     const tip=earth.state.pitch*Math.PI/180;light.tiltSin.value=Math.sin(tip);light.tiltCos.value=Math.cos(tip)
     const lively=film.update(still?0:elapsed)
     const flying=earth.state.speed>0
@@ -357,7 +357,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
       alive=here&&guests!.busy;painter.crowd.value=here?1:0
       renderer.setRenderTarget(null)
       painter.draw(renderer,scene,camera,picture??blank,lively||flying||shifted||glanced||live||still||alive,jumped,doors||wings!==model.wings)
-      flights.draw(renderer,camera,!player && zone===0)
+      flights.draw(renderer,camera,zone===0)
       if(guests)guests.root.visible=false
     }
     earth.space.visible=true;model.solid.visible=model.glass.visible=false;model.proxy.visible=true
@@ -390,12 +390,14 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     }
     else framing.playback()
     film.show(el?'player':'none')
-    model.shown.screen=!!el;model.refresh();jumped=true;redraw()
+    jumped=true;redraw()
   }
   // Looking round with the mouse. Hold and drag, or click once and just move: the view goes where the mouse goes.
   // From outside you still take hold of the station itself, and a finger still pushes the picture.
   const scale=()=>2.25/Math.max(420,canvas.clientHeight)
-  canvas.onpointerdown=e=>{if(drag!==-1)return;canvas.focus({preventScroll:true});if(!document.pointerLockElement){drag=e.pointerId;canvas.setPointerCapture(drag)}else letGo();ox=e.clientX;oy=e.clientY;gone=0}
+  let clickTimer=0,firstDrag=false
+  const cancelClick=()=>{clearTimeout(clickTimer);clickTimer=0}
+  canvas.onpointerdown=e=>{if(drag!==-1||e.button!==0)return;cancelClick();canvas.focus({preventScroll:true});if(!document.pointerLockElement){drag=e.pointerId;canvas.setPointerCapture(drag)}else letGo();ox=e.clientX;oy=e.clientY;gone=0}
   canvas.onpointermove=e=>{
     if(free&&drag===-1){
       if(document.pointerLockElement){const m=(k:number)=>clamp(k,-160,160);turnBy(m(e.movementX)*scale(),-m(e.movementY)*scale())}
@@ -418,6 +420,11 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   canvas.onlostpointercapture=e=>{
     drag=-1;if(gone>5)return
     if(free){letGo();return}
+    // Wait for a second click before taking pointer lock or choosing a seat.
+    if(e.pointerType==='touch'||view.kind==='outside')pick(e)
+    else clickTimer=window.setTimeout(()=>pick(e),320)
+  }
+  function pick(e:PointerEvent){
     // A click on a seat sits you down in it.
     v.set((e.clientX-canvas.getBoundingClientRect().left)/canvas.clientWidth*2-1,1-(e.clientY-canvas.getBoundingClientRect().top)/canvas.clientHeight*2,.5).unproject(camera).sub(camera.position).normalize();const d=v.clone();let best=90,id=-1
     const r=new T.Ray(),hit=new T.Vector3(),boxes={chair:new T.Box3(new T.Vector3(-.56,0,-.6),new T.Vector3(.56,.8,.6)),hanging:new T.Box3(new T.Vector3(-.72,-.58,-.52),new T.Vector3(.72,.15,.52)),daybed:new T.Box3(new T.Vector3(-.7,0,-.9),new T.Vector3(.7,.8,.9)),sack:new T.Box3(new T.Vector3(-.36,-.19,-.46),new T.Vector3(.36,.34,.46))}
@@ -438,9 +445,17 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1)
     e.preventDefault();zoom(Math.exp(clamp(pixels*(view.kind==='outside'?.0011:.0009),-.15,.15)))
   },{passive:false,signal})
-  canvas.ondblclick=()=>{if(view.kind==='outside')go(view.kind)}
+  canvas.addEventListener('click',e=>{if(e.detail===1)firstDrag=gone>5},{signal})
+  canvas.ondblclick=e=>{
+    cancelClick()
+    if(firstDrag||gone>5||e.button!==0||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||
+       canvas.closest?.('.asi-stage')?.querySelector('.asi-panel:not([hidden])'))return
+    if(view.kind==='outside'&&!player){go(view.kind);return}
+    reset()
+    options.onReturnToFlow?.()
+  }
   const press=(k:string,on:boolean)=>{if(on){keys.add(k);redraw()}else keys.delete(k)}
-  function reset(){keys.clear();steer.set(0,0);letGo();drag=-1;last=0}
+  function reset(){cancelClick();keys.clear();steer.set(0,0);letGo();drag=-1;last=0}
   canvas.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey||!running||e.target!==canvas)return
     const k=e.key.toLowerCase()
@@ -472,7 +487,10 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   }
   earth.state.season='june';earth.state.km=400;earth.state.clouds=50
   earth.place();goTo('day');earth.setFlare('photo',.8)
+  // The projected HTML player is the only picture. Keep the rig, cutout
+  // and shader picture out of the window, including consent and corner mode.
   model.shown.screen=false;model.refresh()
+  painter.uniforms.screenAt.value.z=1e6
   go('back',undefined,true)
   await painter.prepare(renderer,scene,camera)
   check()

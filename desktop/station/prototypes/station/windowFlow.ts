@@ -62,7 +62,9 @@ function makeCard(tile:HTMLElement,geometry:T.PlaneGeometry,painter:Painter){
   let key='',state='',image:HTMLImageElement|undefined
   const css=getComputedStyle(tile)
   function paint(article:HTMLElement,buttons:HTMLButtonElement[],highlight:boolean){
-    const labels=Array.from(article.querySelectorAll('button:first-child > span'),el=>el.textContent||'')
+    const labels=article.matches('.sidePick')
+      ? ['',...Array.from(article.children,el=>el.textContent||'')]
+      : Array.from(article.querySelectorAll('button:first-child > span'),el=>el.textContent||'')
     ctx.clearRect(0,0,width,height)
     ctx.save()
     ctx.beginPath();ctx.roundRect(2,2,width-4,height-4,24);ctx.clip()
@@ -105,19 +107,20 @@ function makeCard(tile:HTMLElement,geometry:T.PlaneGeometry,painter:Painter){
   return {mesh,tile,css,update(p:ReturnType<typeof flight>){
     mesh.position.set(p.x,p.y,p.z);mesh.rotation.y=p.yaw;mesh.updateMatrixWorld()
     uniforms.fade.value=p.fade
-    const article=tile.querySelector('article')
+    const article=tile.querySelector<HTMLElement>('article,.sidePick')
     if(!article)return false
-    if(key!==tile.dataset.video){
-      key=tile.dataset.video!;state=''
+    const id=tile.dataset.video+article.tagName
+    if(key!==id){
+      key=id;state=''
       if(image)image.onload=null
       image=new Image()
       image.onload=()=>{state=''}
       const url=article.style.getPropertyValue('--film-image').match(/\/thumbnails\/[\w-]{11}\.jpg/)
       if(url)image.src=url[0]
     }
-    const buttons=Array.from(article.querySelectorAll('div > button'))
-    const highlight=article.matches(':hover,:focus-within')
-    const next=String(highlight)+buttons.map(b=>b.getAttribute('aria-pressed')+String(b.matches(':hover,:focus-visible'))).join()
+    const buttons=Array.from(tile.querySelectorAll<HTMLButtonElement>('article div > button,.passActions > button'))
+    const highlight=tile.matches(':hover,:focus-within')
+    const next=(article.querySelector('small')?.textContent??'')+String(highlight)+buttons.map(b=>b.getAttribute('aria-pressed')+String(b.matches(':hover,:focus-visible'))).join()
     if(next!==state){paint(article,buttons,highlight);state=next}
     return true
   },dispose(){
@@ -147,7 +150,7 @@ export function windowFlow(canvas:HTMLCanvasElement,painter:Painter,signal:Abort
   }
   function draw(gl:T.WebGLRenderer,camera:T.PerspectiveCamera,enabled:boolean){
     const active=enabled && stage?.closest('.asi-cinema')?.getAttribute('data-sea-focus')!=='true'
-      ? stage?.querySelector<HTMLElement>('.cinemaFlow[data-browse=true][data-off=false]') : null
+      ? stage?.querySelector<HTMLElement>('.cinemaFlow[data-off=false]') : null
     if(!active){if(nav)clear();return}
     if(active!==nav){clear();nav=active}
     for(const [tile,card] of cards)if(tile.parentElement!==nav){
@@ -163,7 +166,7 @@ export function windowFlow(canvas:HTMLCanvasElement,painter:Painter,signal:Abort
     let i=0,any=false
     for(const {mesh,tile,update} of cards.values()){
       const p=poses[i++]
-      mesh.visible=p.fade>0&&update(p)&&frustum.intersectsObject(mesh)
+      mesh.visible=tile.dataset.playing!=='true'&&p.fade>0&&update(p)&&frustum.intersectsObject(mesh)
       if(!mesh.visible){tile.style.visibility='hidden';continue}
       any=true
       tile.style.transform=hitMatrix(mesh,camera,rect.width,rect.height)

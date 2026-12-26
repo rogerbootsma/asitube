@@ -148,6 +148,7 @@ export function CinemaApp({ data }: { data: Data }) {
   // Keep the header and its logo mounted. The stream contributes controls from its own state.
   const [browseSlot, setBrowseSlot] = useState<HTMLDivElement | null>(null)
   const [filmPaused, setFilmPaused] = useState(false)
+  const [filmPlaying, setFilmPlaying] = useState(false)
   const holder = useRef<HTMLDivElement>(null)
   const [sideFlow, setSideFlow] = useState(() => {
     try { return localStorage.getItem('asi:sideFlow') !== 'off' } catch { return true }
@@ -260,6 +261,7 @@ export function CinemaApp({ data }: { data: Data }) {
               playNext={next?.video_key}
               onCloseScreen={closeFilm}
               onPauseChange={setFilmPaused}
+              onPlayingChange={setFilmPlaying}
               onCompactChange={onCompactChange}
               roomMode={desktop ? roomMode : undefined}
               initialVenue={venue}
@@ -324,7 +326,7 @@ export function CinemaApp({ data }: { data: Data }) {
                                 onClick={() => toggleNext(next.video_key)}>×</button>
                             </div>
                           )}
-                          {open && venue !== 'classic' && venue !== 'station' && (
+                          {open && venue !== 'classic' && (
                             <button
                               className="modeKey flowSwitch"
                               aria-label="Side Flow"
@@ -374,7 +376,7 @@ export function CinemaApp({ data }: { data: Data }) {
           <div ref={holder} className="river" hidden={!!current}>
             <SideStream
               current={current?.video_key}
-              sideFlow={venue !== 'classic' && venue !== 'station' && (showFlow || filmPaused) && roomMode !== '2d'}
+              sideFlow={venue !== 'classic' && roomMode !== '2d' && (showFlow || (venue === 'station' ? !filmPlaying : filmPaused))}
               upcoming={upcoming} toggleNext={toggleNext}
               switchFilm={key => playback.current?.switchFilm(key)}
               play={key => playback.current?.play(key)}

@@ -29,6 +29,7 @@ export function Screen({
   playNext,
   onCloseScreen,
   onPauseChange,
+  onPlayingChange,
   onCompactChange,
   renderControls,
 }: {
@@ -45,6 +46,7 @@ export function Screen({
   playNext?: string
   onCloseScreen?: () => void
   onPauseChange: (paused: boolean) => void
+  onPlayingChange?: (playing: boolean) => void
   onCompactChange: (compact: boolean) => void
   renderControls?: (state: {
     open: boolean
@@ -67,6 +69,7 @@ export function Screen({
   const initialId = permission?.initialId ?? ''
   const allow = (value: boolean) => setPermission(value ? { session, initialId: id } : null)
   const [filmState, setFilmState] = useState(-1)
+  useEffect(() => onPlayingChange?.(consent && !failed && filmState === 1), [consent, failed, filmState, onPlayingChange])
   // Hold the group together during a pause, seek or buffering event.
   const [gathered, gather] = useState(false)
   const [playStart, setPlayStart] = useState(0)

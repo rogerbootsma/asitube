@@ -10,7 +10,7 @@ const standins={
     export function fetchModel(){return Promise.resolve([])}
     export function modelKit(){return {shells:()=>new T.Scene(),preparePatterns:()=>({}),createModel:()=>({
       solid:new T.Group(),glass:new T.Group(),proxy:new T.Group(),chairs:()=>[],again(){},refresh(){},pick(){},shadows(){},look(){},
-      shown:{},wings:1,openDoors(){},uniforms:{finer:{value:new T.Vector2()},lampGain:{value:[]},night:{},expose:{},pixelSize:{}}
+      shown:globalThis.rig={},wings:1,openDoors(){},uniforms:{finer:{value:new T.Vector2()},lampGain:{value:[]},night:{},expose:{},pixelSize:{}}
     })}}`,
   '../planetoid/earth':`import * as T from 'three'
     export const createEarth=()=>({space:{sky:{},steady:{}},state:{},light:{sunTone:{value:new T.Color()},sunWay:{value:new T.Vector3()},earthTone:{value:new T.Color()}},
@@ -35,8 +35,8 @@ Object.assign(globalThis,{
 })
 for(let i=0;i<20;i++){
   const canvas=Object.assign(new EventTarget(),{style:{},clientWidth:1366,clientHeight:768,width:1366,height:768,getContext:()=>({getExtension:()=>null})})
-  let first=0
-  const scene=createStation(canvas,{onFirst:()=>first++,onError:e=>{throw e}})
+  let first=0,returns=0
+  const scene=createStation(canvas,{onReturnToFlow:()=>returns++,onFirst:()=>first++,onError:e=>{throw e}})
   assert.equal(active,1)
   await scene.ready
   const attrs=new Set()
@@ -44,6 +44,12 @@ for(let i=0;i<20;i++){
   const draw=()=>{const [key,fn]=queue.entries().next().value;queue.delete(key);fn(seq*17)}
   scene.player(el);scene.playing(true);scene.start();draw()
   assert.match(el.style.transform,/matrix3d/)
+  assert.equal(globalThis.rig.screen,false)
+  canvas.ondblclick({button:0,ctrlKey:true})
+  canvas.ondblclick({button:2})
+  assert.equal(returns,0)
+  canvas.ondblclick({button:0})
+  assert.equal(returns,1)
   if(!i){
     const advance=n=>{for(let k=0;k<n;k++){scene.redraw();draw()}}
     const seat=scene.camera.position.clone(),lens=scene.camera.fov

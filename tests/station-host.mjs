@@ -73,6 +73,7 @@ export async function testHost(page,target,requests){
       }),selectors)
       assert.deepEqual(unexpected,[])
     }
+    await page.addInitScript(()=>localStorage.setItem('asi:sideFlow','off'))
     await page.goto(root+'/station/')
     await ready()
     await page.locator('.cinemaFlow[data-browse=true][data-off=false] .filmPass').first().waitFor({state:'attached',timeout:2500})
@@ -83,6 +84,11 @@ export async function testHost(page,target,requests){
     await page.goto(root+station)
     await ready()
     const watchControls=['.watchStrip','.watchStrip > .windowKey','.modeKey','.asi-tools','.asi-launch','.classicCenter']
+    const expectFlow=async on=>{
+      await page.locator('.cinemaFlow[data-browse=false][data-off='+!on+'] .sidePick').first().waitFor({state:'attached',timeout:1500})
+      assert.equal(await page.evaluate(()=>localStorage.getItem('asi:sideFlow')),'off')
+    }
+    await expectFlow(true)
     await floating(watchControls)
     // The expand shortcut becomes available once the embed mounts.
     watchControls.push('.asi-expand')
@@ -123,6 +129,7 @@ export async function testHost(page,target,requests){
       await page.waitForFunction(on=>document.querySelector('.watch').hasAttribute('data-film-playing')===on,state===1,{timeout:1300})
       await page.waitForTimeout(590)
       await bars(state===1?0:1,state===1?0:1)
+      await expectFlow(state!==1)
     }
     await playback(1)
     await page.mouse.move(900,12)
@@ -152,6 +159,14 @@ export async function testHost(page,target,requests){
     await playback(1)
     await playback(0)
     await floating(watchControls)
+    const sideIcon=()=>page.locator('.watchStrip .flowSwitch svg path').evaluate(e=>getComputedStyle(e).display)
+    assert.equal(await sideIcon(),'none')
+    await press('Side Flow')
+    assert.notEqual(await sideIcon(),'none')
+    await host.evaluate(()=>window.change(1))
+    await page.waitForFunction(()=>window.playState===true)
+    assert.equal(await page.evaluate(()=>localStorage.getItem('asi:sideFlow')),'on')
+    assert.equal(await page.locator('.cinemaFlow').getAttribute('data-off'),'false')
     assert(await frame.evaluate(e=>e.isConnected&&e===document.querySelector('.embed > iframe')))
     console.log('PASS station edges, paused and playing, panel, nested frame clicks and scroll, stable player')
     return

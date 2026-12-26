@@ -642,6 +642,11 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
         <div className="asi-view">
           {station ? <Station key={mode} consent={props.consent} eco={mode==='ECO'||mode==='AUTO'&&autoEco()} {...orbit.settings} watching={filmSelected} wide={wide} still={still} state={props.filmState}
             live={croppedVideo} palette={edges?.zones ?? input.screenPalette} onLeave={() => setVenue(previousStation.current)}
+            onReturnToFlow={() => {
+              clear(false)
+              orbit.settings.scene.current?.go('back', undefined, true)
+              if (filmSelected) input.onReturnToFlow?.()
+            }}
             onLoss={() => { stationFailed(true); setVenue(previousStation.current) }} />
             : classic ? <Classic key={mode} {...controls.settings}
             film={filmSelected ? props.initialVideoKey ?? null : null}
@@ -698,7 +703,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
           driverLabel={station ? 'Creatures' : classic ? 'Audience' : ocean ? 'Friends' : 'Driver'}
           extra={
             <>
-              {station && !wide && <button className="asi-center classicCenter" type="button" onClick={orbit.center}>{filmSelected?'Center on video':'Back to screen'}</button>}
+              {station && !wide && <button className="asi-center classicCenter" type="button" onClick={orbit.center}>{filmSelected?'Center on video':'Center view'}</button>}
               {classic && !wide && (
                 <button className="asi-center classicCenter" type="button" onClick={controls.center}>
                   {filmSelected ? 'Center on video' : 'Center view'}

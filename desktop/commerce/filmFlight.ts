@@ -85,7 +85,7 @@ export function animateFlights(nav: HTMLElement) {
     if (!w || !h || document.hidden || nav.dataset.off==='true' || navStyle.visibility==='hidden') return
     const browse = nav.dataset.browse === 'true'
     // Orbital Station draws the cards and projects their hit areas in its own camera pass.
-    if (browse && venue?.dataset.venue === 'station') return
+    if (venue?.dataset.venue === 'station') return
     const home = browse || !movieWidth
     const rate = wing ? 1 - Math.exp(-Math.max(0,now-last)/135) : 1
     last = now
