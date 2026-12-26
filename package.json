@@ -4,7 +4,11 @@
   "scripts": {
     "build": "node thumbnails.mjs && node build.mjs",
     "test": "node validate.mjs && node tests/home.mjs && node tests/thumbnails.mjs && node tests/cinema.mjs && node tests/desktop.mjs && node tests/angles.mjs && node tests/playback-menus.mjs && node tests/idle-cards.mjs",
-    "preview": "node preview.mjs"
+    "preview": "node preview.mjs",
+    "pack:classic": "node desktop/pack-classic.mjs",
+    "build:classic": "node build.mjs && node validate.mjs",
+    "test:classic": "node tests/classic.mjs",
+    "verify:classic": "node desktop/verify-classic.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

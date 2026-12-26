@@ -5,6 +5,7 @@ import { marquee } from './commerce/flowPoster'
 import { cover } from './covers'
 import { watch, source, duration } from './core/links'
 import BrowseBar from './BrowseBar'
+import { recalledRoom, rememberVenue, requestedVenue } from './core/venue'
 import './app.css'
 
 const Screen = lazy(async () => ({ default: (await import('./core/Screen')).Screen }))
@@ -110,6 +111,8 @@ function Credits({ film }: { film: Item }) {
 export function CinemaApp({ data }: { data: Data }) {
   // Keep the fullscreen document alive when switching lanes or opening a screen.
   const [{url, resume}, setPage] = useState(readPage)
+  const [venue, setVenue] = useState(recalledRoom)
+  useEffect(() => { rememberVenue(venue) }, [venue])
   const hash = url.hash
   const runtime = url.searchParams.get('by') === 'runtime'
   const query = runtime ? '?by=runtime' : ''
@@ -181,6 +184,8 @@ export function CinemaApp({ data }: { data: Data }) {
   }
   useEffect(() => {
     function change() {
+      const explicit = requestedVenue(new URLSearchParams(location.search))
+      if (explicit) setVenue(explicit)
       setPage(readPage())
     }
     window.addEventListener('hashchange', change)
@@ -239,7 +244,8 @@ export function CinemaApp({ data }: { data: Data }) {
               onPauseChange={setFilmPaused}
               onCompactChange={onCompactChange}
               roomMode={desktop ? roomMode : undefined}
-              initialVenue={url.searchParams.has('sea') ? 'ocean' : 'desert'}
+              initialVenue={venue}
+              onVenue={setVenue}
               cues={false}
               roomNavigation={desktop ? (key) => choose(key, '#drive-in') : undefined}
               renderControls={
@@ -300,7 +306,7 @@ export function CinemaApp({ data }: { data: Data }) {
                                 onClick={() => toggleNext(next.video_key)}>×</button>
                             </div>
                           )}
-                          {open && (
+                          {open && venue !== 'classic' && (
                             <button
                               className="modeKey flowSwitch"
                               aria-label="Side Flow"
@@ -350,7 +356,7 @@ export function CinemaApp({ data }: { data: Data }) {
           <div ref={holder} className="river" hidden={!!current}>
             <SideStream
               current={current?.video_key}
-              sideFlow={(showFlow || filmPaused) && roomMode !== '2d'}
+              sideFlow={venue !== 'classic' && (showFlow || filmPaused) && roomMode !== '2d'}
               upcoming={upcoming} toggleNext={toggleNext}
               switchFilm={key => playback.current?.switchFilm(key)}
               play={key => playback.current?.play(key)}

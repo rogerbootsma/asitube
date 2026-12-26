@@ -2,7 +2,8 @@
 import { asset } from './assets'
 import { useEffect, useImperativeHandle, type Ref, useRef, useState, type ReactNode } from 'react'
 import Cinema from '../cinema/Cinema'
-import type { CueSheet, Film, Featured, Venue } from '@contracts'
+import type { CueSheet, Film, Featured } from '@contracts'
+import type { Venue } from './venue'
 import { watch, source } from './links'
 import { ScreenCorner } from './ScreenCorner'
 import { playbackMenus } from '../../src/playbackMenus'
@@ -11,6 +12,7 @@ type Player = {
   getPlayerState(): number
   getCurrentTime(): number
   loadVideoById?(id: string): void
+  pause(): void
   destroy(): void
 }
 export type Playback = { play: (key:string) => void; switchFilm: (key:string) => void }
@@ -18,6 +20,7 @@ export function Screen({
   playback,
   film,
   initialVenue,
+  onVenue,
   cues,
   previewArt,
   roomMode,
@@ -32,6 +35,7 @@ export function Screen({
   playback?: Ref<Playback>
   film: Film
   initialVenue: Venue
+  onVenue: (venue: Venue) => void
   cues: boolean
   previewArt?: number
   /** A persistent host can keep the room mounted before a film is selected. */
@@ -62,7 +66,7 @@ export function Screen({
   const consent = !browsing && permission?.session === session
   const initialId = permission?.initialId ?? ''
   const allow = (value: boolean) => setPermission(value ? { session, initialId: id } : null)
-  const [venue, setVenue] = useState<Venue>(initialVenue)
+  const [filmState, setFilmState] = useState(-1)
   // Hold the group together during a pause, seek or buffering event.
   const [gathered, gather] = useState(false)
   const [playStart, setPlayStart] = useState(0)
@@ -170,7 +174,8 @@ export function Screen({
     const player:Player={
       getCurrentTime:()=>ms/1000,
       getPlayerState:()=>state,
-      loadVideoById(next){id=next;ms=0;state=-1;awaitingPlay=true;gather(false);menus?.(state);send()},
+      loadVideoById(next){id=next;ms=0;state=-1;setFilmState(-1);awaitingPlay=true;gather(false);menus?.(state);send()},
+      pause:()=>frame.contentWindow?.postMessage({film:id,pause:true}, location.origin),
       destroy:()=>frame.remove()
     }
     function listen(e:MessageEvent){
@@ -179,10 +184,12 @@ export function Screen({
       if(data?.init)return send()
       if(data?.id!==id)return
       if(data.ready){clearTimeout(timeout);clock.current=player;fail(false)}
-      if(data.error){clearTimeout(timeout);state=-1;menus?.(state);gather(false);fail(true);return}
+      if(data.error){clearTimeout(timeout);state=-1;setFilmState(-1);menus?.(state);gather(false);fail(true);return}
       if(Number.isFinite(data.ms)){
         ms=data.ms
         state=data.state ?? (data.playing ? 1 : 2)
+        // Buffering keeps the last lamp state.
+        if(state===0 || state===1 || state===2) setFilmState(state)
         if(state===2)awaitingPlay=true
         if(state===1){
           if(awaitingPlay)setPlayStart(n=>n+1)
@@ -192,7 +199,7 @@ export function Screen({
         if(state===0)gather(false)
         menus?.(state)
       }
-      if(data.ended){gather(false);menus?.(0);ended.current?.()}
+      if(data.ended){setFilmState(0);gather(false);menus?.(0);ended.current?.()}
     }
     window.addEventListener('message',listen)
     host.append(frame)
@@ -201,6 +208,7 @@ export function Screen({
       window.removeEventListener('message',listen)
       menus?.(-1)
       clock.current=null
+      setFilmState(-1)
       gather(false)
       player.destroy()
     }
@@ -268,8 +276,11 @@ export function Screen({
           playStart={playStart}
           screenPalette={screenPalette}
           featured={featured}
-          initialVenue={venue}
-          onVenue={setVenue}
+          initialVenue={initialVenue}
+          onVenue={onVenue}
+          filmState={consent && !failed ? filmState : -1}
+          consent={consent && !failed}
+          pauseFilm={() => clock.current?.pause()}
           onCompactChange={onCompactChange}
           initialVideoKey={key}
           onSelect={(k) => {

@@ -1,3 +1,4 @@
+import {classicFiles, classicVersion, checkClassicSizes, readManifest, versionForSite} from './desktop/classic-delivery.mjs'
 import {readdir,readFile,stat} from 'node:fs/promises';
 import {resolve,dirname} from 'node:path';
 import {gzipSync} from 'node:zlib';
@@ -8,6 +9,7 @@ import {execFileSync} from 'node:child_process';
 const root=resolve('dist');let refs=0;
 const files=await readdir(root,{recursive:true});
 for(const file of files){
+  if(classicFiles.includes(file))continue
   if(file==='ocean.js') {
     // Pages checks committed assets without installing build-time dependencies.
     const source=await readFile(resolve(root,file),'utf8')
@@ -58,7 +60,7 @@ for(const [name,sha] of Object.entries(brand)){
 const manifest=JSON.parse(await readFile(resolve(root,'site.webmanifest'),'utf8'));
 if(manifest.start_url!=='/'||manifest.name!=='ASITube'||manifest.icons.length!==2||[192,512].some(n=>!manifest.icons.some(i=>i.src==='/art/asitube/icon-'+n+'.png'&&i.sizes===n+'x'+n&&i.type==='image/png')))throw Error('Check ASITube app icons');
 const allow=new Set([
-  ...Object.keys(brand),'site.webmanifest',
+  ...classicFiles,...Object.keys(brand),'site.webmanifest',
   ...photos,
   ...'boot.js scene.js ocean.js flow.js flow.css featured.json react-license.txt 404.html about.html app.js cinema.css cinema.js CNAME contact.js identity.html index.html legal.html mark.svg player.css player.html player.js privacy.html robots.txt sitemap.xml style.css three-license.txt world.js'.split(' '),
   ...'asitube-logo.svg asitube-mark-transparent.png asitube-mark.svg social-card-1200x630.png social-card.svg video-watermark-150.png youtube-avatar-800.png youtube-avatar.svg youtube-banner-2560x1440.png youtube-banner-mobile-preview.png youtube-banner.svg'.split(' ').map(name=>'brand/'+name),
@@ -82,6 +84,25 @@ if(ride.host!=='https://asitube-assets.pages.dev'||!home.includes("http-equiv=\"
   !/^[0-9a-f]{64}$/.test(ride.hash)||ride.filename!==ride.hash.slice(0,24)+'.asi'||ride.bytes>25*1024*1024)throw Error('Check scene delivery')
 const featured=await readFile('dist/featured.json')
 if(featured.length>120000||JSON.stringify(JSON.parse(featured).films.map(f=>f.video_key))!==JSON.stringify(ids.map(id=>'yt:'+id)))throw Error('Featured index mismatch')
+function checkSource(name,text){
+    if(/i\.ytimg\.com|genre-atlas|localhost|127\.0\.0\.1|localCabin|localCast|\.private\.|RC2_DESKTOP|file:\/\/|local_review_only|genres\.avif|review\.json|[A-Za-z0-9+/]{4096}/i.test(text)||
+      name!=='flow.js'&&text.includes('getDisplayMedia'))throw Error('Unexpected dependency in '+name)
+}
+if(!home.includes('/boot.js?v='+await versionForSite()+'"'))throw Error('Stale site version')
+const delivery=await readManifest()
+const modules={},sizes={}
+for(const name of classicFiles){
+  const buf=await readFile('dist/'+name)
+  modules[name]=buf.toString()
+  checkSource(name,modules[name])
+  sizes[name]=gzipSync(buf,{level:9}).length
+}
+const flow=await readFile('dist/flow.js','utf8')
+if(!flow.includes('?v='+classicVersion(modules))||!flow.includes('/classic.js')||!flow.includes('/guests.js')||
+  Object.values(delivery.files).some(f=>!flow.includes(f.hash)||!flow.includes(f.filename)))
+  throw Error('Stale Classic loader or inventory')
+execFileSync(process.execPath,['--experimental-vm-modules','desktop/check-classic.mjs'],{stdio:'inherit'})
+console.log('Lazy Classic gzip bytes',sizes,'combined',checkClassicSizes(sizes))
 const common=['index.html','boot.js','player.js','player.html','player.css']
 for(const path of [['cinema.js','cinema.css'],['scene.js','flow.js','flow.css'],['ocean.js','flow.js','flow.css']]){
   // The browser selects one image according to viewport width. Budget the larger of the two.
@@ -89,8 +110,7 @@ for(const path of [['cinema.js','cinema.css'],['scene.js','flow.js','flow.css'],
   for(const name of [...common,...path]){
     const buf=await readFile('dist/'+name)
     const text=buf.toString()
-    if(/i\.ytimg\.com|genre-atlas|localhost|127\.0\.0\.1|localCabin|localCast|\.private\.|RC2_DESKTOP|file:\/\/|local_review_only|genres\.avif|review\.json|[A-Za-z0-9+/]{4096}/i.test(text)||
-      name!=='flow.js'&&text.includes('getDisplayMedia'))throw Error('Unexpected dependency in '+name)
+    checkSource(name,text)
     const bytes=gzipSync(buf,{level:9}).length
     if(['scene.js','cinema.js','ocean.js'].includes(name)&&bytes>=150000)throw Error(name+' scene budget exceeded: '+bytes+' gzip bytes')
     if((name==='scene.js'||name==='flow.js')&&(!text.includes(ride.hash)||!text.includes(ride.host)))throw Error('Outdated scene manifest')

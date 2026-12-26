@@ -17,7 +17,7 @@ try {
   await page.locator('canvas[data-cabin="eldorado"]').waitFor({timeout:30000})
   await btn('Venue').click()
   const menu=page.getByRole('group',{name:'Venue',exact:true})
-  assert.deepEqual(await menu.locator('button').allTextContents(),['Cadillac in Space','Open Sea'])
+  assert.deepEqual(await menu.locator('button').allTextContents(),['Cadillac in Space','Open Sea','Classic Cinema'])
   const mood=page.getByLabel('Mood · Atmosphere')
   assert.equal(await mood.inputValue(),'Space')
   assert.deepEqual(await mood.locator('option').allTextContents(),['Space','Milky Way','Meteor Shower'])

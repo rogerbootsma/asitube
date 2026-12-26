@@ -14,11 +14,13 @@ export function Dock({
   sections,
   extra,
   driverLabel = 'Driver',
+  onVenueOpen,
 }: {
   children: ReactNode
   sections: Record<Menu, ReactNode>
   extra: ReactNode
   driverLabel?: string
+  onVenueOpen?: () => void
 }) {
   const label = (name: Menu) => name === 'Driver' ? driverLabel : name
   const [active, open] = useState<Menu | null>(null)
@@ -79,6 +81,7 @@ export function Dock({
                   aria-expanded={active === name}
                   aria-controls={id + name}
                   onClick={(e) => {
+                    if (name === 'Venue' && active !== name) onVenueOpen?.()
                     last.current = e.currentTarget
                     open(active === name ? null : name)
                   }}

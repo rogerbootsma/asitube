@@ -1005,11 +1005,13 @@ body:has(.watch:not([data-room="browse"]),[aria-label="Film preview"],dialog[ope
   &[data-film-playing]:not([data-show-menus]):not(:has(
     .asi-panel:not([hidden]), .watchBar form, .watchBar [aria-pressed=true],
     .rimPanel:popover-open, .filmLabel [role=alert],
+    .asi-cinema[data-venue=classic] ~ .watchStrip:hover,
+    .asi-cinema[data-venue=classic] .asi-dock:hover:not(:has(.asi-screen:hover)),
     :is(.watchStrip, .asi-tools, .watchBar) :focus-visible,
     :is(.asi-expand, .asi-center, .stopLight):focus-visible
   )) :is(.watchStrip, .asi-tools, .watchBar, .asi-expand, .asi-center, .stopLight) {
     opacity: 0;
     @media (prefers-reduced-motion: no-preference) { transition-duration: 1s; }
-    &, & * { pointer-events: none !important; }
+    &:not(.asi-cinema[data-venue=classic] ~ .watchStrip), & * { pointer-events: none !important; }
   }
 }

@@ -30,6 +30,10 @@
   }
   window.addEventListener('message',e=>{
     if(e.origin!==location.origin || e.source!==parent || !/^[\w-]{11}$/.test(e.data?.film)) return
+    if(e.data.pause===true){
+      if(ready && id===e.data.film) player.pauseVideo()
+      return
+    }
     if(!id){
       id=e.data.film
       preview=e.data.preview===true

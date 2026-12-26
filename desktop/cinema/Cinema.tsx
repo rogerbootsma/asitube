@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { CinemaProps, Cue, Venue } from '../../contracts/types'
+import type { CinemaProps, Cue } from '../../contracts/types'
+import { venues, type Venue } from '../core/venue'
+import { Classic, prepareClassic, useClassicControls } from './Classic'
 import { useCompanions } from './avatars/Companions'
 import { cueAt, pose } from './cues'
 import { autoEco, flybyBudget, type Mode } from './quality'
@@ -20,10 +22,13 @@ import { defaultHalo, haloRanges, readHalo, type HaloSettings } from './frameGlo
 import { loadClassic, Ocean, SeaCast, seaGuests, rememberSea, type FriendsState } from './Ocean'
 import './cinema.css'
 
-const venues = { desert: 'Cadillac in Space', ocean: 'Open Sea' } as const
 type Renderer = ReturnType<typeof import('./renderer').start>
 
-export default function Cinema(input: CinemaProps & {
+export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
+  initialVenue: Venue
+  filmState: number
+  pauseFilm: () => void
+  consent: boolean
   screenPalette?: Float32Array
   gathered?: boolean
   playStart: number
@@ -68,7 +73,21 @@ export default function Cinema(input: CinemaProps & {
     }
   })
   // The internal desert ID is retained for the cabin renderer and existing CSS.
-  const venue = props.initialVenue === 'ocean' ? 'ocean' : 'desert'
+  const venue = props.initialVenue
+  const desert = venue === 'desert'
+  const classic = venue === 'classic'
+  const controls = useClassicControls()
+  const previousRoom = useRef<Venue>('desert')
+  const [classicError, setClassicError] = useState(false)
+  const [clearView, clear] = useState(false)
+  useLayoutEffect(() => {
+    if (!classic) previousRoom.current = venue
+  }, [venue])
+  useEffect(() => {
+    if (!classicError) return
+    const id = setTimeout(() => setClassicError(false), 6000)
+    return () => clearTimeout(id)
+  }, [classicError])
   const setVenue = props.onVenue
   const ocean = venue === 'ocean'
   const room = useRef<HTMLElement>(null)
@@ -111,7 +130,7 @@ export default function Cinema(input: CinemaProps & {
   const [ride, setRide] = useState(initialRide)
   const change = (patch: Partial<typeof ride>) => setRide(prev => ({ ...prev, ...patch }))
   const driving = privateRide && ride.seat === 1
-  const raised = ocean ? seaRaised : view.raised && !!props.gathered && !view.compact
+  const raised = ocean ? seaRaised : desert && view.raised && !!props.gathered && !view.compact
   const [wide, setWide] = useState(false)
   const filmSelected = !!props.children
   const compact = view.compact && !wide
@@ -227,7 +246,7 @@ export default function Cinema(input: CinemaProps & {
     latest.current = state
   })
   useEffect(() => {
-    if (ocean) {
+    if (!desert) {
       setFailed(false)
       setEco(autoEco())
       return
@@ -506,11 +525,10 @@ export default function Cinema(input: CinemaProps & {
       renderer.current?.dispose(true)
       renderer.current = null
     }
-  }, [ocean])
-  const desert = venue === 'desert'
+  }, [desert])
   const dashboard = true && desert && filmSelected &&
     !failed && props.initialVideoKey?.startsWith('yt:')
-  const canMatch = dashboard && connected && !still
+  const canMatch = (dashboard || classic) && props.consent && !still
   useEffect(() => {
     if (!dashboard || wide || hiddenBar) return
     // The composer handles its own Escape. After a pan or a keyboard
@@ -589,18 +607,23 @@ export default function Cinema(input: CinemaProps & {
     if (matching) return stopLight.current?.()
     if (matchMedia('(prefers-reduced-motion: reduce)').matches)
       return lightMessage('Reduced motion keeps the light steady.')
-    const embed = canvas.current?.closest('.asi-stage')?.querySelector<HTMLElement>('.asi-screen .embed')
+    const embed = room.current?.querySelector<HTMLElement>('.asi-screen .embed')
     if (!canMatch || !embed) return
     if (glow==='Off') setGlow('Artwork')
     view.center()
     stopLight.current = startGlow(embed,liveZones,lightMessage)
   }
   return (
-    <section ref={room} className="asi-cinema" data-venue={venue} data-sea-focus={ocean && seaFocus && !filmSelected} aria-label="Screening room" data-wide={wide} data-compact={compact}
+    <section ref={room} className="asi-cinema" data-venue={venue} data-sea-focus={(ocean && seaFocus || classic && clearView) && !filmSelected} aria-label="Screening room" data-wide={wide} data-compact={compact}
       data-front-screen={raised ? 'raised' : undefined}>
       <div className="asi-stage">
         <div className="asi-view">
-          {ocean ? <Ocean animals={viewer ? animals : []} watching={filmSelected} gathered={filmSelected && !!props.gathered}
+          {classic ? <Classic key={mode} {...controls.settings}
+            film={filmSelected ? props.initialVideoKey ?? null : null}
+            state={props.filmState} pause={props.pauseFilm} live={liveZones}
+            still={still} wide={wide} auto={mode==='AUTO'} eco={mode==='AUTO' ? autoEco() : mode==='ECO'}
+            fallback={() => { setClassicError(true); setVenue(previousRoom.current) }} />
+            : ocean ? <Ocean animals={viewer ? animals : []} watching={filmSelected} gathered={filmSelected && !!props.gathered}
             calm={calm} raised={seaRaised} center={centerSea} onPanned={setSeaPanned}
             onFriends={reportFriends} retry={attempt}
             preset={weather} onPreset={updateWeather} onPresets={setPresets}
@@ -609,6 +632,8 @@ export default function Cinema(input: CinemaProps & {
             ref={canvas}
             {...(!failed ? view.events : { 'aria-hidden': true })}
           />}
+          {classic && !filmSelected && <button className="seaFocus" type="button"
+            onClick={()=>clear(!clearView)}>{clearView ? 'Show films' : 'Hide films'}</button>}
           {ocean && viewer && !filmSelected && (waiting || friendState === 'missing') &&
             <div className="seaNotice" role="status">{friendState === 'missing'
               ? <>Some friends couldn’t load. {retryFriends}</> : 'Loading friends…'}</div>}
@@ -639,7 +664,8 @@ export default function Cinema(input: CinemaProps & {
           </div>
         </div>
         <Dock
-          driverLabel={ocean ? 'Friends' : 'Driver'}
+          onVenueOpen={classic ? undefined : prepareClassic}
+          driverLabel={classic ? 'Audience' : ocean ? 'Friends' : 'Driver'}
           extra={
             <>
               {(ocean ? seaPanned : desert && (view.pitch !== 0 || view.yaw !== 0)) && (
@@ -671,11 +697,12 @@ export default function Cinema(input: CinemaProps & {
                   />
                 </svg>
               </button>
+              {classicError && <span className="classicFallback" role="status">Classic Cinema couldn’t load. Try again in Venue.</span>}
               <span className="asi-room-name">{venues[venue]}</span>
               {privateRide && dashboard &&
                 <RimSwitch anchor={canvas} active={rimEnabled} toggle={toggleRim}
                   controls={frameControls} />}
-              {canMatch && matching && (
+              {desert && canMatch && matching && (
                 <button type="button" className="stopLight" data-live={lightStatus==='Live'}
                   onClick={lightStatus==='Panned' ? view.center : matchPicture}
                   aria-label={matching && lightStatus!=='Panned' ? 'Stop live light' : lightAction}
@@ -704,7 +731,8 @@ export default function Cinema(input: CinemaProps & {
                         key={v}
                         title={venues[v]}
                         aria-pressed={venue === v}
-                        onClick={() => { setSeaError(false); setVenue(v) }}
+                        onPointerEnter={v==='classic' && !classic ? prepareClassic : undefined}
+                        onClick={() => { setClassicError(false); setSeaError(false); setVenue(v) }}
                       >
                         {venues[v]}
                       </button>
@@ -735,7 +763,7 @@ export default function Cinema(input: CinemaProps & {
                     </button>
                   </div>
                 )}
-                {!ocean && <RoomSettings
+                {desert && <RoomSettings
                   venue={venue}
                   unavailable={failed}
                   mood={drive}
@@ -743,7 +771,7 @@ export default function Cinema(input: CinemaProps & {
                 />}
               </>
             ),
-            Driver: (
+            Driver: classic ? controls.audience : (
               <>
                 <div className="asi-controls">
                   {dashboard && hiddenBar && (
@@ -788,7 +816,17 @@ export default function Cinema(input: CinemaProps & {
                 {ocean ? viewer && <SeaCast animals={animals} change={updateCrew} /> : companions.controls}
               </>
             ),
-            View: desert && (
+            View: classic ? <>
+              {controls.view}
+              {filmSelected && <div className="asi-controls">
+                <button type="button" disabled={!canMatch} aria-pressed={matching} onClick={matchPicture}>
+                  {matching ? 'Stop matching' : 'Share tab for cinema lighting'}
+                </button>
+                <small role="status">{lightStatus || (canMatch
+                  ? 'Share this ASITube tab to match the room to the picture. No audio or recording.'
+                  : 'Load YouTube and enable motion to match the video.')}</small>
+              </div>}
+            </> : desert && (
               <>
                 {privateRide && !failed && <>
                   <div className="frameSettings">

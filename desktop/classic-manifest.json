@@ -1,0 +1,155 @@
+{
+  "host": "https://asitube-assets.pages.dev",
+  "files": {
+    "light.bin": {
+      "filename": "08ca2853df0178b02f6b263c.bin",
+      "hash": "08ca2853df0178b02f6b263c79ac449509270e1b8665670d74124db3958b86dd",
+      "bytes": 974150
+    },
+    "base.bin": {
+      "filename": "0b5ba366a8b5304cf600a159.bin",
+      "hash": "0b5ba366a8b5304cf600a1594d66da3aafca764eebbb86b6cf7ca49c7f927204",
+      "bytes": 4699063
+    },
+    "mid.bin": {
+      "filename": "1e58a266b10cc39fb93704a9.bin",
+      "hash": "1e58a266b10cc39fb93704a9adfd288e7c2cfd5800313caaca835835c6f6363f",
+      "bytes": 3518792
+    },
+    "detail/002.bin": {
+      "filename": "04351783ddf4c6ad9075b364.bin",
+      "hash": "04351783ddf4c6ad9075b364fcc668b10aa29786e2d0bcf7dff838032cdba951",
+      "bytes": 493126
+    },
+    "detail/004.bin": {
+      "filename": "0d5f95a59fac6d9b55814a66.bin",
+      "hash": "0d5f95a59fac6d9b55814a6660122649312483f6f0c8739812867ea72b25f209",
+      "bytes": 637740
+    },
+    "detail/005.bin": {
+      "filename": "36e8bb40037f83579aae617c.bin",
+      "hash": "36e8bb40037f83579aae617c045486a2607d4993d2d32ef9efd34737cb94fa52",
+      "bytes": 588843
+    },
+    "detail/007.bin": {
+      "filename": "57be0d69b2ec4e69c6b628e6.bin",
+      "hash": "57be0d69b2ec4e69c6b628e68ee50cb3f4dd7eac9ba5ac3e9e4cc4799da20a27",
+      "bytes": 795752
+    },
+    "detail/041.bin": {
+      "filename": "e7617d8b905ca88f0005b69d.bin",
+      "hash": "e7617d8b905ca88f0005b69d2249e673b6d6a9ca8ec48543416dfba43a58d6a1",
+      "bytes": 713127
+    },
+    "detail/043.bin": {
+      "filename": "7c6cbbc08036de79b64ae139.bin",
+      "hash": "7c6cbbc08036de79b64ae1391bf84d35bac96268eccf0d56e7a5a023d31c44f2",
+      "bytes": 1164509
+    },
+    "detail/046.bin": {
+      "filename": "c36bb421a581e35609a56d6d.bin",
+      "hash": "c36bb421a581e35609a56d6d8ba70729422455bd2add519d8d1118b16e14c10f",
+      "bytes": 677072
+    },
+    "detail/063.bin": {
+      "filename": "13a3f4eb14bd3b91e73a2528.bin",
+      "hash": "13a3f4eb14bd3b91e73a252881e6e3881ce56e8e90e78badc69a039eaccd5e22",
+      "bytes": 677816
+    },
+    "detail/070.bin": {
+      "filename": "8a8dcf56e95e73b0e9407d0b.bin",
+      "hash": "8a8dcf56e95e73b0e9407d0bf73997b7a6ff38d3eba4b35f46b67dc4dbf916a6",
+      "bytes": 685974
+    },
+    "detail/088.bin": {
+      "filename": "70eaddd044bf65dea815098a.bin",
+      "hash": "70eaddd044bf65dea815098a8cf3307e7e2d56e183d1e42cf73e7bd6a61d6f28",
+      "bytes": 520737
+    },
+    "detail/131.bin": {
+      "filename": "cb2ad0632c98e8f2e8682920.bin",
+      "hash": "cb2ad0632c98e8f2e8682920ad3d191859179e13949ca0be5743f7ac33e9966f",
+      "bytes": 473666
+    },
+    "detail/412.bin": {
+      "filename": "eec2ddb11bfe7306c03c7d5d.bin",
+      "hash": "eec2ddb11bfe7306c03c7d5d8252eca45e24e49a455896ffcc185f65473959fa",
+      "bytes": 517096
+    },
+    "detail/413.bin": {
+      "filename": "75df06cbae25eee04713e442.bin",
+      "hash": "75df06cbae25eee04713e44277a0385ff7a8978daf687e76c84559ebd61b72af",
+      "bytes": 679082
+    },
+    "detail/415.bin": {
+      "filename": "8dda48e09a75809d57802d03.bin",
+      "hash": "8dda48e09a75809d57802d03ac675481b62f9f72b5cc329dea2cc112dd2e47a0",
+      "bytes": 848779
+    },
+    "detail/416.bin": {
+      "filename": "945fe22ee6582ccd927436a9.bin",
+      "hash": "945fe22ee6582ccd927436a9d92525bef95a4abd116b9d0f8aea6a525bc41220",
+      "bytes": 915237
+    },
+    "detail/417.bin": {
+      "filename": "7f47cdce333bc1e44c50bacf.bin",
+      "hash": "7f47cdce333bc1e44c50bacfa45be3650bd66ce0a2abe72225973360ab584637",
+      "bytes": 787385
+    },
+    "detail/419.bin": {
+      "filename": "1cca8718e09b16cfba0cdd39.bin",
+      "hash": "1cca8718e09b16cfba0cdd39f18a8a45d13dd3bf07605d4ba3635ae4896a3f86",
+      "bytes": 481153
+    },
+    "detail/424.bin": {
+      "filename": "6442e4d8b02975015cf1439f.bin",
+      "hash": "6442e4d8b02975015cf1439fee0b9632f4e308b968fc30ae113113ae43f7bfcd",
+      "bytes": 925298
+    },
+    "detail/428.bin": {
+      "filename": "af449b26be65fde84089c14b.bin",
+      "hash": "af449b26be65fde84089c14b90a7b74ce650f04a3ae85e01551497d513ce0438",
+      "bytes": 740235
+    },
+    "detail/429.bin": {
+      "filename": "ad0168699e0a0cde28fd339d.bin",
+      "hash": "ad0168699e0a0cde28fd339d9925040ab63fe0332d5695fdecd52962ddb84861",
+      "bytes": 774316
+    },
+    "detail/431.bin": {
+      "filename": "f06749ab31e6534086d4f735.bin",
+      "hash": "f06749ab31e6534086d4f7355687341c386b55eae605df6323b7b313bfd39692",
+      "bytes": 826348
+    },
+    "detail/438.bin": {
+      "filename": "89399cacd13d3b9ecad1fd83.bin",
+      "hash": "89399cacd13d3b9ecad1fd83ecd9cdec3dd4c05a5c1369673e1c1de06189fef9",
+      "bytes": 769287
+    },
+    "detail/536.bin": {
+      "filename": "74b7b1a5d069cd763e0b0db6.bin",
+      "hash": "74b7b1a5d069cd763e0b0db6e2efe6e3e3f8fbdd63f2f1f5ae30f454b5840161",
+      "bytes": 650373
+    },
+    "detail/543.bin": {
+      "filename": "3c03dd5c00fb63481ac8d4a5.bin",
+      "hash": "3c03dd5c00fb63481ac8d4a5a79337dc9bf0d80a8f901753d6bd9df706367df2",
+      "bytes": 742473
+    },
+    "detail/544.bin": {
+      "filename": "d6e763b74cf6d05a69d2b952.bin",
+      "hash": "d6e763b74cf6d05a69d2b95281c75fb1a38583dfbeedb71a808f0ebb3252d83c",
+      "bytes": 524376
+    },
+    "detail/547.bin": {
+      "filename": "3e944976aed5a6650ea4e1bf.bin",
+      "hash": "3e944976aed5a6650ea4e1bfd093f9459401eb3dafff764f7b708f8698aeeb48",
+      "bytes": 784629
+    },
+    "detail/550.bin": {
+      "filename": "19832f3d2ea09d6ab7e8175d.bin",
+      "hash": "19832f3d2ea09d6ab7e8175d01979d3fa22e094bfe7100b7855cfe41115d0eaf",
+      "bytes": 699636
+    }
+  }
+}
