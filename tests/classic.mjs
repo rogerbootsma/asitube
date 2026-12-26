@@ -780,10 +780,10 @@ async function camera() {
   p.setDefaultTimeout(4000)
   await load(p,'/cinema/')
   await ready(p,'classic')
-  const view=p.locator('.classicHost canvas')
   const pose=()=>p.evaluate(()=>{
-    const {rotation:r}=window.__classic.room.camera
-    return {yaw:r.y,pitch:r.x}
+    const {rotation:r,position:eye,fov}=window.__classic.room.camera
+    const box=document.querySelector('.asi-screen .player')?.getBoundingClientRect()
+    return {yaw:r.y,pitch:r.x,z:eye.z,fov,width:box?.width,height:box?.height}
   })
   const settle=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))))
   const cards=()=>p.evaluate(()=>Array.from(document.querySelectorAll('.filmPass'),el=>{
@@ -799,7 +799,10 @@ async function camera() {
     assert(start,'No free canvas for drag')
     await p.mouse.move(start.x,start.y)
     await p.mouse.down()
-    await p.mouse.move(start.x+dx,start.y+dy,{steps:5})
+    // Give Chrome a move on the curtain to establish pointer capture before
+    // crossing both embedded frames. A single 200px jump goes to YouTube.
+    await p.mouse.move(start.x+Math.sign(dx)*4,start.y+Math.sign(dy)*2)
+    await p.mouse.move(start.x+dx,start.y+dy,{steps:Math.ceil(Math.hypot(dx,dy)/32)})
     await p.mouse.up()
     await settle()
   }
@@ -822,8 +825,31 @@ async function camera() {
   await f.state(1)
   await p.locator('.watch[data-film-playing]').waitFor()
   await settle()
+  const waitForEye=async close=>{
+    await p.waitForFunction(close=>{
+      const c=window.__classic.room
+      return close ? Math.abs(c.camera.position.y-3.975)<1e-6 && Math.abs(c.camera.rotation.x)<1e-5
+        : Math.abs(c.camera.position.z-(c.places[c.sitting].z-.3))<1e-6
+    },close,{timeout:4600})
+    await settle()
+  }
+  await waitForEye(true)
   const front=await pose()
+  await f.state(3)
+  await p.waitForTimeout(300)
+  const buffering=await pose()
+  await f.state(2)
+  await waitForEye(false)
+  const paused=await pose()
+  await f.same(film,2)
+  await p.screenshot({path:dir+'/paused-seat.jpg'})
+  await f.state(1)
+  await waitForEye(true)
+  const resumed=await pose()
+  await p.screenshot({path:dir+'/playing-close.jpg'})
+  results.film={front,buffering,paused,resumed}
   await drag(1013,-25)
+  await waitForEye(false)
   const back=await pose()
   const docked=await p.locator('.asi-screen .player').evaluate(el=>{
     const r=el.getBoundingClientRect()
@@ -832,10 +858,10 @@ async function camera() {
   await p.screenshot({path:dir+'/look-back.jpg'})
   await f.same()
   await button(p,'Center on video').click()
-  await settle()
+  await waitForEye(true)
   const centered=await pose()
   await f.same()
-  results.film={front,back,docked,centered,url:p.url()}
+  results.film={front,buffering,paused,resumed,back,docked,centered,url:p.url()}
   console.log('watch',results.film)
   await p.screenshot({path:dir+'/recenter.jpg'})
   assert.equal(await p.locator('.player[data-corner]').count(),0)
@@ -845,6 +871,10 @@ async function camera() {
   assert.equal(new URL(p.url()).search,'')
   assert(turned.pitch>initial.pitch && shifts.filter(d=>d>25).length>=2 && results.browse.returned)
   assert(Math.abs(back.yaw-front.yaw)>3 && back.pitch>front.pitch)
+  assert(front.z<paused.z && front.width>1.8*paused.width)
+  assert.equal(back.z,paused.z)
+  for(const sample of [front,buffering,resumed,back,centered])assert.equal(sample.fov,paused.fov)
+  for(const sample of [buffering,resumed,centered])assert(Math.abs(front.width-sample.width)<1)
   assert(docked.active && docked.shown && docked.height>=200)
   assert(Math.abs(front.pitch-centered.pitch)+Math.abs(front.yaw-centered.yaw)<.001)
   assert(results.film.url.includes('/cinema/?film='+film))

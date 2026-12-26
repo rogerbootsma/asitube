@@ -39,7 +39,7 @@ For an immediate homepage rollback, use a clean branch from current main, restor
 
 Rollback base is 7b683855d10d8b8495fce9c5ec12f967d7bae78f. First visits still open Cadillac in Space. The explicit venue links are [Classic Cinema](/cinema/), [Open Sea](/sea/) and [Cadillac](/cadillac/). A remembered venue applies when the link does not specify one. There is no separate yacht or desert venue in this branch. Reduced motion, small or touch devices and Lite retain the lightweight path. The current public catalog contains 73 entries.
 
-The old query links and /watch/yt/ bookmarks remain available. A venue link keeps the film ID in the film query parameter. Drag on the room to turn in any direction. Drag up to look up. The cinema card paths follow the aisles and use the same lens as the room. When the wall moves out of view, the existing player moves into the top left. Use Center on video to restore the screen. Run node tests/venue-projection.mjs to check routes and camera projection offline.
+The old query links and /watch/yt/ bookmarks remain available. A venue link keeps the film ID in the film query parameter. Drag on the room to turn in any direction. Drag up to look up. The cinema card paths follow the aisles and use the same lens as the room. When the wall moves out of view, the existing player moves into the top left. Playback moves the camera toward the screen at a fixed field of view. Pause returns to the selected seat. Looking around keeps the seat view until Center on video brings the viewer forward again during playback. Run node tests/venue-projection.mjs and node tests/film-view.mjs for offline projection and camera checks.
 
 ### Build and QA
 

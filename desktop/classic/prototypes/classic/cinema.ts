@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { createFilmView } from './filmView'
 import { createPacer } from '../../quality'
 import { createFilm, type Film } from './film'
 import { createFittings } from './fittings'
@@ -242,6 +243,7 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
   const reach = (fov: number) => (aspect < 1.5 ? Math.min(92, (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * Math.min(2.2, 1.5 / aspect)) * 180) / Math.PI) : fov)
 
   const shift = { x: 0, y: 0 }, shiftTo = { x: 0, y: 0 }
+  const filmView = createFilmView()
   let step = 0, last = 0, animated = true, newFilm = true
   function advance(dt: number) {
     step = dt; if (animated) now += dt
@@ -249,7 +251,7 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
     // House lights fade like in a theatre: slowly down, a little quicker up.
     const ease = 1 - Math.exp(-dt * 2.6), slow = 1 - Math.exp(-dt * (goal.globes < level.globes ? 0.95 : 1.5))
     if (follow && lampsNow !== autoLamps()) lamps(autoLamps())
-    let busy = false
+    let busy = filmView.advance(dt, !!player && told === true, animated)
     for (const k of Object.keys(level) as (keyof typeof level)[]) {
       const d = goal[k] - level[k]
       if (Math.abs(d) > 0.001) { level[k] += k === 'left' || k === 'right' ? Math.sign(d) * Math.min(Math.abs(d), dt * (0.25 + 1.5 * Math.sqrt(Math.min(Math.abs(d), 1.02 - Math.abs(d))))) : k === 'open' ? Math.sign(d) * Math.min(Math.abs(d), dt * 0.30) : d * (k === 'shown' || k === 'polish' ? ease : slow); busy = true } else level[k] = goal[k]
@@ -285,25 +287,14 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
     if (regroup) group()
     light.update(newFilm); newFilm = false
     camera.position.copy(pose.at); camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ'); camera.fov = reach(pose.fov); camera.aspect = aspect
-    // Fit the centered film once per layout. Turning the head must not widen the lens.
+    if (player) filmView.place(camera, pose, shift)
     camera.updateMatrixWorld()
-    if (player) {
-      aimScreen.set(pose.at.x * .25, 3.3, screen.z)
-      fitView.lookAt(pose.at, aimScreen, camera.up).setPosition(pose.at).invert()
-      let required = 0
-      const xRoom = Math.max(.12, .965 - Math.abs(shift.x)), yRoom = Math.max(.12, .965 - Math.abs(shift.y))
-      for (const x of [-screen.half, screen.half]) for (const y of [screen.low, screen.high]) {
-        corner.set(x, y, screen.z, 1).applyMatrix4(fitView)
-        required = Math.max(required, Math.abs(corner.x) / (-corner.z * aspect * xRoom), Math.abs(corner.y) / (-corner.z * yRoom))
-      }
-      camera.fov = Math.max(camera.fov, 360 / Math.PI * Math.atan(required))
-    }
     camera.updateProjectionMatrix()
     // Leave room for a panel: the middle of the view moves to the middle of what is free.
     if (!target && !options.still) { camera.projectionMatrix.elements[8] = shift.x; camera.projectionMatrix.elements[9] = shift.y; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert() }
     seen.setFromProjectionMatrix(sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     const px = pixels.h * camera.projectionMatrix.elements[5] * 0.5
-    hall.fit(camera.position, seen, px, -Math.cos(pose.yaw)); foyer.fit(seen); arrange(px)
+    hall.fit(camera.position, seen, px, -Math.cos(camera.rotation.y)); foyer.fit(seen); arrange(px)
     renderer.setRenderTarget(lens.main); renderer.clear()
     guests?.draw()
     if (scene.children.length) renderer.render(scene, camera)
@@ -312,7 +303,6 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
   holder.visible = has('seats')
   // Pixels of the element to pixels of the canvas, through the camera's own lens.
   let player: HTMLElement | null = null, playerWide = 0, placed = '', hiddenPlayer = false
-  const fitView = new THREE.Matrix4(), aimScreen = new THREE.Vector3()
   const corner = new THREE.Vector4(), whole = new THREE.Matrix4(), step1 = new THREE.Matrix4()
   const properties = ['position','left','top','width','height','transform-origin','transform']
   let restore: (() => void) | null = null
@@ -321,11 +311,13 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
     if (player && id % 10 !== 4 && id % 10 !== 5) id = Math.floor(id / 10) * 10 + 4
     const p = places[id]
     sitting = id
+    filmView.center()
     travel(poseOf([p.x, p.y + 1.18, p.z - 0.3], [p.x * 0.25, 3.3, screen.z], 62), at_once || !!player || !animated)
   }
   function attach(el: HTMLElement | null) {
     if (el === player || (disposed && el)) return
     restore?.(); restore = null; player = el
+    filmView.detach()
     playerWide = 0; placed = ''; hiddenPlayer = false; changed = true
     if (!el) { if (film.film === 'player') film.show('none'); return }
     const previous = properties.map(k => [k, el.style.getPropertyValue(k), el.style.getPropertyPriority(k)])
@@ -356,7 +348,7 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
       let blocked = 0
       for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) {
         hit.set(-half + (half * i) / 4, low + ((high - low) * j) / 5, z)
-        ray.origin.copy(pose.at); ray.direction.copy(hit).sub(pose.at).normalize()
+        ray.origin.copy(camera.position); ray.direction.copy(hit).sub(camera.position).normalize()
         // From a hallway the picture shows only through the open door.
         if (pose.at.z > door.z) { const t = (pose.at.z - door.z) / (pose.at.z - z), u = pose.at.x + (hit.x - pose.at.x) * t, v = pose.at.y + (hit.y - pose.at.y) * t - floorAt(room.back); if (Math.abs(Math.abs(u) - door.x) > door.half - 0.06 || v > door.high || level[key(u > 0 ? 1 : 0)] < 0.98) { blocked++; continue } }
         if (parts.some((p, k) => k !== sitting && p.some((b) => ray.intersectsBox(b)))) blocked++
@@ -369,7 +361,7 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
     if (away || dock) return
     // As many real pixels as it covers, so the player picks a fitting quality.
     const on = Math.hypot(((at[1][0] / at[1][2] - at[0][0] / at[0][2]) * w) / 2, ((at[1][1] / at[1][2] - at[0][1] / at[0][2]) * h) / 2)
-    if (!playerWide || (!trip && Math.abs(on / playerWide - 1) > 0.2)) playerWide = Math.max(640, Math.min(2560, Math.round(on / 160) * 160))
+    if (!playerWide || (!trip && !filmView.moving && Math.abs(on / playerWide - 1) > 0.2)) playerWide = Math.max(640, Math.min(2560, Math.round(on / 160) * 160))
     const W = playerWide, H = (W * 9) / 16
     step1.set((2 * half) / W, 0, 0, -half, 0, -(high - low) / H, 0, high, 0, 0, 0, z, 0, 0, 0, 1)
     whole.multiply(step1)
@@ -502,13 +494,14 @@ export function createClassicCinema(canvas: HTMLCanvasElement, options: { load: 
     go(view: string, at_once = false) { const v = views[view]; if (player || !v) return; sitting = -1; if (v.side !== undefined) { byItself[v.side] = true; doors(v.side, true, at_once) } travel(poseOf(v.at, v.look, v.fov), at_once) },
     sit,
     look(dx: number, dy: number) {
-      if (!Number.isFinite(dx + dy)) return
+      if (!Number.isFinite(dx + dy) || (!dx && !dy)) return
+      if (player) filmView.look()
       trip = null; route.length = 0
       const k = pose.fov / 50
       pose.yaw += dx * k; pose.pitch = Math.max(-1.2, Math.min(1.1, pose.pitch + dy * k))
       changed = true
     },
-    zoom(k: number) { if (k > 0) { pose.fov = Math.max(player ? 24 : 16, Math.min(78, pose.fov * k)); changed = true } },
+    zoom(k: number) { if (k > 0) { if (player) filmView.look(); pose.fov = Math.max(player ? 24 : 16, Math.min(78, pose.fov * k)); changed = true } },
     walk(ahead: number, side: number, up: number) {
       if (player) return
       trip = null; route.length = 0; sitting = -1

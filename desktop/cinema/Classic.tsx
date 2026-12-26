@@ -258,6 +258,12 @@ export function Classic(props: Props) {
         onPointerMove={e=>{
           const last = drag.current
           if (!last || !e.currentTarget.hasPointerCapture(e.pointerId)) return
+          // A fast jump into an embedded frame can swallow pointerup.
+          if (!(e.buttons & 1)) {
+            drag.current = null
+            e.currentTarget.releasePointerCapture(e.pointerId)
+            return
+          }
           actions.current?.look((last.x-e.clientX)*.0025,(last.y-e.clientY)*.0025)
           drag.current = {x:e.clientX,y:e.clientY}
         }}
