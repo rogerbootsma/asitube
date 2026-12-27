@@ -11,6 +11,22 @@ type Header = {
   images: Record<string, number>
 }
 
+// Assign materials only to stationary interior meshes. Keep the exterior paint,
+// glass, mirrors, existing animated wheel and gauges on their release surfaces.
+export function upholsteryZone(name: string, material: string) {
+  if (material === 'Leather') {
+    if (/^Leather_(F_seat_0[15]|R_seat_01)/.test(name)) return 1
+    if (/^Leather_(F_seat_03|R_seat_0[234])/.test(name)) return 0
+    if (/F_seat_06/.test(name)) return 18
+    if (/seat/.test(name)) return 2
+    return /doors|side/.test(name) ? 4 : 3
+  }
+  if (material === 'Plastic_color') return /Seats/.test(name) ? 18 : /Steering/.test(name) ? 16 : 5
+  if (material === 'Fabric' || material === 'Fabric_02') return 6
+  if (material === 'Wood') return 7
+  if (material === 'Metal - Chrome' && /Interior_lines|Dash_frames|seats|Steering_lines/.test(name)) return 17
+}
+
 // Preserve indexed corner normals and UV seams. Positions are float32 deltas
 // coded as unsigned integers so reconstruction is exact, even across sign changes.
 function unpack(bytes: Uint8Array) {
@@ -138,6 +154,7 @@ export async function loadEldorado(trim: T.BufferGeometry, road?: T.Mesh) {
     .makeScale(1 / radius, 1 / radius, 1 / radius)
     .multiply(new T.Matrix4().makeRotationX(-tilt))
     .multiply(new T.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z))
+  const upholstery: { geometry: T.BufferGeometry; zone: number }[] = []
   for (const { geo, name, material, indices, moving } of shapes) {
     const mat = surfaces[material]
     if (!mat) throw Error(material)
@@ -153,6 +170,11 @@ export async function loadEldorado(trim: T.BufferGeometry, road?: T.Mesh) {
       geo.setIndex(new T.BufferAttribute(indices.subarray(0, split), 1))
       const part = mesh(body, geo, mat)
       part.name = name
+      const zone = upholsteryZone(name, material)
+      if (zone !== undefined) {
+        part.userData.upholsteryZone = zone
+        upholstery.push({ geometry: geo, zone })
+      }
       if (mat === glass) part.renderOrder = 14
     }
   }
@@ -206,5 +228,15 @@ export async function loadEldorado(trim: T.BufferGeometry, road?: T.Mesh) {
     guest(f)
     cast(f)
   }
-  return { root, update, dispose: () => disposeStage({ scene: root, update }) }
+  async function prepare(materials: NonNullable<Frame['appearance']>['materials'], signal: AbortSignal) {
+    const panels = upholstery.map(({geometry,zone}) => {
+      const { position, normal, color } = geometry.attributes
+      return { position: position.array as Float32Array, normal: normal.array as Float32Array,
+        color: color.array as Float32Array, index: geometry.index!.array, zone }
+    })
+    const data = await materials.preparePanels(panels, signal)
+    signal.throwIfAborted()
+    upholstery.forEach(({geometry}, i) => geometry.setAttribute('cabinWork', new T.BufferAttribute(data[i], 4)))
+  }
+  return { root, update, prepare, dispose: () => disposeStage({ scene: root, update }) }
 }

@@ -64,7 +64,7 @@ try {
   })
   await page.waitForTimeout(500)
   await snap('crossing')
-  for(let i=0;i<12;i++)await car.press('ArrowLeft')
+  for(let i=0;i<16;i++)await car.press('ArrowLeft')
   await page.waitForTimeout(600)
   await snap('side')
   await car.press('Home')

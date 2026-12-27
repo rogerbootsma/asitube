@@ -66,9 +66,9 @@ try {
       const outward = sign===-1?'ArrowRight':'ArrowLeft'
       const inward = sign===-1?'ArrowLeft':'ArrowRight'
       await car.press(sign===-1?'ArrowUp':'ArrowDown')
-      for (let i=1;i<=16;i++) {
+      for (let i=1;i<=21;i++) {
         await car.press(outward)
-        if (i>=5) await check(sign*i*.105,i<=9)
+        if (i>=6) await check(sign*i*.08,i<=11)
       }
       await car.press('End')
       await check(Math.PI,false)
@@ -82,11 +82,11 @@ try {
       await button('Close menu').waitFor({state:'hidden'})
       await button('Rim Lights').click()
       for (let i=0;i<4;i++) await car.press(sign===-1?'ArrowDown':'ArrowUp')
-      for (let i=0;i<16;i++) await car.press(outward)
-      await check(sign*16*.105,false)
-      for (let i=15;i>=0;i--) {
+      for (let i=0;i<21;i++) await car.press(outward)
+      await check(sign*21*.08,false)
+      for (let i=20;i>=0;i--) {
         await car.press(inward)
-        if (i>=5 || i===0) await check(sign*i*.105,i<=9)
+        if (i>=6 || i===0) await check(sign*i*.08,i<=11)
       }
       await car.press('Home')
       await page.mouse.move(10,height-10)

@@ -11,11 +11,13 @@ const root=resolve('dist');let refs=0;
 const files=await readdir(root,{recursive:true});
 for(const file of files){
   if(classicFiles.includes(file)||stationFiles.includes(file))continue
-  if(file==='ocean.js') {
+  if(file==='ocean.js'||file==='cadillac-upholstery.js') {
     // Pages checks committed assets without installing build-time dependencies.
     const source=await readFile(resolve(root,file),'utf8')
     execFileSync(process.execPath,['--input-type=module','--check'],{input:source})
-    if(!/export\s*\{[^}]*\bmountOcean\s*\}/.test(source)||/\bimport\b\s*[(\w{'"]/.test(source))throw Error('Invalid sea module')
+    const exports=file==='ocean.js'?['mountOcean']:['styles','selectUpholstery','upholsteryProgram']
+    if(exports.some(name=>!new RegExp('export\\s*\\{[^}]*\\b'+name+'\\b').test(source))||
+      /\bimport\b\s*[(\w{'"]/.test(source))throw Error('Invalid module '+file)
   } else if(file.endsWith('.js'))new Script(await readFile(resolve(root,file),'utf8'),{filename:file});
   if(!file.endsWith('.html'))continue;
   const html=await readFile(resolve(root,file),'utf8');
@@ -61,7 +63,7 @@ for(const [name,sha] of Object.entries(brand)){
 const manifest=JSON.parse(await readFile(resolve(root,'site.webmanifest'),'utf8'));
 if(manifest.start_url!=='/'||manifest.name!=='ASITube'||manifest.icons.length!==2||[192,512].some(n=>!manifest.icons.some(i=>i.src==='/art/asitube/icon-'+n+'.png'&&i.sizes===n+'x'+n&&i.type==='image/png')))throw Error('Check ASITube app icons');
 const allow=new Set([
-  ...classicFiles,...stationFiles,...Object.keys(brand),'site.webmanifest',
+  ...classicFiles,...stationFiles,...Object.keys(brand),'site.webmanifest','cadillac-upholstery.js','cabin-samples.webp',
   ...photos,
   ...'boot.js scene.js ocean.js flow.js flow.css featured.json react-license.txt 404.html about.html app.js cinema.css cinema.js CNAME contact.js identity.html index.html legal.html mark.svg player.css player.html player.js privacy.html robots.txt sitemap.xml style.css three-license.txt world.js'.split(' '),
   ...'asitube-logo.svg asitube-mark-transparent.png asitube-mark.svg social-card-1200x630.png social-card.svg video-watermark-150.png youtube-avatar-800.png youtube-avatar.svg youtube-banner-2560x1440.png youtube-banner-mobile-preview.png youtube-banner.svg'.split(' ').map(name=>'brand/'+name),
@@ -99,6 +101,13 @@ for(const name of classicFiles){
   sizes[name]=gzipSync(buf,{level:9}).length
 }
 const flow=await readFile('dist/flow.js','utf8')
+const samples=await readFile('dist/cabin-samples.webp')
+if(createHash('sha256').update(samples).digest('hex')!=='c09ac2ad3bd1891a1c6cfd34143a740e0ffe3c9e4f6bd248cc3c980959507c09')throw Error('Unexpected cabin texture sheet')
+const upholstery=await readFile('dist/cadillac-upholstery.js')
+checkSource('cadillac-upholstery.js',upholstery.toString())
+if(gzipSync(upholstery,{level:9}).length>=36000||
+  !flow.includes('/cadillac-upholstery.js?v='+createHash('sha256').update(upholstery).digest('hex').slice(0,16)))
+  throw Error('Invalid Cadillac upholstery delivery')
 if(!flow.includes('?v='+classicVersion(modules))||!flow.includes('/classic.js')||!flow.includes('/guests.js')||
   Object.values(delivery.files).some(f=>!flow.includes(f.hash)||!flow.includes(f.filename)))
   throw Error('Stale Classic loader or inventory')

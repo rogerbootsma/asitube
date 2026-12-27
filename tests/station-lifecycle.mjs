@@ -80,6 +80,28 @@ for(let i=0;i<20;i++){
     assert(!attrs.has('data-corner'))
     scene.player(null);advance(38)
     assert(!attrs.size)
+    scene.center();advance(100)
+    assert.equal(scene.view.kind,'sit');assert.equal(scene.view.seat,5)
+    // Exercise the real Station input listeners, with rendering stubbed.
+    Object.assign(canvas,{focus(){},setPointerCapture(){}})
+    const key=key=>canvas.dispatchEvent(Object.assign(new Event('keydown'),{key}))
+    for(const pointerType of ['mouse','touch']){
+      scene.go('back',undefined,true);advance(5)
+      const {yaw,tilt}=scene.view
+      const start={pointerType,pointerId:3,isPrimary:true,button:0,clientX:120,clientY:100}
+      canvas.onpointerdown(start)
+      canvas.onpointermove({...start,clientX:200,clientY:60})
+      canvas.onlostpointercapture(start)
+      advance(95)
+      assert(scene.view.yaw>yaw && scene.view.tilt>tilt,pointerType+' right/up')
+      key('Home');advance(100)
+      assert(Math.abs(scene.view.yaw-yaw)<.001 && Math.abs(scene.view.tilt-tilt)<.001)
+      key('ArrowRight');key('ArrowUp');advance(95)
+      assert(scene.view.yaw>yaw && scene.view.tilt>tilt)
+      const before=scene.view.fov
+      key('+');assert(scene.view.fov<before);key('-');assert(scene.view.fov>before*.93)
+    }
+    console.log('PASS Station mouse, touch, Home, arrows, zoom')
     scene.player(el)
     console.log('PASS Play, physical approach, zoom both ways, Pause, resume, look behind, Center, seat retention, detach')
   }

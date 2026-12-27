@@ -225,6 +225,7 @@ body:has(.river) {
 #root .watch[data-room] .asi-panel {
   bottom: max(80px, 10dvh);
 }
+#root .watch[data-room='browse'] .asi-panel[aria-label='View']:not([hidden]),
 #root .watch[data-room='drive-in']:has(.cta) .asi-panel {
   max-height: calc(100dvh - var(--controls) - max(80px, 10dvh) - 8px);
 }
@@ -1070,4 +1071,14 @@ body:has(.watch:not([data-room="browse"]),[aria-label="Film preview"],dialog[ope
     @media (prefers-reduced-motion: no-preference) { transition-duration: var(--menu-hide-duration); }
     &:not(.asi-cinema:is([data-venue=classic],[data-venue=station]) ~ .watchStrip), & * { pointer-events: none !important; }
   }
+}
+
+#root .asi-cinema .asi-screen .player .embed[data-camera-wheel]{
+  min-height:0;
+  overflow:hidden auto;
+  scrollbar-width:none;
+  overflow-anchor:none;
+  overscroll-behavior:contain;
+  &::after{content:"";display:block;height:8192px}
+  & iframe{position:sticky;top:0}
 }

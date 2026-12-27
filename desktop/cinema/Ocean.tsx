@@ -49,8 +49,9 @@ export function rememberSea() {
 }
 
 type Options = { preset: string, retry: number, animals: string[], eco: boolean, reduced: boolean, watching: boolean, gathered: boolean, controls: boolean, calm: boolean, raised: boolean, center: number }
-type Sea = { set: (options: Partial<Options>) => void, dispose: () => void, canvas: HTMLCanvasElement }
+type Sea = { zoomBy:(k:number)=>void, set: (options: Partial<Options>) => void, dispose: () => void, canvas: HTMLCanvasElement }
 type Props = Omit<Options, 'controls'> & {
+  zoomRef: { current: (k:number)=>void }
   fallback: () => void
   onFriends: (state: FriendsState) => void
   onPresets: (list: [string, string][]) => void
@@ -134,6 +135,7 @@ export function Ocean(props: Props) {
         resource: loadFriend,
       }) as Sea
       initial.clear()
+      props.zoomRef.current = k => sea?.zoomBy(k)
       sea.canvas.addEventListener('webglcontextlost', fail)
     }).catch(fail)
     return () => {
@@ -142,6 +144,7 @@ export function Ocean(props: Props) {
       screen.style.removeProperty('--player-view')
       media.removeEventListener('change', sync)
       sea?.canvas.removeEventListener('webglcontextlost', fail)
+      props.zoomRef.current = () => {}
       sea?.dispose()
     }
   }, [])

@@ -24,7 +24,7 @@ export function createStation(canvas,o){
     }}
   return me
 }`
-export async function testHost(page,target,requests){
+export async function testHost(page,target,requests,check){
   const button=name=>page.getByRole('button',{name,exact:true})
   const press=name=>button(name).click({timeout:3000})
   const ready=()=>page.locator('.stationHost[data-room=ready]').waitFor({timeout:4500})
@@ -195,8 +195,11 @@ export async function testHost(page,target,requests){
     console.log('PASS station edges, paused and playing, panel, nested frame clicks and scroll, stable player')
     return
   }
-  if(target==='matrix'||target==='comments'){
+  if(target==='matrix'||target==='comments'||target==='menus'||target==='controls'){
     const stub=(name,body)=>page.route('**/'+name+'.js*',r=>r.fulfill({contentType:'text/javascript',body}))
+    if(target==='menus'||target==='controls'){
+      return check(page,root,film,target,requests,stub)
+    }
     await stub('scene','window.ASIScene={start:()=>({draw(){},dispose(){}})}')
     await stub('ocean','export const mountOcean=()=>({canvas:document.createElement("canvas"),set(){},dispose(){}})')
     await stub('classic','export const createClassicCinema=()=>({themes:new Proxy({},{get:()=>({name:"Test"})}),ready:Promise.resolve(),frames:1,lamps(){},player(){},calm(){},theme(){},film:{show(){},glow(){}},playing(){},sit(){},stop(){},start(){},dispose(){}})')
@@ -260,7 +263,7 @@ export async function testHost(page,target,requests){
   await page.locator('.stationMenu select').first().selectOption('door')
   await page.locator('.stationMenu select').last().selectOption('night')
   assert.deepEqual(await page.evaluate(()=>[window.place,window.time]),['place','night'])
-  await press('Reset view')
+  await press('Back row by day')
   await press('Creatures')
   await page.screenshot({path:'qa/creature-switch.png'})
   await press('Creatures on')

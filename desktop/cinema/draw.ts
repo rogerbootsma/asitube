@@ -1,6 +1,8 @@
 import { rimLight } from './shaders/rim'
 import * as T from 'three'
 import { facePose, seatedPose } from './avatars/Seated'
+import type { Frame } from './stage'
+import { upholsteryBindings } from './upholsteryBindings'
 
 // Dedicated WebGL2 draw path for the rooms' Three.js scene graphs. One camera at
 // the origin, static float geometry, dynamic instance transforms and one canvas map.
@@ -67,10 +69,10 @@ uniform bool textured;
 vec3 encode(vec3 x){
   return mix(x*12.92,1.055*pow(max(x,vec3(0.)),vec3(.4166667))-.055,step(.0031308,x));
 }
-vec3 direct(vec3 normal,vec3 light,vec3 base){
+vec3 direct(vec3 normal,vec3 light,vec3 base,float shininess){
   float nl=max(dot(normal,light),0.);
   vec3 h=normalize(light-normalize(viewPos));
-  float spec=pow(max(0.,dot(normal,h)),gloss)*(.01+.0017*gloss);
+  float spec=pow(max(0.,dot(normal,h)),shininess)*(.01+.0017*shininess);
   return nl*(base*.31831+spec);
 }
 void main(){
@@ -95,12 +97,12 @@ void main(){
   if(gloss>0.){
     vec3 normal=normalize(n)*(gl_FrontFacing?1.:-1.);
     col=base*mix(groundLight,skyLight,.5+.5*normal.y)*.31831;
-    col+=direct(normal,sunDir,base)*sun;
+    col+=direct(normal,sunDir,base,gloss)*sun;
     vec3 l=lamp-viewPos;
     float d=length(l);
     if(d<radius){
       float a=1.-pow(d/radius,4.);
-      col+=direct(normal,l/d,base)*spill*a*a/max(.01,d*d);
+      col+=direct(normal,l/d,base,gloss)*spill*a*a/max(.01,d*d);
     }
   }
   if(finish>0. && finish<7.){
@@ -227,7 +229,7 @@ function compile(gl: WebGL2RenderingContext, vs: string, fs: string) {
       gl.attachShader(program, shader)
       gl.deleteShader(shader)
     }
-    const attrs = ['position', 'normal', 'color', 'uv', 'instanceMatrix', '', '', '', 'instanceColor']
+    const attrs = ['position', 'normal', 'color', 'uv', 'instanceMatrix', '', '', '', 'instanceColor', 'cabinWork']
     attrs.forEach((name, index) => {
       if (name) gl.bindAttribLocation(program, index, name)
     })
@@ -253,6 +255,7 @@ function storage(gl: WebGL2RenderingContext) {
   const buffers = new Map<T.BufferAttribute, WebGLBuffer>()
   const arrays = new Map<Drawable, WebGLVertexArrayObject>()
   const maps = new Map<T.Texture, WebGLTexture>()
+  const styled = new WeakSet<Drawable>()
   function bind(attr: T.BufferAttribute, index: number, dynamic = false) {
     const target = index < 0 ? gl.ELEMENT_ARRAY_BUFFER : gl.ARRAY_BUFFER
     let buffer = buffers.get(attr)
@@ -278,7 +281,7 @@ function storage(gl: WebGL2RenderingContext) {
     }
   }
   return {
-    geometry(obj: Drawable) {
+    geometry(obj: Drawable, appearance = false) {
       const g = obj.geometry
       let vao = arrays.get(obj)
       if (!vao) {
@@ -308,6 +311,10 @@ function storage(gl: WebGL2RenderingContext) {
             gl.bufferSubData(gl.ARRAY_BUFFER, 0, attr.array)
           }
         }
+      }
+      if (appearance && !styled.has(obj)) {
+        bind(g.attributes.cabinWork as T.BufferAttribute, 9)
+        styled.add(obj)
       }
       // Generic attribute constants are context state, not VAO state.
       if (!g.attributes.color) gl.vertexAttrib3f(2, 1, 1, 1)
@@ -352,6 +359,11 @@ function storage(gl: WebGL2RenderingContext) {
 export function createDraw(gl: WebGL2RenderingContext) {
   const rooms = new Map<T.Scene, ReturnType<typeof storage>>()
   const shaders = new Map<string, ReturnType<typeof compile>>()
+  const upholstery = upholsteryBindings(gl)
+  let hides: WebGLTexture | undefined
+  let styledProgram: ReturnType<typeof compile> | undefined
+  let styledId = ''
+  const rejectedStyles = new Set<string>()
   const frustum = new T.Frustum(),
     direction = new T.Vector3()
   const objects: Drawable[] = []
@@ -384,6 +396,27 @@ export function createDraw(gl: WebGL2RenderingContext) {
       else if (obj instanceof T.PointLight) lamp = obj
     })
     objects.sort((a, b) => a.renderOrder - b.renderOrder)
+    const frame = scene.userData.cabinAppearance as Frame | undefined
+    const appearance = frame?.appearance
+    if (appearance && objects.some(obj => obj.userData.upholsteryZone !== undefined)) {
+      const { materials, selection } = appearance
+      if (styledId !== selection.id) {
+        if (styledProgram) gl.deleteProgram(styledProgram.program)
+        styledProgram = undefined
+        styledId = selection.id
+        if (!rejectedStyles.has(styledId)) {
+          try {
+            const sources = materials.upholsteryProgram(vertex, fragment, styledId)
+            hides ??= materials.bakeHides(gl, 256)
+            styledProgram = compile(gl, sources.vertex, sources.fragment)
+          } catch (error) {
+            rejectedStyles.add(styledId)
+            console.warn('Using original Cadillac upholstery', error)
+          }
+        }
+      }
+      if (!styledProgram) appearance.fail(styledId)
+    }
     let active: WebGLProgram | undefined
     for (const obj of objects) {
       if (obj.userData.drawPassengers) {
@@ -402,9 +435,11 @@ export function createDraw(gl: WebGL2RenderingContext) {
         )
       )
         throw Error('Unsupported room surface')
+      const styled = appearance && styledProgram && styledId === appearance.selection.id &&
+        obj.userData.upholsteryZone !== undefined ? appearance : undefined
       const fs = custom ? mat.fragmentShader : fragment
-      if (!shaders.has(fs)) shaders.set(fs, compile(gl, custom ? mat.vertexShader : vertex, fs))
-      const { program, u } = shaders.get(fs)!
+      if (!styled && !shaders.has(fs)) shaders.set(fs, compile(gl, custom ? mat.vertexShader : vertex, fs))
+      const { program, u } = styled ? styledProgram! : shaders.get(fs)!
       if (program !== active) {
         active = program
         gl.useProgram(program)
@@ -456,6 +491,7 @@ export function createDraw(gl: WebGL2RenderingContext) {
           const fog = scene.fog
           if (fog) color(u.fog, fog.color)
           gl.uniform1f(u.density, fog instanceof T.FogExp2 ? fog.density : 0)
+          if (styled) upholstery.shared(u, frame!, styled.selection, hides!)
         }
       }
       gl.uniformMatrix4fv(u.modelViewMatrix, false, obj.matrixWorld.elements)
@@ -502,6 +538,7 @@ export function createDraw(gl: WebGL2RenderingContext) {
         }
         if (u.mirrorPose) {
           gl.uniformMatrix4fv(u.mirrorPose, false, mat.uniforms.mirrorPose.value.elements)
+          if (u.mirrorLens) gl.uniformMatrix4fv(u.mirrorLens, false, mat.uniforms.mirrorLens.value.elements)
           if (u.eyePart) gl.uniform1f(u.eyePart, mat.uniforms.eyePart.value)
         }
         if (u.drop) gl.uniform1f(u.drop, mat.uniforms.drop.value)
@@ -514,8 +551,11 @@ export function createDraw(gl: WebGL2RenderingContext) {
         gl.uniform1f(u.finish, mat.userData.finish || 0)
         gl.uniform1i(u.particles, +(obj instanceof T.Points))
         const c = mat.color
-        gl.uniform3f(u.diffuse, c.r, c.g, c.b)
-        gl.uniform1f(u.gloss, mat instanceof T.MeshPhongMaterial ? mat.shininess : 0)
+        if (styled) upholstery.surface(u, styled.selection, obj.userData.upholsteryZone, c)
+        else {
+          gl.uniform3f(u.diffuse, c.r, c.g, c.b)
+          gl.uniform1f(u.gloss, mat instanceof T.MeshPhongMaterial ? mat.shininess : 0)
+        }
         gl.uniform1f(u.alpha, mat.opacity)
         gl.uniform1f(u.size, mat instanceof T.PointsMaterial ? mat.size * ratio : 1)
         gl.uniform1i(u.instanced, +(obj instanceof T.InstancedMesh))
@@ -541,7 +581,7 @@ export function createDraw(gl: WebGL2RenderingContext) {
         )
       } else gl.disable(gl.BLEND)
       gl.depthMask(mat.depthWrite)
-      gpu.geometry(obj)
+      gpu.geometry(obj, !!styled)
       const g = obj.geometry
       const count = Math.min(g.drawRange.count, g.index?.count ?? g.attributes.position.count)
       const type = g.index?.array instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT
@@ -559,6 +599,8 @@ export function createDraw(gl: WebGL2RenderingContext) {
       gl.bindVertexArray(null)
       gl.useProgram(null)
       rooms.forEach((room) => room.dispose())
+      if (hides) gl.deleteTexture(hides)
+      if (styledProgram) gl.deleteProgram(styledProgram.program)
       shaders.forEach(({ program }) => gl.deleteProgram(program))
       rooms.clear()
       shaders.clear()

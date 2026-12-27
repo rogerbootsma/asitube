@@ -1,3 +1,4 @@
+import { dragRate, lookHelp, lookKey, wheelStep } from '../look'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ClassicCinema } from '../classic/prototypes/classic/cinema'
 import type { Audience } from '../classic/prototypes/audience/audience'
@@ -20,10 +21,11 @@ export function useClassicControls() {
   const [theme, dress] = useState('classic')
   const [guests, show] = useState(true)
   const [snacks, serve] = useState(true)
+  const zoomRef = useRef<(factor:number)=>void>(()=>{})
   const [reset, center] = useState(0)
   const [names, setNames] = useState<string[]>([])
   return {
-    settings: { seat, theme, guests, snacks, reset, setNames },
+    settings: { zoomRef, seat, theme, guests, snacks, reset, setNames },
     center: () => center(n => n+1),
     view: <div className="asi-controls classicSeats">
       <div role="group" aria-label="Seat row">
@@ -36,8 +38,7 @@ export function useClassicControls() {
           {names.map((name,i)=><option value={styles[i]} key={styles[i]}>{name}</option>)}
         </select>
       </label>
-      <button type="button" onClick={()=>center(n=>n+1)}>Reset view</button>
-      <small>Drag or use arrow keys to look around. Scroll or press + and − to zoom. Home faces the screen. Double-click the room to return to Flow.</small>
+      <small>Double-click the room to return to Flow.</small>
     </div>,
     audience: <div className="asi-controls">
       <button type="button" aria-pressed={guests} onClick={()=>show(!guests)}>Creatures</button>
@@ -71,6 +72,10 @@ export function Classic(props: Props) {
     look(x:number,y:number): void
     zoom(k:number): void
   } | null>(null)
+  useLayoutEffect(() => {
+    props.zoomRef.current = k => actions.current?.zoom(k)
+    return () => { props.zoomRef.current = () => {} }
+  }, [props.zoomRef])
   const [ready, setReady] = useState(false)
   const [status, report] = useState<'waiting'|'loading'|'ready'|'failed'>('waiting')
   useLayoutEffect(() => {
@@ -258,7 +263,7 @@ export function Classic(props: Props) {
   return <>
     <div className="classicHost" data-room={ready ? 'ready' : 'loading'} data-guests={status}
       data-quality={props.eco ? 'eco' : props.auto ? 'auto' : 'high'}>
-      <canvas ref={canvas} tabIndex={0} aria-label="Classic Cinema. Drag or use arrow keys to look. Home resets the view. Double-click the room to return to Flow."
+      <canvas ref={canvas} tabIndex={0} aria-label={'Classic Cinema. '+lookHelp+' Double-click the room to return to Flow.'}
         onClick={e=>{ if (e.detail === 1) firstDrag.current = dragged.current }}
         onDoubleClick={e=>{
           if (props.wide || e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
@@ -267,6 +272,7 @@ export function Classic(props: Props) {
         }}
         onPointerDown={e=>{
           if (!e.isPrimary || e.button !== 0) return
+          e.currentTarget.focus({preventScroll:true})
           dragged.current = false
           e.currentTarget.setPointerCapture(e.pointerId)
           drag.current = {id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY}
@@ -282,25 +288,14 @@ export function Classic(props: Props) {
             e.currentTarget.releasePointerCapture(e.pointerId)
             return
           }
-          actions.current?.look((last.x-e.clientX)*.0025,(last.y-e.clientY)*.0025)
+          actions.current?.look((last.x-e.clientX)*dragRate,(last.y-e.clientY)*dragRate)
           last.x = e.clientX
           last.y = e.clientY
         }}
-        onWheel={e=>{ if (!e.ctrlKey) actions.current?.zoom(Math.exp(Math.sign(e.deltaY)*.08)) }}
+        onWheel={e=>{ if (!e.ctrlKey && !e.metaKey) actions.current?.zoom(wheelStep(e.deltaY)) }}
         onKeyDown={e=>{
-          if (e.ctrlKey || e.metaKey || e.altKey) return
           const a = actions.current
-          switch(e.key) {
-            case 'Home': a?.home(); break
-            case 'ArrowLeft': a?.look(.08,0); break
-            case 'ArrowRight': a?.look(-.08,0); break
-            case 'ArrowUp': a?.look(0,.06); break
-            case 'ArrowDown': a?.look(0,-.06); break
-            case '+': case '=': a?.zoom(.93); break
-            case '-': a?.zoom(1.07); break
-            default: return
-          }
-          e.preventDefault()
+          if (a && lookKey(e, a.look, a.zoom, a.home)) e.preventDefault()
         }} />
     </div>
     {!ready && <span className="classicNotice" role="status">Opening Classic Cinema…</span>}

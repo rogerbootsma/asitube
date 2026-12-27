@@ -12,6 +12,9 @@ export function Desert(ready = () => {}): Stage {
   spill.position.set(0, -0.22, -3.35)
   scene.add(spill)
   scene.name = 'loading'
+  const preparation = new AbortController()
+  let realCar: NonNullable<Awaited<ReturnType<typeof loadEldorado>>> | undefined
+  let prepared = false, preparing = false, unavailable = false
   let active = true,
     interior: ReturnType<typeof cockpit> | undefined
   loadEldorado(trim, route?.road)
@@ -21,6 +24,7 @@ export function Desert(ready = () => {}): Stage {
         return
       }
       if (car) {
+        realCar = car
         car.root.userData.cabinLayer = true
         if (route?.road) route.road.userData.cabinLayer = false
         scene.userData.hasCabin = true
@@ -53,12 +57,28 @@ export function Desert(ready = () => {}): Stage {
     scene,
     cancel() {
       active = false
+      preparation.abort()
     },
     update(f) {
       // Inverse view rotation at the rear seat. The sky samples world directions.
       scene.rotation.set(-(f.pitch || 0), -(f.yaw || 0), 0, 'XYZ')
       scene.position.y = scene.name === 'starlight' ? -(f.eye || 0) * 0.62 : 0
       scene.userData.rim = f.ride?.enabled ? f.ride : null
+      if (realCar && f.appearance && !prepared && !preparing && !unavailable) {
+        const { materials } = f.appearance
+        preparing = true
+        realCar.prepare(materials, preparation.signal).then(() => {
+          prepared = true
+          if (active) ready()
+        }).catch(error => {
+          if (!active) return
+          unavailable = true
+          console.warn('Using original Cadillac upholstery', error)
+          ready()
+        })
+      }
+      if (unavailable && f.appearance) f.appearance.fail(f.appearance.selection.id)
+      scene.userData.cabinAppearance = prepared && f.appearance ? f : undefined
       interior?.(f)
       route?.update(f)
       spill.intensity = 2 + 0.28 * Math.sin(f.t * 1.5)

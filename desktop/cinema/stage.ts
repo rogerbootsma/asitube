@@ -3,6 +3,7 @@ import { LoopSubdivision, trimCage, type XYZ } from './geometry/LoopSubdivision'
 import type { pose } from './cues'
 
 export type Frame = {
+  appearance?: import('./CadillacAppearance').CabinAppearance
   focusCard?: import('./avatars/cardAttention').FlightTarget
   passingCards?: readonly import('./avatars/cardAttention').FlightTarget[]
   passingSide?: number

@@ -1,3 +1,4 @@
+import { dragRate, lookKey, wheelStep } from '../../../look'
 import * as T from 'three'
 import {createFilm} from '../classic/film'
 import {createEarth} from '../planetoid/earth'
@@ -196,7 +197,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     if(player && framing.centered && (view.kind==='back'||view.kind==='sit'&&view.seat<cinemaSeats)){
       framing.focus();redraw();return
     }
-    go(player&&view.kind==='sit'&&view.seat<cinemaSeats?'sit':'back')
+    go(view.kind==='sit'&&(!player||view.seat<cinemaSeats)?'sit':'back')
     if(player)framing.focus()
   }
   let veil=0
@@ -393,11 +394,11 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     jumped=true;redraw()
   }
   // Looking round with the mouse. Hold and drag, or click once and just move: the view goes where the mouse goes.
-  // From outside you still take hold of the station itself, and a finger still pushes the picture.
+  // Drag direction is shared by touch and mouse. Free look keeps its edge steering.
   const scale=()=>2.25/Math.max(420,canvas.clientHeight)
   let clickTimer=0,firstDrag=false
   const cancelClick=()=>{clearTimeout(clickTimer);clickTimer=0}
-  canvas.onpointerdown=e=>{if(drag!==-1||e.button!==0)return;cancelClick();canvas.focus({preventScroll:true});if(!document.pointerLockElement){drag=e.pointerId;canvas.setPointerCapture(drag)}else letGo();ox=e.clientX;oy=e.clientY;gone=0}
+  canvas.onpointerdown=e=>{if(drag!==-1||!e.isPrimary||e.button!==0)return;cancelClick();canvas.focus({preventScroll:true});if(!document.pointerLockElement){drag=e.pointerId;canvas.setPointerCapture(drag)}else letGo();ox=e.clientX;oy=e.clientY;gone=0}
   canvas.onpointermove=e=>{
     if(free&&drag===-1){
       if(document.pointerLockElement){const m=(k:number)=>clamp(k,-160,160);turnBy(m(e.movementX)*scale(),-m(e.movementY)*scale())}
@@ -408,8 +409,8 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     const dx=e.clientX-ox,dy=e.clientY-oy;gone+=Math.abs(dx)+Math.abs(dy);if(gone<3)return
     if(view.kind==='tour'){leave();return}
     ox=e.clientX;oy=e.clientY
-    if(view.kind==='outside'){const k=3.4/Math.max(360,canvas.clientHeight);turnBy(dx*k,-dy*k)}
-    else{const k=e.pointerType==='touch'?-1.7/Math.max(360,canvas.clientHeight):scale();turnBy(dx*k,-dy*k)}
+    // Station stores clockwise yaw, opposite Classic's camera Euler.
+    turnBy(dx*dragRate,-dy*dragRate)
   }
   canvas.onpointerleave=()=>steer.set(0,0)
   document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&free&&locked)letGo();locked=document.pointerLockElement===canvas},{signal})
@@ -442,8 +443,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   }
   canvas.addEventListener('wheel',e=>{
     if(e.ctrlKey||e.metaKey)return
-    const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1)
-    e.preventDefault();zoom(Math.exp(clamp(pixels*(view.kind==='outside'?.0011:.0009),-.15,.15)))
+    e.preventDefault();zoom(wheelStep(e.deltaY))
   },{passive:false,signal})
   canvas.addEventListener('click',e=>{if(e.detail===1)firstDrag=gone>5},{signal})
   canvas.ondblclick=e=>{
@@ -461,13 +461,11 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     const k=e.key.toLowerCase()
     if(k==='escape')letGo()
     else if(k==='g'){if(!e.repeat)options.onToggle?.()}
-    else if(k==='home'||k==='h')center()
-    else if(k==='+'||k==='=')zoom(.93)
-    else if(k==='-')zoom(1.07)
-    else if(['w','a','s','d','arrowright','arrowleft','arrowup','arrowdown','shift'].includes(k)){
+    else if(k==='h')center()
+    else if(['w','a','s','d','shift'].includes(k)){
       if(k.length===1&&view.kind!=='walk')go('walk')
       press(k,true)
-    }else return
+    }else if(!lookKey(e,(yaw,pitch)=>turnBy(-yaw,pitch),zoom,center))return
     e.preventDefault();e.stopPropagation()
   },{signal})
   canvas.addEventListener('keyup',e=>press(e.key.toLowerCase(),false),{signal})

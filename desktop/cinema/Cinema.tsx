@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lookHelp, wheelStep } from '../look'
 import type { CinemaProps, Cue } from '../../contracts/types'
 import { venues, type Venue } from '../core/venue'
 import { FlowSwitch } from '../FlowSwitch'
@@ -14,6 +15,7 @@ import { RoomSettings, moods } from './RoomSettings'
 import { Dock } from './Dock'
 import { loadCabinCast } from './classicAssets'
 import { initialRide, privateRide, CabinLights, RimSwitch, SeatMenu } from './CabinMenu'
+import { interiorColors, useCadillacAppearance } from './CadillacAppearance'
 import { defaultLens, useView } from './view'
 import { projectPlayer } from './playerView'
 import { cardAttention } from './avatars/cardAttention'
@@ -179,6 +181,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
   const [still, setStill] = useState(false)
   const [viewer, setViewer] = useState(saved[3] !== '0')
   const [failed, setFailed] = useState(false)
+  const [eldorado, setEldorado] = useState(false)
   const [caption, setCaption] = useState<{ key: string | null; sheet: CinemaProps['cueSheet']; cue: Cue } | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const renderer = useRef<Renderer | null>(null)
@@ -206,6 +209,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
     if (!viewer || venue !== 'desert') say('')
   }, [venue, viewer])
   const [interior, setInterior] = useState(Number(saved[0]) || 0xedd3a9)
+  const appearance = useCadillacAppearance(desert, eldorado && !failed, interior, setInterior)
   const [trippy, setTrippy] = useState(saved[1] === '1')
   useEffect(() => {
     try {
@@ -235,6 +239,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
     raised,
     companions,
     ride,
+    appearance: appearance.active,
     view,
     props,
     wide,
@@ -261,6 +266,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
   useEffect(() => {
     if (!desert) {
       setFailed(false)
+      setEldorado(false)
       setEco(autoEco())
       return
     }
@@ -341,12 +347,15 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
       }
     })
     watch.observe(screen, { childList: true, subtree: true })
+    let carReady = false
     function fallback() {
       projectFilms(false, 0, 0)
       lost = true
       renderer.current?.dispose()
       renderer.current = null
       setFailed(true)
+      carReady = false
+      setEldorado(false)
     }
     function init() {
       loadClassic()
@@ -476,6 +485,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
         const zones = carFilm && watching && !reduced ? liveZones.current ?? current.palette : current.palette
         engine.draw(v, width, height, {
           ride: privateRide ? current.ride : undefined,
+          appearance: current.appearance,
           actor: current.companions.actor,
           actorReady: current.companions.actorReady, loadCabinCast,
           frog: current.companions.frog,
@@ -512,6 +522,11 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
           viewer: show,
           reaction: pose(cue, ms, reduced),
         })
+        const realCar = target.dataset.cabin === 'eldorado'
+        if (realCar !== carReady) {
+          carReady = realCar
+          setEldorado(realCar)
+        }
         projectFilms(v === 'desert', current.view.yaw, current.view.pitch, current.view.zoom)
       } catch (error) {
         console.warn('Cinema draw failed', error)
@@ -630,6 +645,38 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
     else view.center()
     stopLight.current = startGlow(embed,liveZones,lightMessage,croppedVideo)
   }
+  const centerView = station ? orbit.center : classic ? controls.center : ocean ? () => resetSea(n => n+1) : view.center
+  const seaZoom = useRef<(factor:number)=>void>(()=>{})
+  function zoomBy(k:number) {
+    if (station) orbit.settings.scene.current?.zoom(k)
+    else if (classic) controls.settings.zoomRef.current(k)
+    else if (ocean) seaZoom.current(k)
+    else view.zoomBy(k)
+  }
+  const wheelZoom = useRef(zoomBy)
+  useLayoutEffect(() => { wheelZoom.current = zoomBy })
+  useLayoutEffect(() => {
+    if (!filmSelected || wide || !props.consent) return
+    const embed = room.current?.querySelector<HTMLElement>('.asi-screen .player .embed:not(.post,.previewPrint)')
+    if (!embed) return
+    // Unused wheel scroll chains to the sticky player's parent. The iframe
+    // keeps its own clicks, keyboard controls and scrollable menus.
+    const middle = 4096
+    embed.dataset.cameraWheel = ''
+    embed.scrollTop = middle
+    const scroll = () => {
+      const delta = embed.scrollTop - middle
+      if (!delta) return
+      embed.scrollTop = middle
+      wheelZoom.current(wheelStep(delta))
+    }
+    embed.addEventListener('scroll', scroll)
+    return () => {
+      embed.removeEventListener('scroll', scroll)
+      delete embed.dataset.cameraWheel
+      embed.scrollTop = 0
+    }
+  }, [filmSelected, props.initialVideoKey, props.consent, wide, venue, connected])
   return (
     <section ref={room} className="asi-cinema" data-venue={venue} data-sea-focus={clearView && !filmSelected} aria-label="Screening room" data-wide={wide} data-compact={compact}
       data-front-screen={raised ? 'raised' : undefined}
@@ -659,7 +706,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
             state={props.filmState} pause={props.pauseFilm} live={croppedVideo}
             still={still} wide={wide} auto={mode==='AUTO'} eco={mode==='AUTO' ? autoEco() : mode==='ECO'}
             fallback={() => { setClassicError(true); setVenue(previousRoom.current) }} />
-            : ocean ? <Ocean animals={viewer ? animals : []} watching={filmSelected} gathered={filmSelected && !!props.gathered}
+            : ocean ? <Ocean zoomRef={seaZoom} animals={viewer ? animals : []} watching={filmSelected} gathered={filmSelected && !!props.gathered}
             calm={calm} raised={seaRaised} center={centerSea}
             onFriends={reportFriends} retry={attempt}
             preset={weather} onPreset={updateWeather} onPresets={setPresets}
@@ -699,7 +746,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
         <Dock
           center={wide ? undefined : {
             label: filmSelected && (classic || station) ? 'Center on video' : 'Center view',
-            run: station ? orbit.center : classic ? controls.center : ocean ? () => resetSea(n => n+1) : view.center,
+            run: centerView,
           }}
           onVenueOpen={classic || station ? undefined : prepareClassic}
           driverLabel={station ? 'Creatures' : classic ? 'Audience' : ocean ? 'Friends' : 'Driver'}
@@ -856,7 +903,16 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                 {ocean ? viewer && <SeaCast animals={animals} change={updateCrew} /> : companions.controls}
               </>
             ),
-            View: (classic || station) ? <>
+            View: <>
+              <div className="asi-controls">
+                <div role="group" aria-label="Camera zoom">
+                  <button type="button" onClick={()=>zoomBy(1.07)}>Zoom out</button>
+                  <button type="button" onClick={centerView}>Center</button>
+                  <button type="button" onClick={()=>zoomBy(.93)}>Zoom in</button>
+                </div>
+                <small>{lookHelp}</small>
+              </div>
+              {(classic || station) ? <>
               {station ? orbit.view : controls.view}
               {filmSelected && <div className="frameSettings">
                 <div><strong>Rim Lights</strong><span>{rimEnabled ? 'On' : 'Off'}</span></div>
@@ -871,15 +927,16 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
               </div>}
             </> : desert && (
               <>
+                {appearance.menu}
                 {privateRide && !failed && <>
                   <div className="frameSettings">
                     <div><strong>Camera &amp; seats</strong>
                       <button type="button" onClick={()=>view.focus(defaultLens)}>Reset lens</button>
                     </div>
                     <label className="asi-lift">
-                      Focal length <output>{view.lens} mm</output>
-                      <input type="range" min="18" max="40" step="1" value={view.lens}
-                        aria-label="Focal length" aria-valuetext={view.lens+' millimetres'}
+                      Focal length <output>{Math.round(view.lens)} mm</output>
+                      <input type="range" min="18" max="40" step="1" value={Math.round(view.lens)}
+                        aria-label="Focal length" aria-valuetext={Math.round(view.lens)+' millimetres'}
                         onChange={e=>view.focus(+e.target.value)} />
                     </label>
                   </div>
@@ -932,8 +989,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                     />
                   </label>
                   <small>
-                    Double-click empty space during a film to change screen size. Drag or use arrow keys to look around. Press Home to face
-                    forward. {privateRide && 'Press End to look back.'}
+                    Double-click empty space during a film to change screen size. {privateRide && 'Press End to look back.'}
                   </small>
                   <button
                     type="button"
@@ -953,14 +1009,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                       value={interior}
                       onChange={(e) => setInterior(+e.target.value)}
                     >
-                      {Object.entries({
-                        Oxblood: 0x80162b,
-                        Cognac: 0xad592e,
-                        Ivory: 0xedd3a9,
-                        Petrol: 0x10716e,
-                        Midnight: 0x202c49,
-                        Orchid: 0x752791,
-                      }).map(([label, n]) => (
+                      {Object.entries(interiorColors).map(([label, n]) => (
                         <option key={label} value={n}>
                           {label}
                         </option>
@@ -972,7 +1021,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                   </button>
                 </div>
               </>
-            ),
+            )}</>,
             Films:
               desert && films.length ? (
                 <Targets

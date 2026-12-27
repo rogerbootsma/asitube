@@ -653,7 +653,7 @@ async function controls() {
       ['classic','midnight','emerald','plum'])
     await styles.selectOption('plum')
     await wait(p, () => window.__classic.room.themeName === 'plum')
-    await button(panel,'Reset view').press('Enter')
+    await button(panel,'Center').press('Enter')
   })
   await dock(p,'Audience', async panel => {
     const popcorn = button(panel,'Popcorn and drinks'), guests = button(panel,'Creatures')

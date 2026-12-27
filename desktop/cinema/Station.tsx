@@ -1,3 +1,4 @@
+import { lookHelp } from '../look'
 import {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {loadStation, leaveStation, watchStation, stationBytes} from './stationAssets'
 import {fullscreenMenus} from './fullscreenMenus'
@@ -57,14 +58,9 @@ export function useStationControls(watching:boolean){
       <div role="group" aria-label="Explore">
         <button type="button" onClick={()=>{station.go('walk');station.renderer.domElement.focus()}}>Walk</button>
         <button type="button" onClick={()=>station.go('outside')}>Outside</button>
-        <button type="button" onClick={()=>{station.go('back');station.moment('day');setTime('day')}}>Reset view</button>
+        <button type="button" onClick={()=>{station.go('back');station.moment('day');setTime('day')}}>Back row by day</button>
       </div>
-      {watching && <div role="group" aria-label="Screen distance">
-        <button type="button" onClick={()=>station.zoom(1.13)}>Zoom out</button>
-        <button type="button" onClick={center}>Center</button>
-        <button type="button" onClick={()=>station.zoom(.88)}>Zoom in</button>
-      </div>}
-      <small>Drag to look around. Walk with W A S D. Scroll or press + / − to zoom. Press H to center the view. Double-click the cabin to return to Flow.</small>
+      <small>Walk with W A S D. Press H to center. Double-click the cabin to return to Flow.</small>
       <label>Places<select value="" onChange={e=>station.go('place',e.target.value)}>
         <option value="" disabled>Choose a place</option>
         {Object.entries(station.places).map(([id,p])=><option key={id} value={id}>{p.name}</option>)}
@@ -91,23 +87,6 @@ export function Station(props:Props){
     const watch=canvas.current?.closest<HTMLElement>('.watch')
     if(watch && phase==='ready' && props.watching && props.state===1 && !props.wide)return fullscreenMenus(watch)
   },[phase,props.watching,props.state,props.wide])
-  useLayoutEffect(()=>{
-    if(phase!=='ready'||!props.watching||props.wide||!props.consent)return
-    const embed=canvas.current?.closest('.asi-stage')?.querySelector<HTMLElement>('.player .embed:not(.post,.previewPrint)')
-    if(!embed)return
-    // Keep the provider stationary. Unused wheel scroll chains to its parent,
-    // leaving clicks, keyboard controls and scrollable player panels intact.
-    const middle=4096
-    embed.scrollTop=middle
-    const scroll=()=>{
-      const delta=embed.scrollTop-middle
-      if(!delta)return
-      embed.scrollTop=middle
-      props.scene.current?.zoom(Math.exp(Math.max(-.15,Math.min(.15,delta*.0009))))
-    }
-    embed.addEventListener('scroll',scroll)
-    return ()=>{embed.removeEventListener('scroll',scroll);embed.scrollTop=0}
-  },[phase,props.watching,props.consent,props.wide,props.scene])
   useEffect(()=>{
     if(!attempt)return
     const node=canvas.current!, stage=node.closest('.asi-stage')!
@@ -190,7 +169,7 @@ export function Station(props:Props){
     return ()=>{cancelled=true}
   },[phase,props.guests,props.attempt])
   return <div className="classicHost stationHost" data-room={phase}>
-    <canvas key={attempt} ref={canvas} tabIndex={0} aria-label="Orbital Station. Drag to look, W A S D to walk. Double-click the cabin to return to Flow."/>
+    <canvas key={attempt} ref={canvas} tabIndex={0} aria-label={'Orbital Station. '+lookHelp+' W A S D to walk. Double-click the cabin to return to Flow.'}/>
     {phase!=='ready' && <div role="status" className="stationNotice">
       {!attempt || phase==='failed' ? <>
         {!attempt?'The station needs 44 MB. Load it?':'Station unavailable.'}

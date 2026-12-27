@@ -53,8 +53,8 @@ async function settings(){
 }
 async function cross(side,playing){
   await car.press('Home')
-  for(let i=0;i<13;i++)await car.press(side===1?'ArrowRight':'ArrowLeft')
-  await page.waitForFunction(side=>Math.abs(Number(document.querySelector('#root').dataset.filmYaw)+side*13*.105)<.001,side)
+  for(let i=0;i<17;i++)await car.press(side===1?'ArrowRight':'ArrowLeft')
+  await page.waitForFunction(side=>Math.abs(Number(document.querySelector('#root').dataset.filmYaw)+side*17*.08)<.001,side)
   await page.mouse.move(800,865)
   const tile=page.locator('[data-pass="'+(side===1?1:0)+'"]')
   const result=await tile.evaluate(async (el,side)=>{

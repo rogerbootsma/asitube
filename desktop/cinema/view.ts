@@ -1,3 +1,4 @@
+import { dragRate, lookHelp, lookKey, wheelStep } from '../look'
 import { useEffect, useRef, useState } from 'react'
 
 const clamp = (v: number, max: number) => Math.min(max, Math.max(-max, v))
@@ -26,14 +27,20 @@ export function useView(panorama = false, resizeFilm = false) {
     try { localStorage.setItem('asi:frontScreen',above ? 'raised' : 'standard') } catch {}
     center()
   }
-  const [lens, setLens] = useState(() => {
+  const [savedLens, setLens] = useState(() => {
     try {
       const saved = Number(localStorage.getItem('asi:lens'))
       if (panorama && saved >= 18 && saved <= 40) return saved
     } catch {}
     return defaultLens
   })
+  const [manual, setManual] = useState<number | null>(null)
+  const lens = manual ?? savedLens
+  function zoomBy(k: number) {
+    setManual(value => Math.min(40, Math.max(18, (value ?? savedLens) / k)))
+  }
   function focus(mm: number) {
+    setManual(null)
     setLens(mm)
     try { localStorage.setItem('asi:lens', String(mm)) } catch {}
   }
@@ -51,6 +58,7 @@ export function useView(panorama = false, resizeFilm = false) {
       pitch: clamp(b, panorama ? Math.PI / 2 : 0.48) })
   }
   function center() {
+    setManual(null)
     drag.current = null
     turn(0, 0)
   }
@@ -69,7 +77,7 @@ export function useView(panorama = false, resizeFilm = false) {
   }
   return {
     compact: resizeFilm && compact, setCompact,
-    lens, focus, zoom:lens/defaultLens, raised, frontScreen,
+    lens, focus, zoomBy, zoom:lens/defaultLens, raised, frontScreen,
     yaw,
     pitch,
     height,
@@ -79,7 +87,7 @@ export function useView(panorama = false, resizeFilm = false) {
     events: {
       tabIndex: 0,
       'aria-label':
-        'Look around the car. Drag or use arrow keys. Press Home to center.' +
+        'Cadillac in Space. ' + lookHelp +
         (resizeFilm ? ' Double-click the background to change film size.' : ' Double-click to center.') +
         (panorama ? ' Press End to look back.' : ''),
       onClick(e: React.MouseEvent<HTMLCanvasElement>) {
@@ -93,6 +101,7 @@ export function useView(panorama = false, resizeFilm = false) {
       },
       onPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
         if (!e.isPrimary || e.button !== 0) return
+        e.currentTarget.focus({preventScroll:true})
         dragged.current = false
         e.currentTarget.setPointerCapture(e.pointerId)
         drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, a: yaw, b: pitch }
@@ -100,38 +109,20 @@ export function useView(panorama = false, resizeFilm = false) {
       onPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
         const d = drag.current
         if (!d || d.id !== e.pointerId) return
+        if (!(e.buttons & 1)) { release(e); return }
         if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 5) dragged.current = true
-        const scale = (panorama ? Math.PI*defaultLens/lens : 1.48) / Math.min(e.currentTarget.clientHeight, e.currentTarget.clientWidth)
-        turn(d.a + (e.clientX - d.x) * scale, d.b + (e.clientY - d.y) * scale)
+        turn(d.a + (d.x - e.clientX) * dragRate, d.b + (d.y - e.clientY) * dragRate)
       },
       onPointerUp: release,
       onLostPointerCapture: release,
       onPointerCancel: release,
+      onWheel(e: React.WheelEvent<HTMLCanvasElement>) {
+        if (!e.ctrlKey && !e.metaKey && e.deltaY) zoomBy(wheelStep(e.deltaY))
+      },
       onKeyDown(e: React.KeyboardEvent<HTMLCanvasElement>) {
         if (e.altKey || e.ctrlKey || e.metaKey) return
-        switch (e.key) {
-          case 'ArrowLeft':
-            turn(yaw + 0.105, pitch)
-            break
-          case 'ArrowRight':
-            turn(yaw - 0.105, pitch)
-            break
-          case 'ArrowUp':
-            turn(yaw, pitch + 0.075)
-            break
-          case 'ArrowDown':
-            turn(yaw, pitch - 0.075)
-            break
-          case 'End':
-            if (!panorama) return
-            reverse()
-            break
-          case 'Home':
-            center()
-            break
-          default:
-            return
-        }
+        if (e.key === 'End' && panorama) reverse()
+        else if (!lookKey(e, (a,b) => turn(yaw+a,pitch+b), zoomBy, center)) return
         e.preventDefault()
       },
     },

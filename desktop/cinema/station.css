@@ -17,15 +17,7 @@
     & .asi-view, & .asi-stage:has(canvas) .asi-dock .asi-screen:has(.player){bottom:0}
     & .asi-screen:has(.player) .player[data-corner]:not([data-hidden]){top:calc(var(--controls) + 10px)!important}
     & .stationNotice{bottom:10px}
-    & .player .embed:not(.post,.previewPrint){
-      min-height:0;
-      overflow:hidden auto;
-      scrollbar-width:none;
-      overflow-anchor:none;
-      overscroll-behavior:contain;
-      &::after{content:"";display:block;height:8192px}
-      & iframe{position:sticky;top:0}
-    }
+
   }
   & .asi-stage{background:#060d1b}
   /* Consent must remain legible even when a distant screen is only 200px wide.

@@ -1,3 +1,5 @@
+import { lookHelp } from '../../look'
+import { bindSeaLook } from './look'
 import * as T from 'three'
 import {createDraw} from './draw'
 import {HybridOcean,waterDefaults} from '../study'
@@ -20,7 +22,7 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
  const root=document.createElement('div')
  Object.assign(root.style,{position:'absolute',inset:'0',overflow:'hidden',pointerEvents:'none'})
  host.append(root);root.append(canvas)
- canvas.tabIndex=0;canvas.setAttribute('aria-label','Open ocean. Drag or use arrow keys to look around. Home resets the view.')
+ canvas.tabIndex=0;canvas.setAttribute('aria-label','Open Sea. '+lookHelp)
  Object.assign(canvas.style,{width:'100%',height:'100%',touchAction:'none',cursor:'grab',pointerEvents:'auto',display:'block'})
  const settingSun=new T.Vector4(0,0,0,0)
  const ocean=new HybridOcean({rollingSea:true}),sea=installWater(ocean,settingSun)
@@ -280,25 +282,13 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
    else{state[k]=v;change();paint(0)}
    menu.sync(options,state,paused)
  })
- let pointer=-1,lx=0,ly=0
- canvas.onpointerdown=e=>{pointer=e.pointerId;canvas.setPointerCapture(pointer);lx=e.clientX;ly=e.clientY}
- canvas.onpointermove=e=>{
-   if(pointer!==e.pointerId)return
-   yaw+=(e.clientX-lx)*.004;tilt=T.MathUtils.clamp(tilt+(e.clientY-ly)*.004,-1.26,1.57)
-   lx=e.clientX;ly=e.clientY;paint(0)
+ function turn(x:number,y:number){
+   yaw+=x;tilt=T.MathUtils.clamp(tilt+y,-1.26,1.57);paint(0)
  }
- canvas.onlostpointercapture=()=>pointer=-1
- canvas.ondblclick=home
- canvas.onwheel=e=>{e.preventDefault();zoom=T.MathUtils.clamp(zoom+e.deltaY*.034,-28,20);paint(0)}
- canvas.onkeydown=e=>{
-   if(e.key==='Home')home()
-   else if(e.key.startsWith('Arrow')){
-     yaw+=e.key==='ArrowRight'?-.13:e.key==='ArrowLeft'?.13:0
-     tilt=T.MathUtils.clamp(tilt+(e.key==='ArrowUp'?.09:e.key==='ArrowDown'?-.09:0),-1.26,1.57)
-     paint(0)
-   }else return
-   e.preventDefault();e.stopPropagation()
+ function zoomBy(k:number){
+   zoom=T.MathUtils.clamp(zoom+(k-1)*camera.fov,-28,20);paint(0)
  }
+ bindSeaLook(canvas,turn,zoomBy,home)
  const observer=new ResizeObserver(resize)
  function dispose(){
    if(!alive)return
@@ -310,5 +300,5 @@ export function mountOcean(host:HTMLElement,initial:Options={}){
    allocate();change(true);menu.sync(options,state,paused);resize();observer.observe(host);play()
    document.addEventListener('visibilitychange',play)
  }catch(e){dispose();throw e}
- return {canvas,set,dispose,inspect:()=>({frameCount,time,approach,calmMix,sight:riders.map(id=>pools.has(id)?sightline(pools.get(id)!,boats[0].sim.pos):null),draws:renderer.info.render.calls,triangles:renderer.info.render.triangles,resources:{...renderer.info.memory},boats:boats.filter(v=>v.g.visible).map(({sim})=>[...sim.pos.toArray(),...sim.normal.toArray(),sim.error]),view:camera.rotation.toArray(),state:{...state}})}
+ return {canvas,set,zoomBy,dispose,inspect:()=>({frameCount,time,approach,calmMix,sight:riders.map(id=>pools.has(id)?sightline(pools.get(id)!,boats[0].sim.pos):null),draws:renderer.info.render.calls,triangles:renderer.info.render.triangles,resources:{...renderer.info.memory},boats:boats.filter(v=>v.g.visible).map(({sim})=>[...sim.pos.toArray(),...sim.normal.toArray(),sim.error]),view:camera.rotation.toArray(),state:{...state}})}
 }
