@@ -32,14 +32,26 @@ export class FilmView {
   focus(){this.manual=1}
   playback(){this.manual=null}
 
-  apply(camera:T.PerspectiveCamera,playing:boolean,elapsed:number,reduce:boolean){
-    const goal=this.manual??(playing&&!this.exploring?1:0)
-    const speed=this.manual!==null?.36:goal?.85:.58
+  apply(camera:T.PerspectiveCamera,playing:boolean,elapsed:number,reduce:boolean,backHeight=0){
+    const slope=Math.tan(camera.fov*Math.PI/360)
+    const distance=Math.max(screen.half/camera.aspect,screen.high)/(.93*slope)
+    let goal=this.manual??(playing&&!this.exploring?1:0)
+    if(backHeight && !playing && !this.exploring && this.manual===null){
+      // Only move the centered back view when the paused wall would be tiny.
+      // Solve for a 224 CSS px high screen, capped at the full-film position.
+      const depth=camera.position.z-screen.z
+      const desired=screen.high*backHeight/(224*slope)
+      if(depth>desired && depth>distance){
+        const fraction=Math.min(1,(depth-desired)/(depth-distance))
+        // Invert the smoothstep used for the camera's Z translation below.
+        goal=.5-Math.sin(Math.asin(1-2*fraction)/3)
+      }
+    }
+    const speed=this.manual!==null?.36:playing&&!this.exploring?.85:.58
     const step=elapsed/speed
     const p=this.progress=reduce?goal:T.MathUtils.clamp(goal,this.progress-step,this.progress+step)
     if(!p)return goal!==p
     const u=Math.min(1,p),t=u*u*(3-2*u)
-    const distance=Math.max(screen.half/camera.aspect,screen.high)/(.93*Math.tan(camera.fov*Math.PI/360))
     const pos=camera.position
     pos.x*=1-t
     pos.y=screen.y+(pos.y-screen.y)*(1-t)**3

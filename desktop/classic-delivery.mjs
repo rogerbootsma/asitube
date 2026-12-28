@@ -42,7 +42,7 @@ export function checkClassicSizes(sizes){
 export async function versionForSite(){
   const hash=createHash('sha256')
   // These text files can be checked out with CRLF on Windows. Hash the Pages representation.
-  for(const name of ['boot.js','flow.js','flow.css','scene.js','ocean.js',...classicFiles,'cinema.js','cinema.css']){
+  for(const name of ['boot.js','flow.js','flow.css','scene.js','ocean.js','island.js','skies.js','night.js','sound.js',...classicFiles,'cinema.js','cinema.css']){
     hash.update((await readFile('dist/'+name,'utf8')).replaceAll('\r\n','\n'))
   }
   return hash.digest('hex').slice(0,16)

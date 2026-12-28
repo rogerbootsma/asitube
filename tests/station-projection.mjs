@@ -10,8 +10,7 @@ import * as T from 'three'
 import {FilmView} from './filmView'
 import {front,screen,seats,cinemaSeats,places} from './plan'
 export {screen,seats}
-export function sample(w:number,h:number,id:number,elapsed=0,insetTop=0,insetBottom=0){
-const playing=elapsed>0
+export function sample(w:number,h:number,id:number,elapsed=0,insetTop=0,insetBottom=0,playing=elapsed>0){
 const canvas={clientWidth:w,clientHeight:h}
 const camera=new T.PerspectiveCamera(60,w/h,.05,400)
 const film={film:'player'},options={},allSeats=seats,guests=null
@@ -30,6 +29,16 @@ return {camera,css:player.style.transform,covered,view}
 const {outputFiles}=await build({stdin:{contents:ts,loader:'ts',resolveDir:process.cwd()+'/desktop/station/prototypes/station'},bundle:true,format:'esm',write:false})
 const {sample,screen,seats}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 assert.equal(seats.length,41)
+// At the back of the room leave the paused player readable with Venue
+// open or closed. Keep its actual wall projection and the original lens.
+for(const bottom of [72,136]){
+  const {css,camera,covered}=sample(1366,768,-1,1,64,bottom,false)
+  assert(!covered)
+  assert(Math.abs(camera.fov-57)<1e-6)
+  const matrix=new Matrix4().fromArray(css.slice(9,-1).split(',').map(Number))
+  const point=y=>new Vector3(960,y,0).applyMatrix4(matrix).y
+  assert(Math.abs(point(1080)-point(0)-224)<1)
+}
 let count=0,max=0
 for(const [w,h] of [[1366,768],[1920,1080],[2560,1249]]){
   const skipped=[]

@@ -25,12 +25,74 @@ export function seaGuests(actor: string, guests: string[], frog: boolean) {
   return Array.from(group)
 }
 
-export function SeaCast({ animals, change }: { animals: string[], change: (animals: string[]) => void }) {
+export type Catalogue = { id: string, name: string, colors: { name: string, color: string }[] }[]
+const firstFloats: Record<string, string> = { you: 'ring', tiger: 'flamingo', dog: 'duck', monkey: 'clownfish', gorilla: 'turtle' }
+export function rememberFloats(): Record<string, string> {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('asi:seaFloats') ?? '{}')
+    return Object.fromEntries(Object.entries({ ...firstFloats, ...saved })
+      .filter(([who, id]) => Object.hasOwn(firstFloats, who) && typeof id === 'string')) as Record<string, string>
+  } catch { return firstFloats }
+}
+
+// One list per rider, so floats can also be changed while a film is playing.
+function FloatChoice({ who, name, floats, list, pick }: { who: string, name: string, floats: Record<string, string>, list: Catalogue, pick: (floats: Record<string, string>) => void }) {
+  if (!list.length) return null
+  const choice = floats[who] ?? firstFloats[who]
+  return <label className="floatChoice">{who === 'you' ? 'Your float' : 'Float'}
+    <select aria-label={who === 'you' ? 'Your float' : 'Float for ' + name}
+      value={choice.includes(':') ? choice : choice + ':0'} onChange={e => pick({ [who]: e.target.value })}>
+      {list.map(({ id, name, colors }) => <optgroup key={id} label={name}>
+        {colors.map((color, i) => <option key={i} value={id + ':' + i}>{name}, {color.name}</option>)}
+      </optgroup>)}
+    </select>
+  </label>
+}
+
+// Where the gang is, with or without island, and the time of day. The weather is the preset.
+export type Place = 'beach' | 'shallow' | 'deep'
+export type SeaScene = { place?: Place, island?: boolean, time?: string }
+export type SeaNow = { place: Place, island: boolean, shown: boolean, time: string, preset: string, landMissing: boolean }
+export type SeaChoices = { places: [string, string][], times: [string, string][], weathers: [string, string][] }
+export function rememberScene(): SeaScene {
+  try {
+    const { place, island, time } = JSON.parse(sessionStorage.getItem('asi:seaScene') ?? '{}')
+    return {
+      ...(['beach', 'shallow', 'deep'].includes(place) ? { place } : {}),
+      ...(typeof island === 'boolean' ? { island } : {}), ...(typeof time === 'string' ? { time } : {}),
+    }
+  } catch { return {} }
+}
+
+// The same choices as in the Sea menu, for use while a film is playing.
+export function SeaPlace({ now, choices, change }: { now: SeaNow, choices: SeaChoices, change: (scene: SeaScene) => void }) {
+  return <>
+    <label>Where you float or sit
+      <select value={now.place} onChange={e => change({ place: e.target.value as Place })}>
+        {choices.places.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+      </select>
+    </label>
+    {choices.places.some(([id]) => id === 'beach') && <button className="skySwitch" type="button" role="switch" aria-checked={now.shown}
+      onClick={() => change(now.shown ? { island: false, ...(now.place === 'beach' ? { place: 'shallow' } : {}) } : { island: true })}>
+      Island
+      <span aria-hidden="true">{now.shown ? 'On' : 'Off'}</span>
+    </button>}
+    {now.landMissing && <small role="status">The island couldn’t load. Switch it on to try again.</small>}
+    <label>Time of day
+      <select value={now.time} onChange={e => change({ time: e.target.value })}>
+        {choices.times.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+      </select>
+    </label>
+  </>
+}
+
+export function SeaCast({ animals, change, floats, list, pick }: { animals: string[], change: (animals: string[]) => void, floats: Record<string, string>, list: Catalogue, pick: (floats: Record<string, string>) => void }) {
   return <div className="asi-controls">
     <div className="floatFriends" role="group" aria-label="Float companions">
+      <FloatChoice who="you" name="you" floats={floats} list={list} pick={pick} />
       {Object.entries(cast).map(([id, name]) => {
         const active = animals.includes(id)
-        return <button key={id} type="button" aria-pressed={active}
+        return <div key={id}><button type="button" aria-pressed={active}
           onClick={() => change(active ? animals.filter(a => a !== id) : [...animals, id])}>
           {name}
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -38,6 +100,8 @@ export function SeaCast({ animals, change }: { animals: string[], change: (anima
             <path d={active ? 'M5 12l5 5L20 6' : 'M5 12h14M12 5v14'} />
           </svg>
         </button>
+        {active && id !== 'frog' && <FloatChoice who={id} name={name} floats={floats} list={list} pick={pick} />}
+        </div>
       })}
     </div>
   </div>
@@ -48,10 +112,14 @@ export function rememberSea() {
   try { return sessionStorage.getItem('asi:seaPreset') || 'lagoon' } catch { return 'lagoon' }
 }
 
-type Options = { preset: string, retry: number, animals: string[], eco: boolean, reduced: boolean, watching: boolean, gathered: boolean, controls: boolean, calm: boolean, raised: boolean, center: number }
+type Options = { preset: string, retry: number, animals: string[], eco: boolean, reduced: boolean, watching: boolean, gathered: boolean, controls: boolean, calm: boolean, raised: boolean, center: number, filmPaused: boolean, floats: Record<string, string>, place?: Place, island?: boolean, time?: string }
 type Sea = { zoomBy:(k:number)=>void, set: (options: Partial<Options>) => void, dispose: () => void, canvas: HTMLCanvasElement }
 type Props = Omit<Options, 'controls'> & {
   zoomRef: { current: (k:number)=>void }
+  onFloats: (floats: Record<string, string>) => void
+  onCatalogue: (list: Catalogue) => void
+  onChoices: (all: SeaChoices) => void
+  onScene: (now: SeaNow) => void
   fallback: () => void
   onFriends: (state: FriendsState) => void
   onPresets: (list: [string, string][]) => void
@@ -84,14 +152,14 @@ export function Ocean(props: Props) {
       latest.current.fallback()
     }
     const read = () => {
-      const { animals, eco, reduced, watching, gathered, retry, preset, calm, raised, center } = latest.current
-      return { animals, eco, retry, preset, reduced: reduced || media.matches, watching, gathered, controls: !watching, calm, raised, center }
+      const { animals, eco, reduced, watching, gathered, retry, preset, calm, raised, center, filmPaused, floats, place, island, time } = latest.current
+      return { animals, eco, retry, preset, reduced: reduced || media.matches, watching, gathered, controls: !watching, calm, raised, center, filmPaused, floats, place, island, time }
     }
     function sync() {
       if (!sea || closed) return
       const next = read()
-      const delta = Object.fromEntries(Object.entries(next).filter(([key, value]) => key === 'animals'
-        ? previous.animals.join() !== next.animals.join() : previous[key as keyof Options] !== value))
+      const delta = Object.fromEntries(Object.entries(next).filter(([key, value]) => key === 'animals' || key === 'floats'
+        ? JSON.stringify(previous[key]) !== JSON.stringify(value) : previous[key as keyof Options] !== value))
       previous = next
       if (Object.keys(delta).length) {
         try { sea.set(delta) } catch { fail() }
@@ -99,7 +167,13 @@ export function Ocean(props: Props) {
     }
     update.current = sync
     media.addEventListener('change', sync)
-    const file = '/ocean.js' + version
+    // Lazy initialization can run after flow.js has finished, when currentScript is null.
+    const entry = document.querySelector<HTMLScriptElement>('script[src^="/flow.js?"]')
+    const seaVersion = entry ? new URL(entry.src).search : version
+    const file = '/ocean.js' + seaVersion
+    // Kept in variables, so that the bundler leaves these imports to the browser.
+    const [land, skies, nights, sounds] = ['island', 'skies', 'night', 'sound'].map(name => '/' + name + '.js' + seaVersion)
+    let islandAttempt = 0
     // Overlap the module download and shader setup with the approved cast.
     // Keep an early failure for the normal Retry friends path, without
     // issuing a second pack request or retaining decoded bytes after mount.
@@ -130,6 +204,21 @@ export function Ocean(props: Props) {
           latest.current.onPresets(list)
           if (!list.some(([key]) => key === previous.preset)) latest.current.onPreset('lagoon')
         },
+        onCatalogue: (list: Catalogue) => latest.current.onCatalogue(list),
+        onFloats: (floats: Record<string, string>) => { if (!closed) latest.current.onFloats(floats) },
+        onChoices: (all: SeaChoices) => latest.current.onChoices(all),
+        onScene: (now: SeaNow) => { if (!closed) latest.current.onScene(now) },
+        // Each part is only fetched when the chosen scene needs it.
+        // A failed module request is cached by URL for the lifetime of the page.
+        land: () => import(land + (islandAttempt ? (seaVersion ? '&' : '?') + 'retry=' + islandAttempt : '')).catch(error => {
+          islandAttempt++
+          throw error
+        }),
+        skies: () => import(skies),
+        nights: () => import(nights),
+        // Off until somebody switches it on in the Sea menu, because the film comes first.
+        sounds: () => import(sounds),
+        sound: false,
         onPreset: (id: string) => { if (!closed) latest.current.onPreset(id) },
         onFriends: (state: FriendsState) => { if (!closed) latest.current.onFriends(state) },
         resource: loadFriend,

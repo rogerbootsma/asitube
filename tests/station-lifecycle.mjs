@@ -62,7 +62,11 @@ for(let i=0;i<20;i++){
     scene.zoom(.6);advance(24)
     assert(scene.camera.position.z<close.z && !attrs.has('data-corner'))
     scene.playing(false);advance(38)
-    assert(scene.camera.position.distanceTo(seat)<1e-6)
+    // Pause backs out only as far as the readable wall position. Manual
+    // zoom-out and looking away below must still reach the original seat.
+    const paused=scene.camera.position.clone()
+    assert(paused.z>close.z && paused.z<seat.z && !attrs.has('data-corner'))
+    assert.equal(scene.camera.fov,lens)
     scene.center();advance(25)
     assert(scene.camera.position.distanceTo(close)<1e-6)
     scene.zoom(2);advance(25)

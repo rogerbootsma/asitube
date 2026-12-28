@@ -17,7 +17,7 @@ try {
   await sea.click()
   await presets.selectOption('storm')
   await btn('Next sea preset').click()
-  assert.equal(await presets.inputValue(),'noon')
+  assert.equal(await presets.inputValue(),'thunder')
   await btn('Previous sea preset').click()
   assert.equal(await presets.inputValue(),'storm')
   await page.keyboard.press('Escape')
@@ -48,7 +48,7 @@ try {
   await btn('Venue').click()
   assert.equal(await weather.inputValue(),'glass')
   const list=await weather.locator('option').evaluateAll(all=>all.map(o=>o.value))
-  assert.equal(new Set(list).size,9)
+  assert.equal(new Set(list).size,13)
   for(const [width,height] of [[1366,768],[900,650],[1600,900]]){
     await page.setViewportSize({width,height})
     for(const id of list) {
@@ -78,7 +78,7 @@ try {
   await sea.click()
   assert.equal(await presets.inputValue(),'lagoon')
   assert.deepEqual(errors,[])
-  console.log('PASS 9 presets × 3 viewports, session restore, corrupt value, same mock player, consent, disconnect')
+  console.log('PASS 13 weathers × 3 viewports, session restore, corrupt value, same mock player, consent, disconnect')
 } catch(error){
   if(!page.isClosed())await page.screenshot({path:dir+'/error.jpg',quality:90})
   console.log(errors)

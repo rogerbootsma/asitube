@@ -3,7 +3,32 @@
   if (parent === window) return
   const send = data => parent.postMessage(data, location.origin)
   let player, id, preview=false, play=false, ready=false, started=false
-  const fail=()=>send({id,error:true})
+  let seconds=0, active=false, retried=false, recovery, failed=false
+  const stopRecovery=()=>{
+    clearTimeout(recovery)
+    recovery=undefined
+  }
+  const fail=(code)=>{
+    stopRecovery()
+    if(failed)return
+    active=started=false
+    failed=true
+    send({id,error:true,code:Number.isInteger(code)?code:null})
+  }
+  function onError({data}){
+    const film=player?.getVideoData?.()?.video_id
+    if(film && film!==id)return
+    // A media failure can leave the official player unstarted. Resume once
+    // from a known playing sample. Never retry restrictions or previews.
+    if(data===5 && ready && film===id && active && seconds>0 && !preview && !retried){
+      retried=true
+      active=started=false
+      recovery=setTimeout(()=>fail(5),12000)
+      send({id,recovering:true,code:data})
+      try {player.loadVideoById(id,seconds);return} catch {}
+    }
+    fail(data)
+  }
   const timeout=setTimeout(fail,18000)
   window.onYouTubeIframeAPIReady=()=>{
     player=new YT.Player('target',{
@@ -17,11 +42,18 @@
           if(preview&&target){target.mute();target.playVideo()}
           else if(play&&target) target.playVideo()
         },
-        onError:fail,
+        onError,
         onStateChange:({data})=>{
-          if(data===1) started=true
+          const film=player?.getVideoData?.()?.video_id
+          if(film && film!==id)return
+          if(data===1){
+            stopRecovery()
+            started=active=true
+            if(failed){failed=false;send({id,ready:true})}
+          }
+          if(data===2){active=false;stopRecovery()}
           if(data===0 && started){
-            started=false
+            active=started=false
             send({id,ended:true})
           }
         }
@@ -31,7 +63,11 @@
   window.addEventListener('message',e=>{
     if(e.origin!==location.origin || e.source!==parent || !/^[\w-]{11}$/.test(e.data?.film)) return
     if(e.data.pause===true){
-      if(ready && id===e.data.film) player.pauseVideo()
+      if(ready && id===e.data.film){
+        active=false
+        stopRecovery()
+        player.pauseVideo()
+      }
       return
     }
     if(!id){
@@ -43,15 +79,22 @@
       tag.onerror=fail
       document.head.append(tag)
     }else if(ready && id!==e.data.film){
-      started=false
+      stopRecovery()
+      active=started=retried=failed=false
+      seconds=0
       id=e.data.film
       try {player.loadVideoById(id)} catch {fail()}
     }
   })
   setInterval(()=>{
-    if(!ready || player.getVideoData()?.video_id!==id) return
+    if(!ready || failed || recovery || player.getVideoData()?.video_id!==id) return
     const state=player.getPlayerState()
-    send({id,ms:Math.round(player.getCurrentTime()*1000),playing:state===1,state})
+    const now=player.getCurrentTime()
+    if(state===1 && Number.isFinite(now)){
+      active=true
+      seconds=now
+    }else if(state===2 || state===0)active=false
+    send({id,ms:Math.round(now*1000),playing:state===1,state})
   },100)
   send({init:true})
 })()

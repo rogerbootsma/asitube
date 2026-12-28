@@ -7,15 +7,17 @@ import {checkThumbnail} from './thumbnails.mjs';
 import {Script} from 'node:vm';
 import {execFileSync} from 'node:child_process';
 const stationFiles=['station-core.js','station.js','station-guests.js']
+// The sea and the four parts it fetches later: what each exports, and its limit in gzip bytes.
+const seaModules={'ocean.js':['mountOcean',150000],'island.js':['island',60000],'skies.js':['skies',90000],'night.js':['night',20000],'sound.js':['sound',8000]}
 const root=resolve('dist');let refs=0;
 const files=await readdir(root,{recursive:true});
 for(const file of files){
   if(classicFiles.includes(file)||stationFiles.includes(file))continue
-  if(file==='ocean.js'||file==='cadillac-upholstery.js') {
+  if(Object.hasOwn(seaModules,file)||file==='cadillac-upholstery.js') {
     // Pages checks committed assets without installing build-time dependencies.
     const source=await readFile(resolve(root,file),'utf8')
     execFileSync(process.execPath,['--input-type=module','--check'],{input:source})
-    const exports=file==='ocean.js'?['mountOcean']:['styles','selectUpholstery','upholsteryProgram']
+    const exports=Object.hasOwn(seaModules,file)?[seaModules[file][0]]:['styles','selectUpholstery','upholsteryProgram']
     if(exports.some(name=>!new RegExp('export\\s*\\{[^}]*\\b'+name+'\\b').test(source))||
       /\bimport\b\s*[(\w{'"]/.test(source))throw Error('Invalid module '+file)
   } else if(file.endsWith('.js'))new Script(await readFile(resolve(root,file),'utf8'),{filename:file});
@@ -44,7 +46,7 @@ console.log(`Validated ${files.filter(x=>x.endsWith('.html')).length} pages, ${r
 // GitHub Pages publishes every file in dist. Keep this explicit, including watch IDs.
 const catalog=JSON.parse(await readFile('src/catalog.json','utf8'));
 const ids=catalog.map(f=>f.id);
-if(ids.length!==73||new Set(ids).size!==73||createHash('sha256').update(JSON.stringify(catalog)).digest('hex')!=='ccf9974b3b3e38bd7f41bb5209cb903da162fb9dfb6fb24e2f685f5b93c80a48')throw Error('Review public catalog changes');
+if(ids.length!==72||new Set(ids).size!==72||createHash('sha256').update(JSON.stringify(catalog)).digest('hex')!=='079e45a1cb54448fa37a3f47c9132b72ce682a89e978aef9c2d6e3d9e3998b11')throw Error('Review public catalog changes');
 const photos=ids.flatMap(id=>['thumbnails/'+id+'.jpg','thumbnails/'+id+'-large.jpg']);
 for(const photo of photos)checkThumbnail(await readFile(resolve(root,photo)));
 // Only the approved ASIT-04 web exports belong in the site.
@@ -65,7 +67,7 @@ if(manifest.start_url!=='/'||manifest.name!=='ASITube'||manifest.icons.length!==
 const allow=new Set([
   ...classicFiles,...stationFiles,...Object.keys(brand),'site.webmanifest','cadillac-upholstery.js','cabin-samples.webp',
   ...photos,
-  ...'boot.js scene.js ocean.js flow.js flow.css featured.json react-license.txt 404.html about.html app.js cinema.css cinema.js CNAME contact.js identity.html index.html legal.html mark.svg player.css player.html player.js privacy.html robots.txt sitemap.xml style.css three-license.txt world.js'.split(' '),
+  ...'boot.js scene.js ocean.js island.js skies.js night.js sound.js flow.js flow.css featured.json react-license.txt 404.html about.html app.js cinema.css cinema.js CNAME contact.js identity.html index.html legal.html mark.svg player.css player.html player.js privacy.html robots.txt sitemap.xml style.css three-license.txt world.js'.split(' '),
   ...'asitube-logo.svg asitube-mark-transparent.png asitube-mark.svg social-card-1200x630.png social-card.svg video-watermark-150.png youtube-avatar-800.png youtube-avatar.svg youtube-banner-2560x1440.png youtube-banner-mobile-preview.png youtube-banner.svg'.split(' ').map(name=>'brand/'+name),
   'station/index.html','cinema/index.html','sea/index.html','cadillac/index.html','@ASITube/flow/index.html',...ids.map(id=>'watch/yt/'+id+'/index.html')
 ]);
@@ -124,6 +126,13 @@ for(const name of stationFiles){
 if(stationTotal>=340000)throw Error('Combined station budget exceeded')
 execFileSync(process.execPath,['--experimental-vm-modules','desktop/check-station.mjs'],{stdio:'inherit'})
 console.log('Lazy station gzip bytes',stationTotal)
+for(const [name,[,limit]] of Object.entries(seaModules)){
+  const buf=await readFile('dist/'+name)
+  checkSource(name,buf.toString())
+  const bytes=gzipSync(buf,{level:9}).length
+  if(bytes>=limit)throw Error('Sea module over budget '+name+' '+bytes)
+  console.log(name,bytes,'gzip bytes, limit',limit)
+}
 const common=['index.html','boot.js','player.js','player.html','player.css']
 for(const path of [['cinema.js','cinema.css'],['scene.js','flow.js','flow.css'],['ocean.js','flow.js','flow.css']]){
   // The browser selects one image according to viewport width. Budget the larger of the two.

@@ -24,7 +24,7 @@ import { startGlow } from './liveGlow'
 import { edgeGradient, sampleThumbnail } from './thumbnailGlow'
 import { lightBeat } from './avatars/subtitles'
 import { defaultHalo, haloRanges, readHalo, type HaloSettings } from './frameGlow'
-import { loadClassic, Ocean, SeaCast, seaGuests, rememberSea, type FriendsState } from './Ocean'
+import { loadClassic, Ocean, SeaCast, seaGuests, rememberSea, rememberFloats, rememberScene, SeaPlace, type Catalogue, type FriendsState, type SeaChoices, type SeaNow, type SeaScene } from './Ocean'
 import './cinema.css'
 
 type Renderer = ReturnType<typeof import('./renderer').start>
@@ -32,6 +32,7 @@ type Renderer = ReturnType<typeof import('./renderer').start>
 export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
   initialVenue: Venue
   filmState: number
+  playbackFailed?: boolean
   pauseFilm: () => void
   onReturnToFlow?: () => void
   consent: boolean
@@ -118,6 +119,23 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
   function updateWeather(id: string) {
     setWeather(id)
     try { sessionStorage.setItem('asi:seaPreset', id) } catch {}
+  }
+  const [floats, setFloats] = useState(rememberFloats)
+  const [catalogue, setCatalogue] = useState<Catalogue>([])
+  function updateFloats(patch: Record<string, string>) {
+    const next = { ...floats, ...patch }
+    setFloats(next)
+    try { sessionStorage.setItem('asi:seaFloats', JSON.stringify(next)) } catch {}
+  }
+  const [seaScene, setSeaScene] = useState<SeaScene>(rememberScene)
+  const [seaNow, setSeaNow] = useState<SeaNow>()
+  const [seaChoices, setSeaChoices] = useState<SeaChoices>()
+  // The sea has the last word: the beach needs the island, and the northern lights need a night.
+  function reportScene(now: SeaNow) {
+    setSeaNow(now)
+    const { place, island, time } = now
+    setSeaScene({ place, island, time })
+    try { sessionStorage.setItem('asi:seaScene', JSON.stringify({ place, island, time })) } catch {}
   }
   const [seaError, setSeaError] = useState(false)
   const [friendState, reportFriends] = useState<FriendsState>('ready')
@@ -707,7 +725,9 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
             still={still} wide={wide} auto={mode==='AUTO'} eco={mode==='AUTO' ? autoEco() : mode==='ECO'}
             fallback={() => { setClassicError(true); setVenue(previousRoom.current) }} />
             : ocean ? <Ocean zoomRef={seaZoom} animals={viewer ? animals : []} watching={filmSelected} gathered={filmSelected && !!props.gathered}
-            calm={calm} raised={seaRaised} center={centerSea}
+            calm={calm} raised={seaRaised} center={centerSea} filmPaused={filmSelected && (props.filmState === 2 || !!props.playbackFailed)}
+            floats={floats} onFloats={updateFloats} onCatalogue={setCatalogue}
+            {...seaScene} onScene={reportScene} onChoices={setSeaChoices}
             onFriends={reportFriends} retry={attempt}
             preset={weather} onPreset={updateWeather} onPresets={setPresets}
             reduced={still} eco={mode === 'AUTO' ? autoEco() : mode === 'ECO'}
@@ -829,6 +849,8 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                 {seaError && <p role="status">Open Sea is unavailable. Try again or choose another venue.</p>}
                 {ocean && (
                   <div className="asi-settings">
+                    {filmSelected && seaNow && seaChoices && <SeaPlace now={seaNow} choices={seaChoices}
+                      change={patch => setSeaScene(scene => ({ ...scene, ...patch }))} />}
                     {filmSelected && presets.length > 0 && <label>Sea conditions
                       <select value={weather} onChange={(e) => updateWeather(e.target.value)}>
                         {presets.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
@@ -900,7 +922,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                     </>
                   )}
                 </div>
-                {ocean ? viewer && <SeaCast animals={animals} change={updateCrew} /> : companions.controls}
+                {ocean ? viewer && <SeaCast animals={animals} change={updateCrew} floats={floats} list={catalogue} pick={updateFloats} /> : companions.controls}
               </>
             ),
             View: <>

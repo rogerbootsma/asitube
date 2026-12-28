@@ -288,6 +288,7 @@ export function Screen({
           initialVenue={initialVenue}
           onVenue={onVenue}
           filmState={consent && !failed ? filmState : -1}
+          playbackFailed={consent && failed}
           consent={consent && !failed}
           pauseFilm={() => clock.current?.pause()}
           onCompactChange={onCompactChange}

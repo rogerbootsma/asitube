@@ -315,7 +315,8 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     camera.aspect=w/safeHeight
     camera.fov=Math.min(108,T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(fov/2))*Math.max(1,1.45/camera.aspect))))
     camera.setViewOffset(w,safeHeight,0,-insetTop,w,h)
-    const dolly=trip>=1 && (view.kind==='back'||view.kind==='sit'&&view.seat<cinemaSeats) && framing.apply(camera,!!player&&playing,elapsed,reduce)
+    const dolly=trip>=1 && (view.kind==='back'||view.kind==='sit'&&view.seat<cinemaSeats) &&
+      framing.apply(camera,!!player&&playing,elapsed,reduce,player && view.kind==='back'?safeHeight:0)
     camera.updateMatrixWorld()
     // ---- light
     // The restaurant looks the other way, so there the Earth is tipped the other way too. It turns over while you

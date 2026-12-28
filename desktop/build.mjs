@@ -5,6 +5,7 @@ import films from '../src/catalog.json' with {type:'json'}
 import {buildClassic} from './build-classic.mjs'
 import {buildStation} from './build-station.mjs'
 import {sha} from './classic-delivery.mjs'
+import {slim} from './sea/open/slim.mjs'
 const stationVersion=await buildStation()
 const classicVersion=await buildClassic()
 const upholstery=await build({entryPoints:['desktop/cinema/upholstery/index.ts'],bundle:true,format:'esm',target:'es2022',minify:true,write:false,metafile:true})
@@ -32,7 +33,7 @@ for(const [file,entry] of [['scene','cinema/renderer.ts'],['flow','entry.tsx']])
   }
 }
 const licenses=await Promise.all(['node_modules/three/LICENSE','desktop/sea/Ultra-Water-LICENSE.txt'].map(file=>readFile(file,'utf8')))
-const sea=await build({tsconfigRaw:{},entryPoints:['desktop/sea/float/main.ts'],format:'esm',target:'es2022',minify:true,bundle:true,write:false,
+const sea=await build({tsconfigRaw:{},plugins:[slim],entryPoints:['desktop/sea/open/main.ts'],format:'esm',target:'es2022',minify:true,bundle:true,write:false,
   metafile:true,footer:{js:'/*'+licenses.join('\n')+'*/'}})
 for(const name of Object.keys(sea.metafile.inputs)){
   if(name!=='desktop/look.ts'&&!/^(desktop\/sea\/|node_modules\/three\/)/.test(name))throw Error(name)
@@ -42,4 +43,34 @@ if(!oceanOutput.exports.includes('mountOcean')||oceanOutput.imports.length)throw
 const moduleBytes=sea.outputFiles[0].contents
 console.log('ocean.js',moduleBytes.length,gzipSync(moduleBytes,{level:9}).length)
 await writeFile('dist/ocean.js',moduleBytes)
+// The island is a second small module that the sea only fetches when it is wanted.
+const mote=(await readFile('desktop/sea/open/grow.ts','utf8')).match(/^\/\*![\s\S]*?\*\//)?.[0]
+if(!mote?.includes('Copyright (c) 2026 3merillon'))throw Error('Missing island license')
+const isle=await build({plugins:[slim],entryPoints:['desktop/sea/open/isle.ts'],format:'esm',target:'es2022',minify:true,bundle:true,write:false,metafile:true,legalComments:'none',banner:{js:mote}})
+for(const name of Object.keys(isle.metafile.inputs))if(!name.startsWith('desktop/sea/open/'))throw Error(name)
+const isleOutput=Object.values(isle.metafile.outputs)[0],isleBytes=isle.outputFiles[0].contents
+if(!isleOutput.exports.includes('island')||isleOutput.imports.length)throw Error('Invalid island module')
+console.log('island.js',isleBytes.length,gzipSync(isleBytes,{level:9}).length)
+await writeFile('dist/island.js',isleBytes)
+// So are the clouds of the Cloud House.
+const high=await build({plugins:[slim],entryPoints:['desktop/sea/open/skies.ts'],format:'esm',target:'es2022',minify:true,bundle:true,write:false,metafile:true,footer:{js:'/*'+await readFile('desktop/sea/open/house/NOTICE.txt','utf8')+'*/'}})
+for(const name of Object.keys(high.metafile.inputs))if(!name.startsWith('desktop/sea/open/'))throw Error(name)
+const highOutput=Object.values(high.metafile.outputs)[0],highBytes=high.outputFiles[0].contents
+if(!highOutput.exports.includes('skies')||highOutput.imports.length)throw Error('Invalid clouds module')
+console.log('skies.js',highBytes.length,gzipSync(highBytes,{level:9}).length)
+await writeFile('dist/skies.js',highBytes)
+// And the night sky: galaxy, stars and moon.
+const dark=await build({plugins:[slim],entryPoints:['desktop/sea/open/night.ts'],format:'esm',target:'es2022',minify:true,bundle:true,write:false,metafile:true,legalComments:'none'})
+for(const name of Object.keys(dark.metafile.inputs))if(!name.startsWith('desktop/sea/open/'))throw Error(name)
+const darkOutput=Object.values(dark.metafile.outputs)[0],darkBytes=dark.outputFiles[0].contents
+if(!darkOutput.exports.includes('night')||darkOutput.imports.length)throw Error('Invalid night module')
+console.log('night.js',darkBytes.length,gzipSync(darkBytes,{level:9}).length)
+await writeFile('dist/night.js',darkBytes)
+// And its sounds, made live.
+const loud=await build({plugins:[slim],entryPoints:['desktop/sea/open/sound.ts'],format:'esm',target:'es2022',minify:true,bundle:true,write:false,metafile:true,legalComments:'none'})
+for(const name of Object.keys(loud.metafile.inputs))if(!name.startsWith('desktop/sea/open/'))throw Error(name)
+const loudOutput=Object.values(loud.metafile.outputs)[0],loudBytes=loud.outputFiles[0].contents
+if(!loudOutput.exports.includes('sound')||loudOutput.imports.length)throw Error('Invalid sound module')
+console.log('sound.js',loudBytes.length,gzipSync(loudBytes,{level:9}).length)
+await writeFile('dist/sound.js',loudBytes)
 await writeFile('dist/featured.json',JSON.stringify({schema_version:'1.0.0',films:films.map(({id,title,channel,theme,creator})=>({video_key:'yt:'+id,studio_slug:channel==='@ASI-Tube'?'asi-tube':channel,channel_title:creator,title,genre:theme}))})+'\n')
