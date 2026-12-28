@@ -12,12 +12,39 @@ import * as W from './water'
 import {viewer} from './clouds'
 import type {Island} from './isle'
 const LIMB=.62/255
-const modelVS=`
+// The same joint pose drives opaque skin, the coat, the reflection and shadows.
+const jointVS=`
+layout(location=5) in float neck;
+uniform vec3 neckAngle,neckOffset;
+mat2 swivel(float a){float s=sin(a),c=cos(a);return mat2(c,s,-s,c);}
+vec3 tiltJoint(vec3 v,vec3 r){
+ v.xy=swivel(r.z)*v.xy;
+ v.yz=swivel(r.x)*v.yz;
+ v.zx=swivel(r.y)*v.zx;
+ return v;
+}
+void pose(inout vec3 p,inout vec3 n,float a){
+ if(neck>0.){
+   vec3 r=neckAngle*neck;
+   r.y+=.64*neckAngle.y*neck*(1.-neck)/(neck+.19)*smoothstep(.35,2.1,abs(neckAngle.y));
+   p=tiltJoint(p,r)+neckOffset*neck;
+   n=tiltJoint(n,r);
+ }
+ if(a!=0.){
+   mat2 arm=swivel(a);vec2 h=vec2(-1.91,.37);
+   p.yz=arm*(p.yz-h)+h;n.yz=arm*n.yz;
+ }
+}`
+function joint(geometry:T.BufferGeometry){
+ const h=geometry.userData.neckJoint as T.Group|undefined
+ return h?{neckAngle:h.rotation,neckOffset:h.position}:{}
+}
+const modelVS=jointVS+`
 layout(location=0) in vec3 position;layout(location=1) in vec3 normal;layout(location=2) in vec2 uv;layout(location=3) in vec3 color;layout(location=4) in vec4 aux;
 uniform mat4 viewProjection,model;uniform float level,flip,limb;
 out vec3 n,wp,rgb;out vec2 st;out vec4 ax;
 void main(){
- float a=aux.x*limb,c=cos(a),s=sin(a);mat3 arm=mat3(1.,0.,0.,0.,c,s,0.,-s,c);vec3 hinge=vec3(0.,-1.91,.37);wp=(model*vec4(arm*(position-hinge)+hinge,1.)).xyz;n=mat3(model)*arm*normal;st=uv;rgb=color;ax=aux;
+ vec3 localPos=position;n=normal;pose(localPos,n,aux.x*limb);wp=(model*vec4(localPos,1.)).xyz;n=mat3(model)*n;st=uv;rgb=color;ax=aux;
  vec3 p=wp;if(flip>.5)p.y=2.*level-p.y;
  gl_Position=viewProjection*vec4(p,1.);
 }`
@@ -54,7 +81,9 @@ void main(){
  float web=smoothstep(.02,.32,-(c1.z+c1.w)*.75-(c2.z+c2.w)*.40);
  vec3 dance=sunL*max(0.,lamp.y)*near_*web*.62;
  if(kind==2){
-   vec3 l=rgb*(ambient(vec3(0.,.7,0.))*.42+sunL*.22*open+fire(V)*.4);o=vec4(l,alpha);return;
+   // Light each guide from its surface normal, including the sunlit shoulders.
+   vec3 l=rgb*(ambient(N)*.95+sunL*max(0.,(dot(N,lamp)+.26)/1.26)*mix(open,1.,.1)+dance+fire(N));
+   o=vec4(l,alpha);return;
  }
  if(kind==1){
    vec4 t=texture(decal,st);vec3 alb=t.rgb*diffuse;
@@ -130,7 +159,7 @@ void main(){
  c=mix(c,(sunL*max(0.,nl*.8+.2)*open+ambient(N)*occ)*.92,cap*.85);
  o=vec4(veil(c,wp,range),flip>.5?1.:range); // distance for the water, coverage in the mirror
 }`
-const shadowVS=`layout(location=0) in vec3 position;layout(location=4) in vec4 aux;uniform float limb;uniform mat4 viewProjection,model;void main(){float a=aux.x*limb,c=cos(a),s=sin(a);vec3 h=vec3(0.,-1.91,.37);gl_Position=viewProjection*model*vec4(mat3(1.,0.,0.,0.,c,s,0.,-s,c)*(position-h)+h,1.);}`
+const shadowVS=jointVS+`layout(location=0) in vec3 position;layout(location=4) in vec4 aux;uniform float limb;uniform mat4 viewProjection,model;void main(){vec3 p=position,n=vec3(0.);pose(p,n,aux.x*limb);gl_Position=viewProjection*model*vec4(p,1.);}`
 type Shape={vao:WebGLVertexArrayObject,count:number,type:number,low?:{vao:WebGLVertexArrayObject,count:number},release:()=>void}
 // Fewer triangles for shadow and mirror image: merge points within a small cell.
 function simplify(g:T.BufferGeometry,cell:number){
@@ -144,7 +173,12 @@ function simplify(g:T.BufferGeometry,cell:number){
  return new Uint32Array(out)
 }
 export type Look={sun:number,mist:number,rain:number,snow:number,glow:number,depth:number,sparkle:number,light:number,ripples:number,whitecaps:number,wind:number,island:number,shore:number,side:number,along:number,galaxy:number,moon:number,seat:number,fire:number,blow?:number[],wr:number,wg:number,wb:number,exposure:number}
-export type Boat={g:T.Group,rider:T.Object3D|null,index:number}
+export type Guest={
+ draw(gl:WebGL2RenderingContext,world:number[],vp:number[]|Float32Array,eye:number[],
+   light:{sun:number[],sky:number[],direct:number[],hearth:number[],pass:number},time:number,yaw:number,pitch:number):void
+ dispose():void
+}
+export type Boat={g:T.Group,rider:T.Object3D|null,index:number,guest?:{model:T.Group,face:T.Group,art:Guest}}
 export function createDraw(eco:boolean){
  const canvas=document.createElement('canvas')
  const context=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'high-performance'})
@@ -190,7 +224,7 @@ export function createDraw(eco:boolean){
    const build=(index?:ArrayBufferView)=>{
      const vao=gl.createVertexArray()!;vaos.push(vao);gl.bindVertexArray(vao)
      return {vao,attach(){
-       ['position','normal','uv','color','aux'].forEach((k,i)=>{
+       ['position','normal','uv','color','aux','neck'].forEach((k,i)=>{
          const a=geo.getAttribute(k);if(!a)return
          gl.bindBuffer(gl.ARRAY_BUFFER,store.get(k)!);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,a.itemSize,gl.FLOAT,false,0,0)
        })
@@ -200,7 +234,7 @@ export function createDraw(eco:boolean){
    }
    const store=new Map<string,WebGLBuffer>()
    gl.bindVertexArray(null)
-   for(const k of ['position','normal','uv','color','aux']){
+   for(const k of ['position','normal','uv','color','aux','neck']){
      const a=geo.getAttribute(k);if(!a)continue
      const b=gl.createBuffer()!;made.push(b);store.set(k,b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a.array as BufferSource,gl.STATIC_DRAW)
    }
@@ -254,7 +288,7 @@ export function createDraw(eco:boolean){
      const mat=mesh.material as T.MeshPhongMaterial,line=mesh instanceof T.LineSegments,s=shape(mesh.geometry)
      if(line&&how==='mirror')continue
      const level=boat.g.position.y-.01,rider=boat.rider,vinyl=!line&&!mat.map
-     const v:Record<string,any>={model:mesh.matrixWorld,level:common.seated?-9:level,limb:common.seated&&mat.map?LIMB:0,diffuse:[mat.color.r,mat.color.g,mat.color.b],kind:line?2:mat.map?1:0,gloss:mat.shininess??0,fuzz:mat.map?1:0,alpha:mat.opacity,flip:+(how==='mirror')}
+     const v:Record<string,any>={...joint(mesh.geometry),model:mesh.matrixWorld,level:common.seated?-9:level,limb:common.seated&&(line||mat.map)?LIMB:0,diffuse:[mat.color.r,mat.color.g,mat.color.b],kind:line?2:mat.map?1:0,gloss:mat.shininess??0,fuzz:mat.map?1:0,alpha:mat.opacity,flip:+(how==='mirror')}
      if(vinyl){v.rider=rider?(rider.name==='frog'?2:1):0;v.riderPose=(rider??boat.g).matrixWorld}
      if(how==='mirror'){mEye.copy(common.realEye);mEye.y=2*level-mEye.y;v.eye=mEye}
      if(mat.map)v.decal=picture(mat.map)
@@ -319,10 +353,33 @@ export function createDraw(eco:boolean){
        boat.g.updateMatrixWorld(true)
        boat.g.traverseVisible(o=>{if(o instanceof T.Mesh)items.push({mesh:o,boat});else if(o instanceof T.LineSegments)lines.push({mesh:o,boat})})
      }
+     // Render the shared cast in this context, under the same sun and fire.
+     // The guest shader expects model and view-projection separately.
+     function guests(vp:T.Matrix4|Float32Array,pass:number){
+       for(const boat of boats){
+         if(!boat.g.visible||!boat.guest)continue
+         const {model,face,art}=boat.guest
+         const world=pass===1?model.matrixWorld.elements.slice():model.matrixWorld.elements
+         if(pass===1){
+           for(const i of [1,5,9,13])world[i]*=-1
+           world[13]+=2*(boat.g.position.y-.01)
+         }
+         try{
+           art.draw(gl,world,vp instanceof T.Matrix4?vp.elements:vp,c.position.toArray(),{
+             sun:L.lamp,sky:L.zenith.map((v,i)=>v*1.35+.44*bounce[i]+shot.flash*.1),
+             direct:direct.map(v=>v*lit),hearth:site?.values.hearth??[0,0,0,0],pass
+           },time,face.rotation.y,face.rotation.x)
+           info.render.calls++
+         }finally{
+           gl.activeTexture(gl.TEXTURE0);gl.bindVertexArray(null)
+         }
+       }
+     }
      // Shadow of the group.
      const shadowOn=lampOn>.03&&L.direct>.05,cast=(viewProjection:any)=>{
        P.shadow.use({viewProjection})
-       for(const {mesh} of items){const q=shape(mesh.geometry),l=q.low??q;P.shadow.use({model:mesh.matrixWorld,limb:site&&(mesh.material as any).map?LIMB:0});gl.bindVertexArray(l.vao);gl.drawElements(gl.TRIANGLES,l.count,l===q?q.type:gl.UNSIGNED_INT,0);info.render.triangles+=l.count/3;info.render.calls++}
+       for(const {mesh} of items){const q=shape(mesh.geometry),l=q.low??q;P.shadow.use({...joint(mesh.geometry),model:mesh.matrixWorld,limb:site&&(mesh.material as any).map?LIMB:0});gl.bindVertexArray(l.vao);gl.drawElements(gl.TRIANGLES,l.count,l===q?q.type:gl.UNSIGNED_INT,0);info.render.triangles+=l.count/3;info.render.calls++}
+       guests(viewProjection,2)
      }
      gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
      if(shadowOn){
@@ -350,7 +407,7 @@ export function createDraw(eco:boolean){
      const common={...lit_,eye:c.position,realEye:c.position,viewProjection:VP,lamp:L.lamp,lampColor:direct,zenith:L.zenith,tint,absorb,bounce,haze:.0024*look.mist**2+.0011*look.rain**2,shadowMap,shadowMatrix:SM,shadowOn:+shadowOn,
        hearth:site?.values.hearth??[0,0,0,0],seated:+!!site,glow:look.glow*L.night,slope:sea.slope,laceMap,time,flash:shot.flash,wet:look.rain,snowed:look.snow,flashDir:shot.dir}
      gl.bindFramebuffer(gl.FRAMEBUFFER,R.mirrorF);gl.viewport(0,0,R.mw,R.mh);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-     if(!site)draw(items,common,'mirror')
+     if(!site){draw(items,common,'mirror');guests(VP,1)}
      g.mips(R.mirror)
      gl.bindFramebuffer(gl.FRAMEBUFFER,R.ms);gl.viewport(0,0,R.w,R.h);gl.clearColor(0,0,0,1000);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
      const clouded={lampRaw:L.color,shadeMap:H?.shade??clouds?.shade??laceMap,shaded:+shaded}
@@ -358,7 +415,7 @@ export function createDraw(eco:boolean){
        isle!.paint({...common,...clouded,...shoal,breeze:sea.windTo.slice(0,2),gust:Math.min(2.4,.2+look.wind/8)},lampOn>.02,R.h*(eco||this.fineness<1?.05:.13)*c.projectionMatrix.elements[5],()=>{gl.bindFramebuffer(gl.FRAMEBUFFER,R!.ms);gl.viewport(0,0,R!.w,R!.h)})
        info.render.calls+=isle!.count.calls;info.render.triangles+=isle!.count.triangles
      }
-     draw(items,common,'full')
+     draw(items,common,'full');guests(VP,0)
      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,R.ms);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,R.sceneF)
      gl.blitFramebuffer(0,0,R.w,R.h,0,0,R.w,R.h,gl.COLOR_BUFFER_BIT,gl.NEAREST)
      gl.bindFramebuffer(gl.FRAMEBUFFER,R.ms);gl.viewport(0,0,R.w,R.h)

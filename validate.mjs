@@ -7,17 +7,17 @@ import {checkThumbnail} from './thumbnails.mjs';
 import {Script} from 'node:vm';
 import {execFileSync} from 'node:child_process';
 const stationFiles=['station-core.js','station.js','station-guests.js']
-// The sea and the four parts it fetches later: what each exports, and its limit in gzip bytes.
-const seaModules={'ocean.js':['mountOcean',150000],'island.js':['island',60000],'skies.js':['skies',90000],'night.js':['night',20000],'sound.js':['sound',8000]}
+// Standalone lazy modules, required exports and limits in gzip bytes.
+const sceneModules={'seat-animals.js':['makeAnimal',17000],'ocean.js':['mountOcean',150000],'island.js':['island',60000],'skies.js':['skies',90000],'night.js':['night',20000],'sound.js':['sound',8000]}
 const root=resolve('dist');let refs=0;
 const files=await readdir(root,{recursive:true});
 for(const file of files){
   if(classicFiles.includes(file)||stationFiles.includes(file))continue
-  if(Object.hasOwn(seaModules,file)||file==='cadillac-upholstery.js') {
+  if(Object.hasOwn(sceneModules,file)||file==='cadillac-upholstery.js') {
     // Pages checks committed assets without installing build-time dependencies.
     const source=await readFile(resolve(root,file),'utf8')
     execFileSync(process.execPath,['--input-type=module','--check'],{input:source})
-    const exports=Object.hasOwn(seaModules,file)?[seaModules[file][0]]:['styles','selectUpholstery','upholsteryProgram']
+    const exports=Object.hasOwn(sceneModules,file)?[sceneModules[file][0]]:['styles','selectUpholstery','upholsteryProgram']
     if(exports.some(name=>!new RegExp('export\\s*\\{[^}]*\\b'+name+'\\b').test(source))||
       /\bimport\b\s*[(\w{'"]/.test(source))throw Error('Invalid module '+file)
   } else if(file.endsWith('.js'))new Script(await readFile(resolve(root,file),'utf8'),{filename:file});
@@ -65,7 +65,7 @@ for(const [name,sha] of Object.entries(brand)){
 const manifest=JSON.parse(await readFile(resolve(root,'site.webmanifest'),'utf8'));
 if(manifest.start_url!=='/'||manifest.name!=='ASITube'||manifest.icons.length!==2||[192,512].some(n=>!manifest.icons.some(i=>i.src==='/art/asitube/icon-'+n+'.png'&&i.sizes===n+'x'+n&&i.type==='image/png')))throw Error('Check ASITube app icons');
 const allow=new Set([
-  ...classicFiles,...stationFiles,...Object.keys(brand),'site.webmanifest','cadillac-upholstery.js','cabin-samples.webp',
+  ...classicFiles,...stationFiles,...Object.keys(brand),'site.webmanifest','cadillac-upholstery.js','seat-animals.js','cabin-samples.webp',
   ...photos,
   ...'boot.js scene.js ocean.js island.js skies.js night.js sound.js flow.js flow.css featured.json react-license.txt 404.html about.html app.js cinema.css cinema.js CNAME contact.js identity.html index.html legal.html mark.svg player.css player.html player.js privacy.html robots.txt sitemap.xml style.css three-license.txt world.js'.split(' '),
   ...'asitube-logo.svg asitube-mark-transparent.png asitube-mark.svg social-card-1200x630.png social-card.svg video-watermark-150.png youtube-avatar-800.png youtube-avatar.svg youtube-banner-2560x1440.png youtube-banner-mobile-preview.png youtube-banner.svg'.split(' ').map(name=>'brand/'+name),
@@ -126,11 +126,11 @@ for(const name of stationFiles){
 if(stationTotal>=340000)throw Error('Combined station budget exceeded')
 execFileSync(process.execPath,['--experimental-vm-modules','desktop/check-station.mjs'],{stdio:'inherit'})
 console.log('Lazy station gzip bytes',stationTotal)
-for(const [name,[,limit]] of Object.entries(seaModules)){
+for(const [name,[,limit]] of Object.entries(sceneModules)){
   const buf=await readFile('dist/'+name)
   checkSource(name,buf.toString())
   const bytes=gzipSync(buf,{level:9}).length
-  if(bytes>=limit)throw Error('Sea module over budget '+name+' '+bytes)
+  if(bytes>=limit)throw Error('Scene module over budget '+name+' '+bytes)
   console.log(name,bytes,'gzip bytes, limit',limit)
 }
 const common=['index.html','boot.js','player.js','player.html','player.css']

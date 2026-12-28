@@ -1,4 +1,6 @@
-export { cabinCast } from './cabinCast'
+export { cabinCast, seaCast } from './cabinCast'
+import { animals, arrange, type Plan } from './sharedSeats'
+import { lightGLSL } from '../classic/light'
 import { writeRig, poseWriter } from './pose'
 import * as THREE from 'three'
 import type { ClassicCinema } from '../classic/cinema'
@@ -21,7 +23,7 @@ import { POSE, RIG, shadowMaterial, skinMaterial } from './skin'
 // ---------------------------------------------------------------------------
 export type Level = 0 | 1 | 2 // finest, finer, light
 type Group = { mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.RawShaderMaterial>; crew: THREE.Vector4[]; count: number; shape: Shape }
-type Options = { load?: AssetLoader; autoQuality?: boolean; url?: string; base?: ArrayBuffer; lite?: boolean; hold?: Level; arms?: boolean }
+type Options = { onGuestError?:()=>void; load?: AssetLoader; autoQuality?: boolean; url?: string; base?: ArrayBuffer; lite?: boolean; hold?: Level; arms?: boolean }
 const lightNames = ['volR', 'volG', 'volB', 'volN', 'film', 'lampTone', 'curtainTone', 'globes', 'ceilingLamps', 'stairs', 'filmGain', 'filmWide', 'shine', 'hall', 'doors']
 const get = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return r.arrayBuffer() }
 
@@ -217,6 +219,23 @@ export async function createAudience(cinema: ClassicCinema, options: Options = {
   }
   const budget = crowdBudget()
   let limit = lite ? 24 : 60
+  const friends = animals({root,uniforms:light,lighting:lightGLSL}, id => {
+    const {x,y,z}=places[id]
+    return {id,x,y:y+.432,z:z-.35,turn:0}
+  }, ()=>cinema.velvet(1), ()=>options.onGuestError?.())
+  let original:number[] | undefined, current:Plan | undefined
+  function seating(plan:Plan) {
+    original ??= house.map(s => s?.who ?? -1)
+    current=plan
+    const next=arrange(plan, places.map(p=>p.id), cast.map(m=>'produce:'+m.code), original, order, limit)
+    next.forEach((who,i)=>{
+      if(who<0)house[i]=null
+      else if(house[i]?.who!==who)invite(i,who)
+    })
+    meet()
+    friends.sync(plan)
+    cinema.velvet(1)
+  }
   function frame() {
     if (!material || !root.visible) return
     const start = performance.now(), t = start / 1000, dt = stepBy >= 0 ? stepBy : Math.min(0.1, last ? t - last : 0); last = t; clock += dt
@@ -225,10 +244,11 @@ export async function createAudience(cinema: ClassicCinema, options: Options = {
       if (cap < limit) {
         limit = cap
         // Keep the remaining cast, poses, snacks and neighbour relationships.
-        for (const id of order.slice(cap)) house[id] = null
-        meet()
+        if(current)seating(current)
+        else {for (const id of order.slice(cap)) house[id] = null; meet()}
       }
     } else budget.reset()
+    friends.update(settings.lively?dt:0,cinema.sitting)
     if (settings.lively) watchFilm(clock)
     const a = camera.position; you.x = a.x; you.y = a.y; you.z = a.z
     const glow = Math.min(1, 0.32 * Math.min(1, light.globes.value / 28) + bright * Math.min(1.3, light.filmGain.value * light.shine.value * 0.5))
@@ -331,7 +351,7 @@ export async function createAudience(cinema: ClassicCinema, options: Options = {
   let unbind: (() => void) | undefined
   function dispose() {
     if (disposed) return
-    disposed = true; unbind?.(); root.removeFromParent()
+    disposed = true; unbind?.(); friends.dispose(); root.removeFromParent()
     for (const id of timers) clearTimeout(id)
     timers.clear(); store.clear(); slots.length = 0
     for (const g of groups.values()) { g.mesh.geometry.dispose(); g.mesh.material.dispose(); g.shape.moves.dispose() }
@@ -341,11 +361,11 @@ export async function createAudience(cinema: ClassicCinema, options: Options = {
     freeImages(); poseMap.dispose(); rigMap.dispose(); eye.dispose(); peek.geometry.dispose(); peek.material.dispose()
   }
   try {
-    unbind = cinema.bindGuests({ draw: frame, active: () => root.visible && settings.lively && house.some(Boolean), reset, dispose })
+    unbind = cinema.bindGuests({ draw: frame, active: () => root.visible && settings.lively && (!!friends.count || house.some(Boolean)), reset, dispose })
   } catch (e) { dispose(); throw e }
   const isReady = join(cinema.scene).catch(e => { dispose(); throw e })
   return {
-    get limit() { return limit },
+    seating, get limit() { return limit },
     cast, house: house as readonly (Readonly<Seated> | null)[], stats, settings, uniforms: own, emotions, fill, cue, root,
     invite(seat: number, who: number) { invite(seat, who); meet() },
     leave(seat: number) { house[seat] = null; meet() },

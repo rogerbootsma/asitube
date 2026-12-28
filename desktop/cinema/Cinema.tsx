@@ -24,7 +24,8 @@ import { startGlow } from './liveGlow'
 import { edgeGradient, sampleThumbnail } from './thumbnailGlow'
 import { lightBeat } from './avatars/subtitles'
 import { defaultHalo, haloRanges, readHalo, type HaloSettings } from './frameGlow'
-import { loadClassic, Ocean, SeaCast, seaGuests, rememberSea, rememberFloats, rememberScene, SeaPlace, type Catalogue, type FriendsState, type SeaChoices, type SeaNow, type SeaScene } from './Ocean'
+import {read,save,seatNames} from './Seats'
+import { loadClassic, Ocean, SeaCast, seaGuests, validCrew, rememberSea, rememberFloats, rememberScene, SeaPlace, type Catalogue, type FriendsState, type SeaChoices, type SeaNow, type SeaScene } from './Ocean'
 import './cinema.css'
 
 type Renderer = ReturnType<typeof import('./renderer').start>
@@ -150,8 +151,8 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
   const [crew, setCrew] = useState<string[] | null>(() => {
     try {
       const ids = JSON.parse(sessionStorage.getItem('asi:floatFriends') ?? 'null')
-      if (Array.isArray(ids) && ids.every(id => typeof id === 'string' && ['dog','monkey','tiger','gorilla','frog'].includes(id)))
-        return Array.from(new Set<string>(ids))
+      if (validCrew(ids))
+        return ids
     } catch { /* Start with the current cabin companions. */ }
     return null
   })
@@ -160,7 +161,13 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
     try { sessionStorage.setItem('asi:floatFriends', JSON.stringify(ids)) } catch {}
   }
   const view = useView(privateRide, privateRide && connected && venue === 'desert')
-  const [ride, setRide] = useState(initialRide)
+  const [ride,setRide]=useState(()=>{
+    const {seat,guests}=read('cadillac',initialRide,v=>Number.isInteger(v.seat)&&v.seat>=0&&v.seat<=4
+      &&Array.isArray(v.guests)&&v.guests.length===3&&v.guests.every(id=>id===''||typeof id==='string'&&id!=='frog'&&id!=='robot'&&Object.hasOwn(seatNames,id))
+      &&new Set(v.guests.filter(Boolean)).size===v.guests.filter(Boolean).length)
+    return {...initialRide,seat,guests}
+  })
+  useEffect(()=>save('cadillac',{seat:ride.seat,guests:ride.guests}),[ride.seat,ride.guests])
   const change = (patch: Partial<typeof ride>) => setRide(prev => ({ ...prev, ...patch }))
   const driving = privateRide && ride.seat === 1
   const raised = ocean ? seaRaised : desert && view.raised && !!props.gathered && !view.compact
@@ -769,7 +776,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
             run: centerView,
           }}
           onVenueOpen={classic || station ? undefined : prepareClassic}
-          driverLabel={station ? 'Creatures' : classic ? 'Audience' : ocean ? 'Friends' : 'Driver'}
+          driverLabel="Seats"
           extra={
             <>
               <button
@@ -882,6 +889,10 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
             ),
             Driver: station ? orbit.crew : classic ? controls.audience : (
               <>
+                {ocean ? <SeaCast animals={animals} change={ids=>{setViewer(true);updateCrew(ids)}} floats={floats} list={catalogue} pick={updateFloats} beach={seaNow?.place==='beach'}/> :
+                  desert && !failed && <SeatMenu ride={ride} change={change} center={view.center}
+                    actor={companions.actor} viewer={viewer} robot={passenger} loaded={companions.loaded}
+                    enable={()=>setViewer(true)} setRobot={on=>{seat(on);say('')}} />}
                 <div className="asi-controls">
                   {dashboard && hiddenBar && (
                     <button type="button" data-dismiss onClick={() => hideBar(false)}>Show reaction bar</button>
@@ -922,7 +933,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                     </>
                   )}
                 </div>
-                {ocean ? viewer && <SeaCast animals={animals} change={updateCrew} floats={floats} list={catalogue} pick={updateFloats} /> : companions.controls}
+                {!ocean && companions.controls}
               </>
             ),
             View: <>
@@ -962,10 +973,15 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                         onChange={e=>view.focus(+e.target.value)} />
                     </label>
                   </div>
-                  <SeatMenu ride={ride} change={change} center={view.center} reverse={view.reverse}
-                    raised={view.raised} frontScreen={view.frontScreen}
-                    actor={companions.actor} viewer={viewer} robot={passenger} loaded={companions.loaded}
-                    clearRobot={() => { seat(false); say('') }} />
+                  <div className="asi-seats">
+                    <label>Film view
+                      <select aria-label="Film view" value={view.raised?'raised':'standard'} onChange={e=>view.frontScreen(e.target.value==='raised')}>
+                        <option value="standard">Standard</option><option value="raised">Large · look higher</option>
+                      </select>
+                    </label>
+                    <button type="button" data-dismiss onClick={view.reverse}>Look back</button>
+                    <button type="button" data-dismiss onClick={view.center}>Face forward</button>
+                  </div>
                 </>}
                 {dashboard && (
                   <div className="frameSettings">

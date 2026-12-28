@@ -2,6 +2,9 @@ import { useEffect, useRef } from 'react'
 import { resource } from './ride'
 import { projectPlayer } from './playerView'
 import { names } from './avatars/dialogue'
+import {SeatsPanel,places,seatNames} from './Seats'
+import { isProduce, produce } from './produce'
+import { loadClassicAsset, loadClassicGuests } from './classicAssets'
 
 const version = document.currentScript instanceof HTMLScriptElement ? new URL(document.currentScript.src).search : ''
 type Classic = typeof import('./renderer')
@@ -17,8 +20,12 @@ export function loadClassic() {
 }
 
 const cast = { ...names, frog: 'Tree frog' }
+export function validCrew(ids: unknown): ids is string[] {
+  return Array.isArray(ids) && ids.every(id => typeof id === 'string' && (!id || Object.hasOwn(cast,id) || isProduce(id)))
+    && ids.filter(id=>id!=='frog').length<=4 && new Set(ids.filter(Boolean)).size===ids.filter(Boolean).length
+}
 export function seaGuests(actor: string, guests: string[], frog: boolean) {
-  const group = new Set([actor, ...guests].filter(name => Object.hasOwn(names, name)))
+  const group = new Set([actor, ...guests].filter(name => Object.hasOwn(names, name) || isProduce(name)))
   if (!group.size) group.add('tiger')
   if (group.size === 1 && !frog) group.add(group.has('dog') ? 'tiger' : 'dog')
   if (frog) group.add('frog')
@@ -31,14 +38,14 @@ export function rememberFloats(): Record<string, string> {
   try {
     const saved = JSON.parse(sessionStorage.getItem('asi:seaFloats') ?? '{}')
     return Object.fromEntries(Object.entries({ ...firstFloats, ...saved })
-      .filter(([who, id]) => Object.hasOwn(firstFloats, who) && typeof id === 'string')) as Record<string, string>
+      .filter(([who, id]) => (Object.hasOwn(firstFloats, who) || isProduce(who)) && typeof id === 'string')) as Record<string, string>
   } catch { return firstFloats }
 }
 
 // One list per rider, so floats can also be changed while a film is playing.
 function FloatChoice({ who, name, floats, list, pick }: { who: string, name: string, floats: Record<string, string>, list: Catalogue, pick: (floats: Record<string, string>) => void }) {
   if (!list.length) return null
-  const choice = floats[who] ?? firstFloats[who]
+  const choice = floats[who] ?? firstFloats[who] ?? 'ring'
   return <label className="floatChoice">{who === 'you' ? 'Your float' : 'Float'}
     <select aria-label={who === 'you' ? 'Your float' : 'Float for ' + name}
       value={choice.includes(':') ? choice : choice + ':0'} onChange={e => pick({ [who]: e.target.value })}>
@@ -86,25 +93,20 @@ export function SeaPlace({ now, choices, change }: { now: SeaNow, choices: SeaCh
   </>
 }
 
-export function SeaCast({ animals, change, floats, list, pick }: { animals: string[], change: (animals: string[]) => void, floats: Record<string, string>, list: Catalogue, pick: (floats: Record<string, string>) => void }) {
-  return <div className="asi-controls">
-    <div className="floatFriends" role="group" aria-label="Float companions">
-      <FloatChoice who="you" name="you" floats={floats} list={list} pick={pick} />
-      {Object.entries(cast).map(([id, name]) => {
-        const active = animals.includes(id)
-        return <div key={id}><button type="button" aria-pressed={active}
-          onClick={() => change(active ? animals.filter(a => a !== id) : [...animals, id])}>
-          {name}
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d={active ? 'M5 12l5 5L20 6' : 'M5 12h14M12 5v14'} />
-          </svg>
-        </button>
-        {active && id !== 'frog' && <FloatChoice who={id} name={name} floats={floats} list={list} pick={pick} />}
-        </div>
-      })}
-    </div>
-  </div>
+export function SeaCast({ animals, change, floats, list, pick, beach }: { animals: string[], change: (animals: string[]) => void, floats: Record<string, string>, list: Catalogue, pick: (floats: Record<string, string>) => void, beach:boolean }) {
+  const riders=animals.filter(id=>id!=='frog')
+  const frog=animals.includes('frog')
+  const seats=places(['Front left','Front right','Far left','Far right'],1)
+  return <SeatsPanel venue="Open Sea" yours={0} views={places([beach?'Center chair':'Center float'])} guests={seats}
+    seats={Object.fromEntries(seats.map(({id})=>[id,riders[id-1]||'']))}
+    change={next=>{
+      const crew=seats.map(({id})=>next[id])
+      change(frog?[...crew,'frog']:crew)
+    }}
+    extras={(_,id)=>!beach&&id&&<FloatChoice who={id} name={seatNames[id]} floats={floats} list={list} pick={pick}/>}>
+    {!beach&&<FloatChoice who="you" name="you" floats={floats} list={list} pick={pick}/>}
+    <button type="button" aria-pressed={frog} onClick={()=>change(frog?riders:[...riders,'frog'])}>Tree frog</button>
+  </SeatsPanel>
 }
 
 export type FriendsState = 'loading' | 'ready' | 'missing'
@@ -188,6 +190,9 @@ export function Ocean(props: Props) {
       if (!Object.hasOwn(cast, name)) return Promise.reject(Error('Unknown cast'))
       return initial.get(name) ?? resource(name)
     }
+    // Start the shared character module only when a fruit or vegetable is selected.
+    const extra = async () => (await loadClassicGuests()).seaCast(loadClassicAsset)
+    let troupe: ReturnType<typeof extra> | undefined
     import(file).then(({ mountOcean }) => {
       if (closed) return
       previous = read()
@@ -222,6 +227,13 @@ export function Ocean(props: Props) {
         onPreset: (id: string) => { if (!closed) latest.current.onPreset(id) },
         onFriends: (state: FriendsState) => { if (!closed) latest.current.onFriends(state) },
         resource: loadFriend,
+        produce,
+        async character(id: string) {
+          if (!isProduce(id)) throw Error('Unknown companion')
+          const cast = await (troupe ??= extra().catch(e => { troupe = undefined; throw e }))
+          if (closed) throw Error('Sea closed')
+          return cast.pick(id)
+        },
       }) as Sea
       initial.clear()
       props.zoomRef.current = k => sea?.zoomBy(k)
@@ -235,6 +247,7 @@ export function Ocean(props: Props) {
       sea?.canvas.removeEventListener('webglcontextlost', fail)
       props.zoomRef.current = () => {}
       sea?.dispose()
+      void troupe?.then(t => t.dispose(), () => {})
     }
   }, [])
   return <div className="oceanHost" ref={host} />

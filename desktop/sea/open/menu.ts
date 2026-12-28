@@ -1,5 +1,5 @@
 import type {Options} from './main'
-type Hooks={set:(o:Options)=>void,adjust:(k:string,v:number)=>void,picture:(id:string,color:number)=>string,riders:()=>string[],choice:(who:string)=>[string,number],color:(id:string)=>{name:string,color:string,accent:string}[]}
+type Hooks={set:(o:Options)=>void,adjust:(k:string,v:number)=>void,picture:(id:string,color:number)=>string,riders:()=>string[],name:(id:string)=>string,choice:(who:string)=>[string,number],color:(id:string)=>{name:string,color:string,accent:string}[]}
 const label:Record<string,string>={you:'You',tiger:'Tiger',dog:'Dog',monkey:'Monkey',gorilla:'Gorilla'}
 export type Lists={places:[string,string][],times:[string,string][],weathers:[string,string][]}
 export function controls(host:HTMLElement,{places,times,weathers}:Lists,floats:[string,string][],hooks:Hooks,skies=false){
@@ -116,7 +116,7 @@ export function controls(host:HTMLElement,{places,times,weathers}:Lists,floats:[
  let queue=0
  function stock(){
    const crew=['you',...hooks.riders()];if(!crew.includes(who))who='you'
-   people.replaceChildren(...crew.map(p=>{const b=document.createElement('button');b.textContent=label[p]??p;b.setAttribute('aria-pressed',String(p===who));b.onclick=()=>{who=p;stock()};return b}))
+   people.replaceChildren(...crew.map(p=>{const b=document.createElement('button');b.textContent=label[p]??hooks.name(p);b.setAttribute('aria-pressed',String(p===who));b.onclick=()=>{who=p;stock()};return b}))
    const [id,color]=hooks.choice(who)
    for(const c of cards)c.b.setAttribute('aria-pressed',String(c.id===id))
    dyes.replaceChildren(...hooks.color(id).map((c,k)=>{const b=document.createElement('button'),i=document.createElement('i');i.style.background='linear-gradient(135deg,'+c.color+' 55%,'+c.accent+' 55%)';b.append(i,c.name);b.setAttribute('aria-pressed',String(k===color));b.onclick=()=>{set({floats:{[who]:id+':'+k}});stock()};return b}))

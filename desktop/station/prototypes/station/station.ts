@@ -7,6 +7,7 @@ import {along,tourTime,walkTime} from './tour'
 import {windowFlow} from './windowFlow'
 import {FilmView} from './filmView'
 import {Painter} from './painter'
+import type {Plan} from '../../../classic/prototypes/audience/sharedSeats'
 import type {Guests} from './guests'
 import {modelKit,fetchModel} from './model'
 import {cinemaSeats,front,places,screen,seats as initialSeats,zoneAt} from './plan'
@@ -55,7 +56,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     player(el:HTMLElement|null){api?.player(el)},
     playing(on:boolean){if(playing!==on){playing=on;api?.playback()}},
     calm(on:boolean){reduce=on;api?.calm(on)},
-    creatures(on:boolean){return api?.invite(on)},
+    creatures(on:boolean,plan?:Plan){return api?.invite(on,plan)},
     moment(id:string){api?.goTo(id)},
     sit(id:number){api?.go('sit',id)},
     go(kind:View,id?:number|string,quick=false){api?.go(kind,id,quick)},
@@ -99,9 +100,11 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
 
 
   let guests:Guests|null=null,wanted=false,coming=false
-  async function invite(on:boolean){
+  let seating:Plan|undefined
+  async function invite(on:boolean,plan?:Plan){
+    seating=plan
     wanted=on
-    if(guests){if(on)guests.retry();guests.show(on);jumped=true;looked='';model.refresh();redraw();return}
+    if(guests){if(on)guests.retry();if(plan)guests.seating(plan);guests.show(on);jumped=true;looked='';model.refresh();redraw();return}
     if(!on||coming||disposed)return
     coming=true
     let g:Guests|undefined
@@ -116,7 +119,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
       g.show(false)
       await painter.prepare(renderer,g.sample(),camera)
       check()
-      scene.add(g.root);guests=g;g.show(wanted);jumped=true;looked='';redraw()
+      scene.add(g.root);guests=g;if(seating)g.seating(seating);g.show(wanted);jumped=true;looked='';redraw()
     }catch(error){g?.dispose();if(g)release(g.root);throw error}
     finally{coming=false}
   }

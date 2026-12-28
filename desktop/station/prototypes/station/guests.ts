@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {animals,arrange,type Plan} from '../../../classic/prototypes/audience/sharedSeats'
 import {file} from '../files'
 import {lightGLSL} from '../classic/light'
 import {Guest,emotions,type Emotion} from '../audience/acting'
@@ -252,9 +253,34 @@ void main(){vec3 V=normalize(cameraPosition-world),N=normalize(shape);if(dot(N,V
   // ---- finer models and sharp skins arrive when you come close (as in audience.ts)
   let closed=false,notify=()=>{}
   let mid:'no'|'busy'|'yes'='no',failed=0
+  const original=house.map(s=>s?.who??-1)
+  const friends=animals({root,shade:shadeScene,uniforms:own,lighting:light},id=>{
+    const seat=seats[id], p=spots[PLACES.findIndex(s=>s.seat===id)]
+    return {id,x:seat.at.x,y:seat.at.y,z:seat.at.z,turn:p.turn}
+  },redraw,()=>notify())
+  function seating(plan:Plan){
+    const next=arrange(plan,PLACES.map(p=>p.seat),cast.map(m=>'produce:'+m.code),original,PLACES.map((_,i)=>i),N)
+    const points=station.guestAt.value as T.Vector4[]
+    for(const l of lone.values())l.mesh.visible=false
+    next.forEach((who,i)=>{
+      const old=house[i]
+      if(old&&old.who!==who){placeOf.delete(old.guest);house[i]=null}
+      if(who>=0){
+        if(!house[i])invite(i,who)
+        else shadowOf(who,i)
+      }else{
+        const {seat,at}=PLACES[i]
+        if(plan.seats[seat])points[i].set(at.x,at.y+.29,at.z,.22)
+        else points[i].set(0,-100,0,.01)
+      }
+    })
+    meet()
+    friends.sync(plan)
+    redraw()
+  }
   async function fetchMid(){
     if(closed||mid!=='no'||failed)return;mid='busy'
-    try{const p=openPack(await get(url+'mid.bin'));for(let i=0;i<cast.length;i++)if(!closed&&house.some(s=>s?.who===i)){add(i,1,await openShape(p.read(cast[i].code+'-mid'),cast[i].levels[1],script.steps[1],morphs));await new Promise(r=>setTimeout(r))}mid='yes';redraw()}catch{mid='no';failed++;if(!closed)notify()}
+    try{const p=openPack(await get(url+'mid.bin'));for(let i=0;i<cast.length;i++)if(!closed&&!groups.has(i+'/1')){add(i,1,await openShape(p.read(cast[i].code+'-mid'),cast[i].levels[1],script.steps[1],morphs));await new Promise(r=>setTimeout(r))}mid='yes';redraw()}catch{mid='no';failed++;if(!closed)notify()}
   }
   const slots:{who:number;used:number;ready:boolean}[]=[],asked=new Map<number,'busy'|'yes'|'no'>(),store=new Map<number,ReturnType<typeof openPack>>()
   async function fetchDetail(who:number){
@@ -337,6 +363,7 @@ void main(){vec3 V=normalize(cameraPosition-world),N=normalize(shape);if(dot(N,V
   let busy=false
   // dt: seconds since the last picture, 0 for the same moment again. sitting: the seat you are in.
   function update(dt:number,camera:T.PerspectiveCamera,pixels:number,sitting:number){
+    friends.update(settings.lively?dt:0,sitting)
     clock+=dt;watchFilm();const eye=camera.position,on=own.filmOn.value>.5,day=Math.min(1,.10+.35*(own.earthTone.value as T.Color).g+.10*(own.sunTone.value as T.Color).g+.12*(own.globes.value as number)),glow=on?Math.min(1,day*.5+bright*.8):day
     if(flash&&settings.lively){flash=false;for(const s of house)if(s&&!s.guest.busy&&chance()<.12)s.guest.feel(s.guest.temper.brave<.3?'gasp':'wow',.7,chance()*.5)}
     if(settings.auto&&settings.lively&&dt>0)direct(dt)
@@ -383,16 +410,16 @@ void main(){vec3 V=normalize(cameraPosition-world),N=normalize(shape);if(dot(N,V
     onFailure(callback:()=>void){notify=callback},
     retry(){failed=0;for(const [id,status] of asked)if(status==='no')asked.delete(id)},
     dispose(){
-      closed=true;notify=()=>{};store.clear()
+      friends.dispose();closed=true;notify=()=>{};store.clear()
       for(const layer of [skins,forms,grain,armSkins,sharpSkins,sharpForms])layer?.free()
       grid.dispose();shade.dispose();small.dispose()
       peek.geometry.dispose();peek.material.dispose();page.geometry.dispose();page.material.dispose()
     },
-    root,house:house as readonly (Readonly<Seated>|null)[],settings,emotions,cast,places:PLACES,cue,show,update,run,
+    seating,root,house:house as readonly (Readonly<Seated>|null)[],settings,emotions,cast,places:PLACES,cue,show,update,run,
     get on(){return stood},get busy(){return busy&&stood},get loading(){return mid==='busy'||[...asked.values()].includes('busy')||slots.some(s=>!s.ready)},
     // For the painter: prepare the shaders in the background.
     sample(){const s=new T.Scene();s.add(groups.get('0/2')!.mesh.clone(),stands.mesh.clone(),...props.root.children.map(m=>m.clone()));s.add(page.clone(),...shadeScene.children.slice(0,6).map(m=>m.clone()));for(const c of s.children)c.visible=true;return s},
-    taken:(seat:number)=>{const i=PLACES.findIndex(p=>p.seat===seat);return i>=0&&!!house[i]},
+    taken:(seat:number)=>{const i=PLACES.findIndex(p=>p.seat===seat);return i>=0&&(!!house[i]||friends.has(seat))},
     poke(seat:number){const s=house[PLACES.findIndex(p=>p.seat===seat)];if(!s)return;s.guest.feel('poke');s.guest.watched=1},
     tell(seat:number,id:Emotion,k=1){house[PLACES.findIndex(p=>p.seat===seat)]?.guest.feel(id,k)},
     act(id:Act,seat=-1){house.forEach((s,i)=>{if(s&&(seat<0||PLACES[i].seat===seat))s.limbs.start(id,null)})},

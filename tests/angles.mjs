@@ -75,8 +75,9 @@ try {
       await car.press('Home')
       await check(0,true)
       await page.mouse.move(10,height-10)
-      await button('View').click()
+      await button('Seats').click()
       await page.getByLabel('Your seat',{exact:true}).selectOption(sign===-1?'2':'1')
+      await button('View').click()
       await page.getByLabel('Film view',{exact:true}).selectOption('raised')
       await button('View').click()
       await button('Close menu').waitFor({state:'hidden'})
@@ -90,6 +91,7 @@ try {
       }
       await car.press('Home')
       await page.mouse.move(10,height-10)
+      await button('View').click()
       await button('View').click()
       await page.getByLabel('Film view',{exact:true}).selectOption('standard')
       await button('View').click()

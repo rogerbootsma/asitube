@@ -53,54 +53,6 @@ body:has(.river) {
 .asi-cinema[data-venue=ocean] {
   --beam: #baffdb;
 }
-.asi-cinema[data-venue=ocean] .asi-panel .floatFriends {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
-}
-.asi-cinema[data-venue=ocean] .asi-panel .floatFriends button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  text-align: left;
-  text-transform: none;
-  gap: 8px;
-  min-height: 42px;
-  line-height: 1.25;
-  padding: 8px 12px;
-}
-.asi-cinema[data-venue=ocean] .asi-panel button[aria-pressed=true] {
-  background: #193b36;
-  border-color: #9af9cb91;
-  color: #baffdb;
-}
-.asi-cinema[data-venue=ocean] .asi-panel .floatFriends > div > button { width: 100%; }
-.asi-cinema[data-venue=ocean] .asi-panel .floatChoice {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 6px 2px 8px;
-  font-size: 13px;
-  text-transform: none;
-  letter-spacing: 0;
-}
-.asi-cinema[data-venue=ocean] .asi-panel .floatChoice select {
-  flex: 1;
-  min-width: 0;
-  min-height: 36px;
-  padding: 6px 10px;
-  border-radius: 12px;
-  border: 1px solid #ffffff3d;
-  color: #f2f7ff;
-  background: #101b28;
-  font: inherit;
-}
-.asi-cinema[data-venue=ocean] .asi-panel .floatChoice optgroup { color: #baffdb; background: #101b28; }
-.asi-cinema[data-venue=ocean] .asi-panel .floatChoice option { color: #f2f7ff; }
-.asi-cinema[data-venue=ocean] .asi-panel .floatFriends svg {
-  width: 17px;
-  height: 17px;
-}
 .asi-cinema[data-venue=ocean] .asi-panel button:focus-visible {
   outline: 2px solid #baffdb;
 }
@@ -248,7 +200,7 @@ body:has(.river) {
 #root .watch[data-room] .asi-panel {
   bottom: max(80px, 10dvh);
 }
-#root .watch[data-room='browse'] .asi-panel[aria-label='View']:not([hidden]),
+#root .watch[data-room='browse'] .asi-panel:is([aria-label='View'],[aria-label='Seats']):not([hidden]),
 #root .watch[data-room='drive-in']:has(.cta) .asi-panel {
   max-height: calc(100dvh - var(--controls) - max(80px, 10dvh) - 8px);
 }
@@ -1105,3 +1057,66 @@ body:has(.watch:not([data-room="browse"]),[aria-label="Film preview"],dialog[ope
   &::after{content:"";display:block;height:8192px}
   & iframe{position:sticky;top:0}
 }
+
+/* A common seating panel in every 3D venue. */
+.asi-cinema .asi-panel .castSeats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  text-align: left;
+  font-size: 13px;
+  color: #f3f6ff;
+}
+.asi-cinema .asi-panel .castSeats label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  font-size: 12px;
+  letter-spacing: .01em;
+  color: #ccd7e8;
+}
+.asi-cinema .asi-panel .castSeats :is(select,input,button) {
+  font: inherit;
+  color: #f5f8ff;
+  background: #192334;
+  border: 1px solid #ffffff36;
+  border-radius: 10px;
+  padding: 6px 9px;
+  min-height: 36px;
+  min-width: 0;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.asi-cinema .asi-panel .castSeats :is(select,input) {
+  width: 100%;
+  font-size: 13px;
+}
+.asi-cinema .asi-panel .castSeats select[aria-label="Companion"] {
+  border-color: #9af9cb8c;
+  font-weight: 600;
+}
+.asi-cinema .asi-panel .castSeats :is(button:enabled:hover,summary:hover) {color: #acffdb; border-color: #9af9cb91}
+.asi-cinema .asi-panel .castSeats button[aria-pressed=true] {
+  background: #adffd9;
+  color: #10251e;
+  border-color: #adffd9;
+}
+.asi-cinema .asi-panel .castSeats :focus-visible {outline: 2px solid #9af9cb; outline-offset: 2px}
+.castSeats small:empty {display: none}
+.castSeats summary {color: #b7f5df; cursor: pointer; padding: 4px 0}
+.castSeats details {border-bottom: 1px solid #ffffff25; padding: 0 0 7px}
+.castSeats :is(.seatActions,.seatFilters) {display: flex; flex-wrap: wrap; gap: 5px}
+.asi-cinema .asi-panel .castSeats :is(.seatActions,.seatFilters) button {
+  flex: 1 0 auto;
+  font-size: 12px;
+  padding: 5px 7px;
+  min-height: 34px;
+}
+.asi-cinema .asi-panel .castSeats [aria-label="Favorite"] {font-size: 17px}
+.castSeats .seatGrid {display: grid; grid-template-columns: repeat(auto-fit,minmax(80px,1fr)); gap: 4px; padding: 6px 0}
+.castSeats .seatGrid[data-room="Station"] {grid-template-columns: repeat(6,minmax(0,1fr))}
+.castSeats .seatGrid[data-room="Classic Cinema"] {grid-template-columns: repeat(5,minmax(0,1fr))}
+.asi-cinema .asi-panel .castSeats .seatGrid button {padding: 4px; font-size:12px}
+.castSeats .seatGrid button[data-full=true] {box-shadow: inset 0 -3px #69e2b9}
+.asi-cinema .asi-panel .castSeats .seatGrid button:disabled {background: #ffe2aa; color: #342207}

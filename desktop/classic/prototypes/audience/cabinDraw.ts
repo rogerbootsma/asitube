@@ -8,10 +8,26 @@ in vec3 world,shape,rest;in vec2 uv;in float hollow;
 flat in vec4 turn,mood,skin;flat in int part,eyeNo;flat in float alpha;
 uniform sampler2D paint,arms,lids,form;
 uniform vec3 eye,film;
+#ifdef OPEN_SEA
+uniform mat4 viewMatrix;
+uniform vec3 sun,sky;
+uniform vec4 hearth;
+uniform int pass;
+#endif
 out vec4 pixel;
 void main(){
+#ifdef OPEN_SEA
+  if(pass==2){pixel=vec4(0.);return;}
+  vec3 point=(viewMatrix*vec4(world,1.)).xyz;
+  vec3 n=normalize(shape),v=normalize(eye-point);
+#else
   vec3 n=normalize(shape),v=normalize(eye-world);
+#endif
+#ifdef OPEN_SEA
+  if(gl_FrontFacing==(pass==1)&&part!=2)n=-n;
+#else
   if(!gl_FrontFacing&&part!=2)n=-n;
+#endif
   vec3 base;
   float shine=.12;
   if(part==2){
@@ -31,21 +47,31 @@ void main(){
     delta+=2.*cross(turn.xyz,cross(turn.xyz,delta)+turn.w*delta);
     n=normalize(n+clamp(delta,vec3(-.32),vec3(.32))*(gl_FrontFacing?.86:-.86));
   }
+#ifdef OPEN_SEA
+  n=normalize(mat3(viewMatrix)*n);
+  vec3 d=hearth.xyz-point;
+  vec3 fire=vec3(1.,.4,.105)*hearth.w*max(0.,dot(n,normalize(d))*.8+.2)/(dot(d,d)+1.5);
+  vec3 light=sky*(.9+.38*n.y)+film*max(0.,dot(n,sun)*.82+.18)+fire;
+  vec3 lit=base*light*max(.08,hollow)+film*shine*pow(max(0.,dot(n,normalize(sun+v))),part==2?140.:42.);
+  pixel=vec4(lit,pass==1?1.:length(eye-point));
+#else
   vec3 key=normalize(vec3(-.35,.72,-.85));
   float facing=max(0.,dot(n,key)),rim=pow(1.-abs(dot(n,v)),3.);
   vec3 lit=base*(vec3(.24,.25,.32)+.22*n.y+facing*(vec3(.72,.62,.56)+film)) * max(.08,hollow);
   lit+=vec3(.46,.69,1.)*rim*(.06+.21*max(0.,n.y));
   lit+=shine*pow(max(0.,dot(n,normalize(key+v))),part==2?140.:42.)*(vec3(1.)+film);
   pixel=vec4(pow(max(vec3(0.),lit),vec3(.4545)),1.);
+#endif
 }`
 
 type GL = WebGL2RenderingContext
-export function cabinDraw(gl: GL) {
+export type SeaLight = { sun: number[], sky: number[], direct: number[], hearth: number[], pass: number }
+export function cabinDraw(gl: GL, sea = false) {
   const program = gl.createProgram()!
   try {
     for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
       const shader = gl.createShader(type)!
-      gl.shaderSource(shader, '#version 300 es\n' + source)
+      gl.shaderSource(shader, '#version 300 es\n' + (sea ? '#define OPEN_SEA\n' : '') + source)
       gl.compileShader(shader)
       gl.attachShader(program, shader)
       gl.deleteShader(shader)
@@ -56,8 +82,8 @@ export function cabinDraw(gl: GL) {
   } catch (e) { gl.deleteProgram(program); throw e }
   const names = ['poses','rigs','moves','paint','arms','lids','form']
   const loc = (k: string) => gl.getUniformLocation(program,k)
-  const u = Object.fromEntries([...names,'viewMatrix','projectionMatrix','cell','unit','eye','film'].map(k => [k,loc(k)]))
-  function begin(view: number[], projection: number[], eye: number[], color: number) {
+  const u = Object.fromEntries([...names,'viewMatrix','projectionMatrix','cell','unit','eye','film','sun','sky','hearth','pass'].map(k => [k,loc(k)]))
+  function begin(view: number[], projection: number[] | Float32Array, eye: number[], color: number, light?: SeaLight) {
     gl.useProgram(program)
     gl.disable(gl.CULL_FACE)
     gl.disable(gl.BLEND)
@@ -65,7 +91,13 @@ export function cabinDraw(gl: GL) {
     gl.uniformMatrix4fv(u.viewMatrix,false,view)
     gl.uniformMatrix4fv(u.projectionMatrix,false,projection)
     gl.uniform3fv(u.eye,eye)
-    gl.uniform3f(u.film,(color>>16&255)/512,(color>>8&255)/512,(color&255)/512)
+    if (light) {
+      gl.uniform3fv(u.sun, light.sun)
+      gl.uniform3fv(u.sky, light.sky)
+      gl.uniform3fv(u.film, light.direct)
+      gl.uniform4fv(u.hearth, light.hearth)
+      gl.uniform1i(u.pass, light.pass)
+    } else gl.uniform3f(u.film,(color>>16&255)/512,(color>>8&255)/512,(color&255)/512)
     names.forEach((key,i)=>gl.uniform1i(u[key],i))
   }
   function upload(shape: Shape, images: ImageBitmap[], rigs: Float32Array, cell: number, unit: number) {

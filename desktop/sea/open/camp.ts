@@ -4,7 +4,7 @@ import {blaze} from './blaze'
 import type {Graphics} from './gl'
 import {dice} from './shape'
 // Where everyone sits, in metres from your own chair. x to the right, z towards the sea is negative.
-export const SEATS=[[0,0],[-2.02,-1.75],[2.02,-1.75],[-3.55,-3.55],[3.35,-3.55]],STUMPS=[[-1.02,-.92,.40],[1.02,-1.12,.40]],FIRE=[-.62,-4.1]
+export const SEATS=[[0,0],[-1.16,-2.46],[1.16,-2.46],[-2.98,-3.68],[2.98,-3.68]],STUMPS=[[-1.02,-.92,.40],[1.02,-1.12,.40]],FIRE=[-.62,-4.1]
 const {sin,cos,PI,hypot,max}=Math
 // Light and shadow of the fire, for everything on land.
 export const hearth=`

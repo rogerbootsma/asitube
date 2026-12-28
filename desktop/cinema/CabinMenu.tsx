@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { produce, assignPassenger, isProduce } from './produce'
-import { names } from './avatars/dialogue'
+import {SeatsPanel} from './Seats'
 
 export const privateRide = true
 
@@ -12,72 +11,33 @@ export const initialRide = {
 type Ride = typeof initialRide
 type Controls = { ride: Ride; change: (patch: Partial<Ride>) => void }
 
-export function SeatMenu({ ride, change, center, reverse, viewer, actor, robot, clearRobot, loaded,
-  raised, frontScreen }: Controls & {
-  raised: boolean
-  frontScreen: (above:boolean) => void
+export function SeatMenu({ ride, change, center, viewer, actor, robot, setRobot, loaded, enable }: Controls & {
   center: () => void
-  reverse: () => void
   viewer: boolean
   actor: string
   robot: boolean
-  clearRobot: () => void
-  loaded: Record<string, boolean>
+  setRobot: (on:boolean) => void
+  loaded: Record<string,boolean>
+  enable: () => void
 }) {
-  const { seat, guests } = ride
-  const visible = guests.filter((name, i) => name && seat !== i + 2)
-  return (
-    <div className="asi-seats">
-      <label>Your seat
-        <select aria-label="Your seat" value={seat} onChange={e => {
-          const seat = +e.target.value
-          change({ seat, guests: guests.map(id => seat !== 1 && id === actor ? '' : id) })
-          center()
-        }}>
-          {places.map((label, i) => <option value={i} key={label}>{label}</option>)}
-        </select>
-      </label>
-      <label>Film view
-        <select aria-label="Film view" value={raised ? 'raised' : 'standard'}
-          onChange={e=>frontScreen(e.target.value==='raised')}>
-          <option value="standard">Standard</option>
-          <option value="raised">Large · look higher</option>
-        </select>
-      </label>
-      <button type="button" data-dismiss onClick={reverse}>Look back</button>
-      <button type="button" data-dismiss onClick={center}>Face forward</button>
-      {viewer ? <>
-        <small>{seat === 1 ? 'You’re driving. The chauffeur will return when you move.' :
-          'Choose the chauffeur under Driver. Pick a seated companion to swap seats.'}</small>
-        {guests.map((value, i) => (
-          <label key={i}>{places[i + 2]}
-            {seat === i + 2 ? <span>You</span> :
-              <select aria-label={places[i + 2]} value={!i && robot ? 'robot' : value} onChange={e => {
-                if (!i && robot) clearRobot()
-                change({ guests: assignPassenger(guests, i, e.target.value) })
-              }}>
-                <option value="">Empty</option>
-                {!i && robot && <option value="robot">Robot</option>}
-                {Object.entries(names).map(([id, name]) =>
-                  <option value={id} key={id} disabled={seat !== 1 && actor === id}>
-                    {name}{value !== id && visible.includes(id) ? ' · '+places[guests.indexOf(id)+2] : ''}
-                  </option>)}
-                <optgroup label="Fruit and vegetables">
-                  <option value="random-produce">Random fruit or vegetable</option>
-                  {Object.entries(produce).map(([id, name]) =>
-                    <option value={id} key={id}>
-                      {name}{value !== id && visible.includes(id) ? ' · '+places[guests.indexOf(id)+2] : ''}
-                    </option>)}
-                </optgroup>
-              </select>}
-          </label>
-        ))}
-        {visible.some(isProduce) && <small>Choose Random again to reroll.</small>}
-        <small role="status">{visible.some(id => loaded[id] === false) ? 'Passenger unavailable.' :
-          visible.some(id => !loaded[id]) ? 'Preparing passengers…' : ''}</small>
-      </> : <small>Turn on Co-Viewer in Driver to add passengers.</small>}
-    </div>
-  )
+  const {seat,guests}=ride
+  const visible=guests.filter((name,i)=>name&&seat!==i+2)
+  const views=places.map((label,id)=>({label,id}))
+  return <SeatsPanel venue="Cadillac" yours={seat} views={views} sit={seat=>{
+    change({seat,guests:guests.map(id=>seat!==1&&id===actor?'':id)})
+    center()
+  }} guests={views.slice(2)} seats={{2:robot?'robot':guests[0],3:guests[1],4:guests[2]}}
+    reserve={seat!==1?actor:undefined}
+    change={next=>{
+      if(!viewer)enable()
+      if(robot!==(next[2]==='robot'))setRobot(next[2]==='robot')
+      change({guests:[next[2]==='robot'?'':next[2],next[3],next[4]]})
+    }}>
+    <small>{seat===1?'You are driving. Moving seats brings the chauffeur back.':
+      'Choose your chauffeur below. Sitting in a passenger seat temporarily hides its guest.'}</small>
+    {viewer&&<small role="status">{visible.some(id=>loaded[id]===false)?'Passenger unavailable.':
+      visible.some(id=>!loaded[id])?'Preparing passengers…':''}</small>}
+  </SeatsPanel>
 }
 
 export function RimSwitch({anchor,active,controls,toggle,roomSync}:{

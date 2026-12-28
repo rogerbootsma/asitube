@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ClassicCinema } from '../classic/prototypes/classic/cinema'
 import type { Audience } from '../classic/prototypes/audience/audience'
 import { loadClassicAsset, loadClassicGuests, loadClassicRoom } from './classicAssets'
+import {SeatsPanel,classicSeats,useRoomSeats,read,save} from './Seats'
 import { classicViews } from '../commerce/classicFlight'
 import { roomAmbience, sampleThumbnail } from './thumbnailGlow'
 
@@ -17,15 +18,19 @@ export function prepareClassic() {
 const rows = ['A','B','C','D','E','F']
 const styles = ['classic','midnight','emerald','plum']
 export function useClassicControls() {
-  const [seat, sit] = useState(24)
+  const [seat, setSeat] = useState(()=>read('classicSeat',24,v=>Number.isInteger(v)&&v>=0&&v<60))
+  function sit(id:number){setSeat(id);save('classicSeat',id)}
   const [theme, dress] = useState('classic')
-  const [guests, show] = useState(true)
+  const [guests, show] = useState(()=>read('classicCrowd',true,v=>typeof v==='boolean'))
+  const reservations=useRoomSeats('classic',guests)
+  const [animalFailed,failedAnimal]=useState(false)
+  const [attempt,again]=useState(0)
   const [snacks, serve] = useState(true)
   const zoomRef = useRef<(factor:number)=>void>(()=>{})
   const [reset, center] = useState(0)
   const [names, setNames] = useState<string[]>([])
   return {
-    settings: { zoomRef, seat, theme, guests, snacks, reset, setNames },
+    settings: { zoomRef, seat, theme, guests:reservations.show, plan:reservations.plan, failedAnimal, attempt, snacks, reset, setNames },
     center: () => center(n => n+1),
     view: <div className="asi-controls classicSeats">
       <div role="group" aria-label="Seat row">
@@ -40,11 +45,16 @@ export function useClassicControls() {
       </label>
       <small>Double-click the room to return to Flow.</small>
     </div>,
-    audience: <div className="asi-controls">
-      <button type="button" aria-pressed={guests} onClick={()=>show(!guests)}>Creatures</button>
-      <button type="button" aria-pressed={snacks} disabled={!guests}
-        onClick={()=>serve(!snacks)}>Popcorn and drinks</button>
-    </div>,
+    audience: <SeatsPanel venue="Classic Cinema" room yours={seat} views={classicSeats} sit={sit}
+      guests={classicSeats} seats={reservations.plan.seats} change={reservations.change} selected={25} automatic={guests}>
+      <div className="asi-controls">
+        <button type="button" aria-pressed={guests} onClick={()=>{show(!guests);save('classicCrowd',!guests)}}>Automatic audience</button>
+        <button type="button" aria-pressed={snacks} disabled={!reservations.show}
+          onClick={()=>serve(!snacks)}>Popcorn and drinks</button>
+      </div>
+      {animalFailed&&<button type="button" onClick={()=>again(n=>n+1)}>Retry animals</button>}
+      <small>Your companions stay when the automatic audience is off. Sitting in their seat hides them until you move.</small>
+    </SeatsPanel>,
   }
 }
 
@@ -92,6 +102,7 @@ export function Classic(props: Props) {
     let player: HTMLElement | null = null, frame = 0, timer = 0
     let seat = -1, reset = -1, theme = '', film: string | null = null
     let calm = false, played = false, previous = -1, audienceReady = false
+    let plan:Props['plan']|undefined,attempt=-1
     let shown: boolean | undefined, snacks: boolean | undefined
     let cancelPoster: (() => void) | void, poster: Float32Array | null = null
     // Do not carry the previous film's palette through a slow or missing poster.
@@ -126,6 +137,11 @@ export function Classic(props: Props) {
     function direct() {
       if (!guests || !audienceReady) return
       const p = latest.current
+      if(plan!==p.plan||attempt!==p.attempt){
+        plan=p.plan;attempt=p.attempt
+        p.failedAnimal(false)
+        guests.seating(plan)
+      }
       guests.settings.auto = guests.settings.lively = !calm
       if (snacks !== p.snacks) guests.serve(snacks = p.snacks)
       if (shown !== p.guests) guests.show(shown = p.guests)
@@ -143,7 +159,7 @@ export function Classic(props: Props) {
       try {
         const { createAudience } = await loadClassicGuests()
         if (closed) return
-        const group = await createAudience(room, { lite: eco, autoQuality: auto, load: loadClassicAsset })
+        const group = await createAudience(room, { lite: eco, autoQuality: auto, load: loadClassicAsset, onGuestError:()=>{if(!closed)latest.current.failedAnimal(true)} })
         if (closed) { group.dispose(); return }
         guests = group
         group.settings.auto = group.settings.lively = !calm

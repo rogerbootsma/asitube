@@ -655,8 +655,8 @@ async function controls() {
     await wait(p, () => window.__classic.room.themeName === 'plum')
     await button(panel,'Center').press('Enter')
   })
-  await dock(p,'Audience', async panel => {
-    const popcorn = button(panel,'Popcorn and drinks'), guests = button(panel,'Creatures')
+  await dock(p,'Seats', async panel => {
+    const popcorn = button(panel,'Popcorn and drinks'), guests = button(panel,'Automatic audience')
     await popcorn.press('Enter')
     await wait(p, () => !window.__classic.guests.settings.snacks)
     await guests.press('Enter')

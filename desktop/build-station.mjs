@@ -15,7 +15,7 @@ export async function buildStation(entry = 'desktop/station/prototypes/station/s
     outdir: 'dist', chunkNames: 'station-core',
     plugins: [{name: 'station-shaders', setup(c) { c.onLoad({filter: /\.ts$/}, async ({path}) => ({contents: strip(await readFile(path, 'utf8')), loader: 'ts'})) }}]})
   for (const name of Object.keys(result.metafile.inputs))
-    if(name!=='desktop/look.ts'&&!/^(desktop\/station\/|node_modules\/three\/)/.test(name)) throw Error('Unexpected input ' + name)
+    if(name!=='desktop/look.ts'&&name!=='desktop/classic/prototypes/audience/sharedSeats.ts'&&!/^(desktop\/station\/|node_modules\/three\/)/.test(name)) throw Error('Unexpected input ' + name)
   const modules = Object.fromEntries(result.outputFiles.map(f => [basename(f.path), f.text]))
   if (result.outputFiles.length !== 3 || stationFiles.some(n => !modules[n])) throw Error('Expected two entries and one shared chunk')
   modules['station-core.js'] += '/*' + await readFile('node_modules/three/LICENSE', 'utf8') + '*/\n'

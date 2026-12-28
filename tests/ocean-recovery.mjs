@@ -24,7 +24,7 @@ try{
   assert.equal(attempts.length,2)
   assert(await old.evaluate(el=>el.isConnected))
   assert.equal(await btn('Retry friends').count(),0)
-  await btn('Friends').click()
+  await btn('Seats').click()
   await btn('Tree frog').click()
   await page.locator('canvas[data-riders="tiger,dog,frog"]').waitFor()
   assert.equal(attempts.length,2)

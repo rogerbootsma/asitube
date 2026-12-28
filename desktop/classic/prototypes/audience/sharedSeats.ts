@@ -1,0 +1,50 @@
+import * as T from 'three'
+import type {makeAnimal} from '../../../cinema/seatAnimals'
+
+const engine={Group:T.Group,Mesh:T.Mesh,LineSegments:T.LineSegments,BufferGeometry:T.BufferGeometry,
+  BufferAttribute:T.BufferAttribute,RawShaderMaterial:T.RawShaderMaterial,Texture:T.Texture,
+  Vector3:T.Vector3,DoubleSide:T.DoubleSide,GLSL3:T.GLSL3,SRGBColorSpace:T.SRGBColorSpace} as const
+export type RoomContext={T:typeof engine;root:T.Group;shade?:T.Scene;lighting:string;uniforms:Record<string,T.IUniform>}
+export type Position={id:number;x:number;y:number;z:number;turn:number}
+type Animal=Awaited<ReturnType<typeof makeAnimal>>
+export type Plan={seats:Record<number,string>; crowd:boolean; load:(id:string,context:RoomContext)=>Promise<Animal>}
+
+// User reservations supersede the generated audience. Keep the original cast
+// for undo and never leave a second copy of a manually selected character.
+export function arrange(plan:Plan, ids:number[], codes:string[], original:number[], order:number[], limit:number) {
+  const reserved=new Set(Object.values(plan.seats))
+  const result=ids.map(id=>codes.indexOf(plan.seats[id]))
+  if(!plan.crowd)return result
+  let spare=limit-Object.values(plan.seats).filter(Boolean).length
+  for(const i of order){
+    const who=original[i]
+    if(spare>0 && !Object.hasOwn(plan.seats,ids[i]) && who>=0 && !reserved.has(codes[who])){
+      result[i]=who
+      spare--
+    }
+  }
+  return result
+}
+
+export function animals(context:Omit<RoomContext,'T'>,position:(i:number)=>Position,refresh:()=>void,fail:()=>void){
+  const active=new Map<string,Animal>(),pending=new Set<string>()
+  let target=new Map<string,number>(),closed=false,clock=0
+  function sync(plan:Plan){
+    target=new Map(Object.entries(plan.seats).filter(([,id])=>id&&!id.startsWith('produce:')).map(([seat,id])=>[id,+seat]))
+    for(const [id,animal] of active)if(!target.has(id)){animal.dispose();active.delete(id)}
+    for(const [id,seat] of target){
+      const guest=active.get(id)
+      if(guest){guest.move(position(seat));continue}
+      if(pending.has(id))continue
+      pending.add(id)
+      plan.load(id,{...context,T:engine}).then(animal=>{
+        pending.delete(id)
+        if(closed||!target.has(id)){animal.dispose();return}
+        animal.move(position(target.get(id)!));active.set(id,animal);refresh()
+      },()=>{pending.delete(id);if(!closed&&target.has(id))fail()})
+    }
+  }
+  return {sync,has:(seat:number)=>[...target.values()].includes(seat),get count(){return active.size},
+    update(dt:number,sitting:number){clock+=dt;for(const animal of active.values())animal.update(clock,sitting)},
+    dispose(){closed=true;for(const a of active.values())a.dispose();active.clear()}}
+}

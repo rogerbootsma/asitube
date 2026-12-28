@@ -15,8 +15,16 @@ const materialSize=gzipSync(materialBytes,{level:9}).length
 if(materialSize>=36000)throw Error('Upholstery bundle too large')
 await writeFile('dist/cadillac-upholstery.js',materialBytes)
 console.log('cadillac-upholstery.js',materialBytes.length,materialSize)
+// The repaired rig loads on the first animal invitation in either room.
+const animals=await build({entryPoints:['desktop/cinema/seatAnimals.ts'],bundle:true,format:'esm',target:'es2022',minify:true,write:false,metafile:true,
+  footer:{js:'/*'+await readFile('node_modules/three/LICENSE','utf8')+'*/'}})
+for(const name of Object.keys(animals.metafile.inputs))
+  if(!['desktop/cinema/seatAnimals.ts','desktop/sea/open/friends.ts','desktop/sea/open/mini.ts'].includes(name))throw Error(name)
+const animalCode=animals.outputFiles[0].contents
+await writeFile('dist/seat-animals.js',animalCode)
 const options={bundle:true,format:'iife',jsx:'automatic',minify:true,target:'es2022',write:false,metafile:true,
   alias:{three:'three/src/Three.Core.js'},define:{__STATION_VERSION__:JSON.stringify(stationVersion),__CLASSIC_VERSION__:JSON.stringify(classicVersion),__STUDIO__:'false','process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_RC2_ASSETS':'""'}}
+options.define.__SEAT_ANIMALS__=JSON.stringify(sha(animalCode).slice(0,16))
 options.define.__UPHOLSTERY_VERSION__=JSON.stringify(sha(materialBytes).slice(0,16))
 for(const [file,entry] of [['scene','cinema/renderer.ts'],['flow','entry.tsx']]){
   const result=await build({tsconfigRaw:{},...options,entryPoints:['desktop/'+entry],outfile:'dist/'+file+'.js',globalName:file==='scene'?'ASIScene':undefined})

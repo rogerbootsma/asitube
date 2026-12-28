@@ -1,5 +1,6 @@
 import { lookHelp } from '../look'
 import {useEffect, useLayoutEffect, useRef, useState} from 'react'
+import {SeatsPanel,useRoomSeats} from './Seats'
 import {loadStation, leaveStation, watchStation, stationBytes} from './stationAssets'
 import {fullscreenMenus} from './fullscreenMenus'
 import {credits} from './StationCredits'
@@ -24,6 +25,7 @@ export function useStationControls(watching:boolean){
   const [guests,setGuests]=useState(()=>{
     try{return localStorage.getItem('asi:stationGuests')!=='off'}catch{return true}
   })
+  const reservations=useRoomSeats('station',guests)
   const [location,setLocation]=useState({kind:'back',seat:0})
   const [time,setTime]=useState('day')
   const [status,report]=useState('idle')
@@ -40,11 +42,20 @@ export function useStationControls(watching:boolean){
     if(chairs.length)station?.sit(chairs[(Math.max(0,from)+chairs.length+delta)%chairs.length].id)
   }
   return {
-    settings:{scene,setPresent,guests,toggle,setLocation,setTime,attempt,report},
+    settings:{scene,setPresent,guests:reservations.show,plan:reservations.plan,toggle,setLocation,setTime,attempt,report},
     about:credits,center,
-    crew:<div className="frameSettings"><button type="button" aria-pressed={guests} onClick={toggle}>Creatures {guests?'on':'off'}</button>
-      {guests && status==='failed' && <button type="button" onClick={()=>again(attempt+1)}>Retry creatures</button>}
-      <small role="status">{guests && (status==='failed'?'Creatures could not load.':status==='loading'?'Welcoming the creatures…':'')}</small></div>,
+    crew:!station?<p>Seats will be available when the station opens.</p>:
+    <SeatsPanel venue="Station" room yours={location.kind==='sit'?location.seat:-1}
+      views={[{id:-1,label:location.kind==='back'||location.kind==='sit'?'Back view':'Current view'},
+        ...station.seats.slice(0,41).map(({id,label})=>({id,label,disabled:watching&&(id===17||id===18)}))]}
+      sit={id=>id<0?station.go('back'):station.sit(id)}
+      guests={station.seats.slice(0,41).filter(p=>p.kind==='sack').map(({id,label},i)=>({id,label:(i+1)+' · '+label}))}
+      seats={reservations.plan.seats} selected={16} change={reservations.change} automatic={guests}>
+      <button type="button" aria-pressed={guests} onClick={toggle}>Automatic audience</button>
+      <small>Friends sit in the low seats and nests. Your invited friends stay when the automatic audience is off.</small>
+      {reservations.show&&status==='failed'&&<button type="button" onClick={()=>again(attempt+1)}>Retry creatures</button>}
+      <small role="status">{reservations.show && (status==='failed'?'Some companions could not load.':status==='loading'?'Welcoming the creatures…':'')}</small>
+    </SeatsPanel>,
     view:!station ? <p>Station controls will be available when the room opens.</p> :
     <div className="frameSettings stationMenu">
       <strong>In the cinema</strong>
@@ -165,9 +176,9 @@ export function Station(props:Props){
     if(!s||phase!=='ready')return
     let cancelled=false
     props.report(props.guests?'loading':'idle')
-    s.creatures(props.guests)?.then(()=>{if(!cancelled)props.report('idle')},()=>{if(!cancelled)props.report('failed')})
+    s.creatures(props.guests,props.plan)?.then(()=>{if(!cancelled)props.report('idle')},()=>{if(!cancelled)props.report('failed')})
     return ()=>{cancelled=true}
-  },[phase,props.guests,props.attempt])
+  },[phase,props.guests,props.plan,props.attempt])
   return <div className="classicHost stationHost" data-room={phase}>
     <canvas key={attempt} ref={canvas} tabIndex={0} aria-label={'Orbital Station. '+lookHelp+' W A S D to walk. Double-click the cabin to return to Flow.'}/>
     {phase!=='ready' && <div role="status" className="stationNotice">

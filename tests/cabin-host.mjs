@@ -36,7 +36,7 @@ async function check(page,root,film,target,requests,stub){
       return {canvas,zoomBy,set(){},dispose(){canvas.remove()}}
     }`)
   await stub('classic','export const createClassicCinema=()=>({themes:new Proxy({},{get:()=>({name:"Test"})}),ready:Promise.resolve(),frames:1,lamps(){},player(){},calm(){},theme(){},film:{show(){},glow(){}},playing(){},sit(){},stop(){},start(){},look(a,b){window.direction=[a,b]},zoom(k){window.step=k},dispose(){}})')
-  await stub('guests','export const createAudience=()=>({settings:{},show(){},fill(){},dispose(){},cue(){},serve(){}})')
+  await stub('guests','export const createAudience=()=>({settings:{},show(){},seating(){},fill(){},dispose(){},cue(){},serve(){}})')
   const press=name=>page.getByRole('button',{name,exact:true}).click()
   const visit=async path=>{await page.goto(root+'/'+path,{waitUntil:'domcontentloaded'});await page.locator('.asi-cinema').waitFor()}
   const open=async()=>{await press('View');await page.locator('.cabinMaterials summary').click();await page.locator('.fabricList').waitFor()}

@@ -19,21 +19,23 @@ try{
   await page.locator('[data-slot="0"] button').first().click()
   await page.locator('[aria-label^="Film river"]').press('Enter')
   await btn('Load YouTube').waitFor()
-  await btn('Driver').click()
+  await btn('Seats').click()
   const frog=btn('Tree frog')
   if(await frog.getAttribute('aria-pressed')!=='true')await frog.click()
   await btn('Hop').waitFor()
   await ready()
   assert(!/Character unavailable/.test(await page.innerText('body')))
-  await btn('View').click()
   const seat=label('Your seat')
   for(const [place,id] of [['Front right','dog'],['Rear left','monkey'],['Rear right','gorilla']]){
-    await label(place).selectOption(id)
+    await label('Companion seat').selectOption(String(['Front right','Rear left','Rear right'].indexOf(place)+2))
+    await label('Companion').selectOption(id)
     await ready()
     assert(!/Passenger unavailable/.test(await page.innerText('body')))
   }
   for(const [position,lens] of [['1','18'],['2','40'],['0','26']]){
+    if(!await seat.isVisible())await btn('Seats').click()
     await seat.selectOption(position)
+    await btn('View').click()
     await label('Focal length').fill(lens)
     assert.equal(await label('Focal length').inputValue(),lens)
   }

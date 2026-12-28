@@ -7,10 +7,10 @@ const mock=`
 export function setSource(f){window.loadFile=f}
 export function createStation(canvas,o){
   const me=window.room={ready:Promise.resolve(),places:{door:{name:'Restaurant'},observatory:{name:'Observatory'}},
-    seats:Array.from({length:41},(_,id)=>({id,label:'Seat '+id})),renderer:{domElement:canvas},
+    seats:Array.from({length:41},(_,id)=>({id,label:'Seat '+id,kind:id>=12&&id<35?'sack':'chair'})),renderer:{domElement:canvas},
     film:{glow(){},mirror(){}},playing(value){window.playState=value},calm(){},moment(m){window.time=m},
     start(){if(!me.first){me.first=true;o.onFirst()}},stop(){},
-    async creatures(v){window.withGuests=v;if(v&&window.blockCast)throw Error('test')},
+    async creatures(v,plan){window.seating=plan;window.withGuests=v;if(v&&window.blockCast)throw Error('test')},
     zoom(factor){(window.zoomSteps??=[]).push(factor)},
     center(){window.centered=true},
     go(kind,id){window.place=kind;me.el?.toggleAttribute('data-corner',kind==='outside');o.onView(kind,0)},
@@ -203,7 +203,7 @@ export async function testHost(page,target,requests,check){
     await stub('scene','window.ASIScene={start:()=>({draw(){},dispose(){}})}')
     await stub('ocean','export const mountOcean=()=>({canvas:document.createElement("canvas"),set(){},dispose(){}})')
     await stub('classic','export const createClassicCinema=()=>({themes:new Proxy({},{get:()=>({name:"Test"})}),ready:Promise.resolve(),frames:1,lamps(){},player(){},calm(){},theme(){},film:{show(){},glow(){}},playing(){},sit(){},stop(){},start(){},dispose(){}})')
-    await stub('guests','export const createAudience=()=>({settings:{},show(){},fill(){},dispose(){},cue(){},serve(){}})')
+    await stub('guests','export const createAudience=()=>({settings:{},show(){},seating(plan){window.seating=plan},fill(){},dispose(){},cue(){},serve(){}})')
     if(target==='comments')return (await import('./venue-comments.mjs')).testComments(page,root,film)
     await page.goto(root+'/watch/yt/'+film+'/')
     await page.locator('[data-venue=desert]').waitFor({timeout:3000})
@@ -264,14 +264,14 @@ export async function testHost(page,target,requests,check){
   await page.locator('.stationMenu select').last().selectOption('night')
   assert.deepEqual(await page.evaluate(()=>[window.place,window.time]),['place','night'])
   await press('Back row by day')
-  await press('Creatures')
+  await press('Seats')
   await page.screenshot({path:'qa/creature-switch.png'})
-  await press('Creatures on')
+  await press('Automatic audience')
   await page.reload()
   await ready()
-  await press('Creatures')
+  await press('Seats')
   await page.evaluate(()=>window.blockCast=true)
-  await press('Creatures off')
+  await press('Automatic audience')
   await button('Retry creatures').waitFor({timeout:2500})
   await page.evaluate(()=>window.blockCast=false)
   await press('Retry creatures')

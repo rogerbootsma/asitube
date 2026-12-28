@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 const icons = {
   Venue: 'M3 5h18v12H3z M8 21h8 M12 17v4 M7 12l3-3 3 3 2-2 2 2',
-  Driver: 'M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 20c0-7 14-7 14 0 M16 6a3 3 0 0 1 0 6 M18 15q4 1 4 5',
+  Driver: 'M6 13V6a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v7 M6 13h12 M6 13v-2a2 2 0 0 0-4 0v5a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v2 M6 18v3 M18 18v3',
   View: 'M2 12Q12-3 22 12 12 27 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   Films: 'M3 4h18v16H3z M7 4v16 M17 4v16 M3 9h4m10 0h4M3 15h4m10 0h4M7 12h10',
   Settings:
