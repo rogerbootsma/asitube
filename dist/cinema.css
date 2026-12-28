@@ -157,3 +157,10 @@ body.watch:not(.flat)[data-film-playing]:not([data-show-menus]):not(:has(dialog[
   @media(prefers-reduced-motion:no-preference){transition-duration:1s}
   &, & * {pointer-events:none!important}
 }
+
+#viewingHelp{font:600 18px/1 system-ui;cursor:pointer;background:transparent;color:#a4ffda;border:0;padding:4px;min-width:24px}
+#aboutViewing{position:fixed;inset:auto auto max(62px,env(safe-area-inset-bottom)) 12px;margin:0;width:min(390px,calc(100vw - 24px));max-height:calc(100dvh - 92px);overflow:auto;box-sizing:border-box;padding:20px;color:#eef4ff;background:#080e1bf7;border:1px solid #ffffff36;border-radius:18px;box-shadow:0 12px 44px #0007;font:14px/1.5 system-ui}
+#aboutViewing:not(:popover-open){display:none}
+#aboutViewing h2{margin:0;font:700 19px/1.4 system-ui}
+#aboutViewing button{float:right;padding:0 7px;font:22px/1.2 system-ui;background:none;border:0;cursor:pointer;color:inherit}
+#aboutViewing a{color:#a4ffda;text-decoration:underline}

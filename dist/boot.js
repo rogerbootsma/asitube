@@ -47,7 +47,9 @@
     const a=document.createElement('a')
     a.href=path;a.textContent=label;nav.append(a)
   }
-  document.body.replaceChildren(root,nav)
+  const help=document.getElementById('viewingHelp'), info=document.getElementById('aboutViewing')
+  if(help && info) nav.prepend(help)
+  document.body.replaceChildren(root,nav,...(info?[info]:[]))
   document.body.hidden=false
   script('/flow.js')
 })()

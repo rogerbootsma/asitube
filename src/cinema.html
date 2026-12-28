@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' data:; frame-src 'self' https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://youtube.googleapis.com https://asitube-assets.pages.dev; media-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#050915">
 <title>ASITube — Video Flow</title>
-<meta name="description" content="Ride through space and explore AI films and futurism in ASITube’s free drive-in cinema.">
+<meta name="description" content="Explore AI films in ASITube’s virtual cinemas. On desktop, connect your YouTube channel to read and post comments while watching.">
 <meta property="og:image" content="https://asitube.com/brand/social-card-1200x630.png">
 <link rel="canonical" href="https://asitube.com/">
 <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico?v=asit04">
@@ -53,7 +53,15 @@
 <output id="reaction" hidden></output>
 <output id="notice" role="status" hidden></output>
 </main>
-<footer><nav class="pill"><a href="/about.html">About</a><a href="/about.html#contact">Contact</a><a href="/legal.html">Legal</a><a href="/privacy.html">Privacy</a></nav>
+<section id="aboutViewing" popover="auto" aria-labelledby="viewingTitle">
+<button type="button" popovertarget="aboutViewing" popovertargetaction="hide" aria-label="Close introduction">×</button>
+<h2 id="viewingTitle">How ASITube works</h2>
+<p>Explore AI films, save favorites in this browser and watch through the YouTube player in a virtual cinema. You can browse without signing in.</p>
+<p>On desktop, open <strong>Comments</strong> while watching. Connecting your Google account lets ASITube show your YouTube channel name, load the film’s public comments and post a message under your channel when you choose <strong>Post to YouTube</strong>.</p>
+<p>YouTube’s permission also allows editing and deleting content. ASITube uses it only to identify your channel, read comments and submit the text you approve. You can disconnect from Comments at any time.</p>
+<a href="/privacy.html">Privacy policy</a> · <a href="/legal.html">Legal notice</a>
+</section>
+<footer><nav class="pill"><button id="viewingHelp" type="button" popovertarget="aboutViewing" aria-label="How ASITube works" title="How ASITube works">ⓘ</button><a href="/about.html">About</a><a href="/about.html#contact">Contact</a><a href="/legal.html">Legal</a><a href="/privacy.html">Privacy</a></nav>
 <div class="pill"><button id="center">Recenter</button><button id="side" aria-pressed="true">Side Flow</button><button id="settings">⚙ Settings</button></div></footer>
 <dialog id="drawer"><button class="close" aria-label="Close">×</button><h2>My list</h2><h3>Up next</h3><div id="upcoming"></div><h3>Saved on this device</h3><div id="saved"></div><h3>All films</h3><div id="all"></div></dialog>
 <dialog id="options"><button class="close" aria-label="Close">×</button><h2>Cinema settings</h2>

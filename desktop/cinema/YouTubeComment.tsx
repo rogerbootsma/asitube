@@ -351,8 +351,9 @@ function Composer({ film, title, venue, drawer, close }: Props) {
       </div>
       {body && <output aria-label="Final comment" aria-live="off" dir="auto">{text}</output>}
       {text.length > 10000 && <small>Shorten the comment or turn off the sign-off.</small>}
-      {client && !account && <small>YouTube connection is limited to invited testers. Connect to read comments. Only choosing Post publishes under your channel.
-        Google’s permission also allows editing and deleting YouTube content. Connecting won’t post anything.</small>}
+      {client && !account && <small>Connect your Google account to read comments and post as your YouTube channel.
+        Google’s permission also allows editing and deleting YouTube content. ASITube only posts when you choose Post.{' '}
+        <a href="/privacy.html#comments" target="_blank" rel="noopener">How we use your data</a></small>}
       {account && <small id={identity}>Posting publicly as <bdi>{account.name}</bdi>.</small>}
       {!client && <small>Comments are in draft mode. You can copy your text, but posting is unavailable here.</small>}
       <div>
