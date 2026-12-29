@@ -75,3 +75,13 @@ References: [GitHub custom-domain setup](https://docs.github.com/en/pages/config
 Cloudflare Pages deployment 75d8b6bc retains all 31 previous binaries, the error page and the existing header rules. It adds 17 immutable station binaries and the /station/* header rule. The 29 shared cast references reuse existing paths. Before replacing the asset set, compare the active dashboard inventory and preserve every current public path. Run node desktop/verify-classic.mjs and node desktop/verify-station.mjs --local against staging. After the asset deployment, run node desktop/verify-station.mjs --public to verify all 48 response digests and headers before pushing the built site to main.
 
 Run node build.mjs and node validate.mjs for the site. Run node tests/station.mjs and node tests/passengers.mjs for offline regression checks. On rollback revert the site release on top of current main and keep the immutable assets for visitors with cached pages. The pre-release site revision is 6bb5ff9.
+
+## Classic Cinema people · 29 December 2026
+
+[Release 9466b61](https://github.com/rogerbootsma/asitube/commit/9466b61bdd9f493a7ffa4df74f6c33e4b8c4832d) shipped from `db1a546` through [Pages run 52575521385](https://github.com/rogerbootsma/asitube/actions/runs/52575521385). The nine new runtime files are on GitHub Pages. Cloudflare files, headers and the content security policy stayed unchanged.
+
+Run `npm ci`, `node thumbnails.mjs`, `node build.mjs`, `node validate.mjs` and `node tests/people.mjs`. The three Classic scripts total 267,254 bytes compressed against a 270,000-byte limit. First visits to desktop Classic load `people.js` and `people/02.json` for the default body, together 80,569 bytes at gzip level 9. Other body files load on demand.
+
+All 107 response checks matched the published commit immediately and again after 11 minutes, covering all 92 changed site files. Fresh profiles verified the default body, two companions, muted YouTube playback, restoring the three choices on reload, and opening Station, Cadillac and Open Sea. The full local test suite remained incomplete. Home, film view, cinema hover and idle-card checks failed the same way on unchanged `db1a546`. Hardware smoothness, Safari and physical laptops remain unverified.
+
+To roll back the people release, revert `9466b61` on current main, validate the result and publish through Pages. The previous version falls back to the automatic audience for saved people.

@@ -55,6 +55,16 @@ Cloudflare deployment 59a087e5 retains the entire previous c57543c7 inventory an
 
 At release time recheck main and repeat integration if it changed. Verify every public binary by status, bytes, SHA-256, CORS, cache and content headers before changing the site. Publish the scoped site change through the existing GitHub Pages workflow only after asset checks. Recheck public bytes and journeys immediately and after 11 minutes. To roll back, revert only the Classic release on current main through the same pipeline and retain all asset versions for cached clients. Do not restore the 2026 concept homepage for a Classic-only rollback.
 
+### Classic Cinema people · 29 December 2026
+
+On the desktop [Classic Cinema](https://asitube.com/cinema/) page, open **Seats → People** to seat a random woman or man. The wardrobe offers eight bodies and 33 outfits across 139 valid pairings. Clothes, colors, finish and skin can be changed. Up to 12 human companions can sit alongside the existing audience. Taking a companion’s seat hides them until you move.
+
+**Your own body** is on by default. Look down to see the zip jacket, arms and legs. The viewer is separate from the 12 companions. Select **Not shown** to opt out. The browser stores companions under `asi:seating.1.classic` and the viewer under `asi:seating.1.you`. An empty string explicitly turns the body off. A missing preference starts with `person:02:bomber:1:mfn`.
+
+The light site and other venues skip the people files. Classic loads the module and each body as needed. A missing file leaves the room open with **Retry companions**. Run `node tests/people.mjs` after rebuilding to check outfit combinations, seating and cleanup.
+
+Tall hair can be cut off at the bottom of the film in rows D–F. Dresses can intersect legs and two people can share an armrest. **Someone else** can select the same outfit for a different body.
+
 ## Orbital Station and Cadillac passengers
 
 Open /station/ or /?station on a WebGL2 desktop. Use View to change seats, walk or explore the other areas. The player stays attached during a venue change. The station loads on demand. The default venue remains Cadillac in Space. Lite mode does not load the 3D station.
