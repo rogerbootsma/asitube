@@ -311,6 +311,11 @@ body:has(.river) {
     display: none;
   }
 }
+@media (max-width: 540px) and (max-height: 580px) {
+  #root .watch[data-room='browse'] .asi-dock {
+    margin-bottom: 54px;
+  }
+}
 @media (min-width: 2100px) {
   #root .watch[data-room] .asi-launch {
     font-size: clamp(16px, 0.59vw, 22px);

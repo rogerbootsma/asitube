@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/art/asitube/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <noscript><link rel="stylesheet" href="/cinema.css"></noscript>
-<script defer src="/boot.js?v=cd9f4afd29333cad"></script>
+<script defer src="/boot.js?v=a2890f912830bda5"></script>
 <meta name="youtube-client-id" content="292425007094-4i41juard3btvsm1t8sc8eorers6uth8.apps.googleusercontent.com">
 </head><body>
 <canvas id="car" tabindex="0" aria-label="Look around. Drag or use arrows. Home centres, End looks back."></canvas>
@@ -29,8 +29,9 @@
 <div id="art"></div>
 <button id="hide" title="Hide featured film" aria-label="Hide featured film">×</button>
 <div class="details">
-<small id="meta"></small><h1 id="title">ASITube</h1>
+<small id="meta"></small><h1 id="title" tabindex="-1">ASITube</h1>
 <div class="actions"><button id="watch" class="primary">▶ Watch</button><button id="queue">+ Queue</button><button id="save">♡ Save</button></div>
+<button id="gridReturn" hidden>↓ Back to grid</button>
 </div>
 </section>
 <section id="screen" hidden aria-label="Cinema screen">
@@ -48,7 +49,14 @@
 <a id="source" href="https://www.youtube.com/@ASI-Tube" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
 <button id="rim" aria-pressed="true">Rim Lights</button>
 </div>
-<div id="browse" class="pill"><button id="prev" aria-label="Previous film">‹</button><span id="counter"></span><button id="show" hidden>Show film</button><button id="forward" aria-label="Next film">›</button></div>
+<div id="browse" class="pill">
+<select id="gridFilter" aria-label="Filter films by genre or runtime">
+<option value="">All films</option>
+<optgroup label="Genre" id="gridGenres"></optgroup>
+<optgroup label="Runtime" id="gridTimes"></optgroup>
+</select>
+<button id="prev" aria-label="Previous film">‹</button><span id="counter" aria-live="polite"></span><button id="show" hidden>Show film</button><button id="forward" aria-label="Next film">›</button>
+</div>
 <section id="list" aria-label="Film selection"></section>
 <output id="reaction" hidden></output>
 <output id="notice" role="status" hidden></output>
@@ -63,7 +71,7 @@
 </section>
 <footer><nav class="pill"><button id="viewingHelp" type="button" popovertarget="aboutViewing" aria-label="How ASITube works" title="How ASITube works">ⓘ</button><a href="/about.html">About</a><a href="/about.html#contact">Contact</a><a href="/legal.html">Legal</a><a href="/privacy.html">Privacy</a></nav>
 <div class="pill"><button id="center">Recenter</button><button id="side" aria-pressed="true">Side Flow</button><button id="settings">⚙ Settings</button></div></footer>
-<dialog id="drawer"><button class="close" aria-label="Close">×</button><h2>My list</h2><h3>Up next</h3><div id="upcoming"></div><h3>Watch later</h3><div id="saved"></div><h3>All films</h3><div id="all"></div></dialog>
+<dialog id="drawer"><button class="close" aria-label="Close">×</button><h2>My list</h2><h3>Up next</h3><p>Refreshing this page clears the queue. Use Watch later to keep a film.</p><div id="upcoming"></div><h3>Watch later</h3><div id="saved"></div><h3>All films</h3><div id="all"></div></dialog>
 <dialog id="options"><button class="close" aria-label="Close">×</button><h2>Cinema settings</h2>
 <fieldset id="camera"><legend>Convertible</legend>
 <label>Seat <select id="seat"><option>Rear centre</option><option>Driver</option><option>Front passenger</option><option>Rear left</option><option>Rear right</option></select></label>

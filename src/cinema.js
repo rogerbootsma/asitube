@@ -48,6 +48,35 @@ function notice(text){
   noticeTimer=setTimeout(()=>$('notice').hidden=true,3600)
 }
 const current=()=>films[index]
+const homeTitle=document.title
+const filter=$('gridFilter')
+let selection=films, gridOrigin
+function runtime(film){
+  const minutes=parseInt(film.time,10)
+  return minutes<10?'Under 10 min':minutes<20?'10–19 min':'20+ min'
+}
+for(const name of new Set(films.map(f=>f.theme)))$('gridGenres').append(new Option(name,name))
+for(const name of ['Under 10 min','10–19 min','20+ min']){
+  if(films.some(f=>runtime(f)===name))$('gridTimes').append(new Option(name,name))
+}
+function filterGrid(value){
+  filter.value=value
+  selection=value?films.filter(f=>f.theme===value||runtime(f)===value):films
+  gridOrigin=null
+  const visible=new Set(selection)
+  for(const [i,card] of [...$('list').children].entries())card.hidden=!visible.has(films[i])
+}
+filter.onchange=()=>{
+  filterGrid(filter.value)
+  select(selection.includes(current())?current():selection[0])
+}
+on('gridReturn',()=>{
+  if(!gridOrigin)return
+  const {card,top}=gridOrigin
+  scrollTo(0,card.getBoundingClientRect().top+scrollY-top)
+  card.focus({preventScroll:true})
+  card.scrollIntoView({block:'nearest'})
+})
 function title(f){return f.theme+'  /  '+f.time}
 function button(label,fn){
   const b=document.createElement('button')
@@ -61,9 +90,11 @@ function poster(el,f){
 }
 function refresh(){
   const f=current()
+  document.title=watch?f.title+' — ASITube':homeTitle
   $('title').textContent=$('chosen').textContent=f.title
   $('meta').textContent=f.creator+'  /  '+title(f)
-  $('counter').textContent=String(index+1).padStart(2,'0')+'  /  '+films.length
+  $('counter').textContent=String(selection.indexOf(f)+1).padStart(2,'0')+'  /  '+selection.length
+  $('gridReturn').hidden=!gridOrigin
   $('save').textContent=saved.includes(f)?'♥ Saved':'♡ Save'
   $('queue').textContent=queue.includes(f)?'✓ Queued':'+ Queue'
   $('library').textContent='My list'+(queue.length?' · '+queue.length:'')
@@ -108,7 +139,14 @@ on('library',library)
 for(const close of document.querySelectorAll('.close'))close.onclick=()=>close.parentElement.close()
 on('settings',()=>{$('camera').hidden=flat;$('captions').hidden=!watch;$('options').showModal()})
 for(const f of films){
-  const card=button("",()=>{select(f,watch);if(!watch)scrollTo(0,0)})
+  const card=button("",()=>{
+    gridOrigin={card,top:card.getBoundingClientRect().top}
+    select(f,watch)
+    if(!watch){
+      $('title').focus({preventScroll:true})
+      $('watch').scrollIntoView({block:'nearest'})
+    }
+  })
   const thumb=new Image()
   thumb.alt='';thumb.loading='lazy';thumb.src='/thumbnails/'+f.id+'.jpg'
   const name=document.createElement('span'),credit=document.createElement('small')
@@ -179,6 +217,7 @@ function enter(){
 function select(f,open=false){
   if(f!==current()){
     if(frame&&!ready)return notice('Player is loading. Try again or return home.')
+    if(!selection.includes(f))filterGrid('')
     index=films.indexOf(f)
     resetPicture()
     if(frame)sendFilm()
@@ -187,7 +226,7 @@ function select(f,open=false){
   else {cruising=false;center();layout();refresh()}
 }
 function leave(){
-  unload();watch=false;route();center();layout();$('watch').focus({preventScroll:true})
+  unload();watch=false;route();center();layout();refresh();$('watch').focus({preventScroll:true})
 }
 on('watch',enter);on('back',leave);on('decline',leave)
 on('allow',()=>{
@@ -218,13 +257,16 @@ addEventListener('message',e=>{
     if(playing||ms>0)halo.setAttribute('data-picture','')
   }
 })
+function adjacent(step){
+  return selection[(selection.indexOf(current())+step+selection.length)%selection.length]
+}
 function next(){
-  const f=queue.find(f=>f!==current())||films[(index+1)%films.length]
+  const f=queue.find(f=>f!==current())||adjacent(1)
   select(f,true)
 }
 on('next',next)
-on('prev',()=>select(films[(index+films.length-1)%films.length]))
-on('forward',()=>select(films[(index+1)%films.length]))
+on('prev',()=>select(adjacent(-1)))
+on('forward',()=>select(adjacent(1)))
 function lighting(){
   v.glow=$('glow').selectedIndex
   $('rim').setAttribute('aria-pressed',!!v.glow)
@@ -294,7 +336,7 @@ on('side',()=>{side=!side;if(!side)cruising=false;layout()})
 on('hide',()=>{cruising=true;side=true;layout()})
 on('show',()=>{cruising=false;center();layout()})
 on('flat',()=>{flat=true;center();layout()})
-on('flow',()=>{flat=false;center();layout()})
+on('flow',()=>{filterGrid('');flat=false;center();layout();refresh()})
 function fallback(){
   draw?.dispose()
   failed=true;flat=true;draw=null;lastStill=null;center();layout()

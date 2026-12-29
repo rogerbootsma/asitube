@@ -85,9 +85,31 @@ function Grouping({route, runtime, follow}: Pick<Props, 'route' | 'runtime' | 'f
 export default function BrowseBar({route, runtime, follow, labels, selected, choose}: Props) {
   const bar = useRef<HTMLDivElement>(null)
   const rail = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [expanded, setExpanded] = useState(false)
+  useEffect(() => {
+    if (!expanded) return
+    const close = (e: Event) => {
+      if (!bar.current?.contains(e.target as Node)) setExpanded(false)
+    }
+    const wide = matchMedia('(min-width: 641px)')
+    const reset = () => setExpanded(false)
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('focusin', close)
+    wide.addEventListener('change', reset)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('focusin', close)
+      wide.removeEventListener('change', reset)
+    }
+  }, [expanded])
   const [offset, setOffset] = useState(0)
   const order = labels.map((_, i) => (i + offset) % labels.length)
   const motion = useRef(0)
+  useLayoutEffect(() => {
+    setOffset(0)
+    rail.current!.scrollLeft = 0
+  }, [runtime])
   function rotate(step: number) {
     const row = rail.current!
     const edge = step > 0 ? row.firstElementChild : row.lastElementChild
@@ -117,6 +139,7 @@ export default function BrowseBar({route, runtime, follow, labels, selected, cho
       el.dataset.right = String(el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
     }
     function wheel(event: WheelEvent) {
+      if (trigger.current?.offsetWidth) return
       if (event.ctrlKey || event.metaKey || (event.target as Element).closest('#grouping-options')) return
       const value = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
       if (!value) return
@@ -167,6 +190,11 @@ export default function BrowseBar({route, runtime, follow, labels, selected, cho
   return (
     <div className="browseBar" ref={bar} role="group" aria-label="Group films"
       onKeyDown={e => {
+        if (e.key === 'Escape' && expanded) {
+          setExpanded(false)
+          trigger.current?.focus()
+          return
+        }
         const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button[aria-pressed]'))
         const index = buttons.indexOf(e.target as HTMLButtonElement)
         if (index < 0) return
@@ -175,21 +203,31 @@ export default function BrowseBar({route, runtime, follow, labels, selected, cho
         e.preventDefault()
         buttons[next]?.focus()
       }}>
-      <Grouping route={route} runtime={runtime} follow={follow}/>
-      <button type="button" className="allFilms" aria-pressed={!selected.length}
-        onClick={() => {setOffset(0); rail.current!.scrollLeft = 0; choose(-1)}}>All</button>
-      <div className="categoryWindow">
-        {arrow(-1)}
-        <div className="categories" ref={rail} role="group" aria-label={runtime ? 'Runtime ranges' : 'Film genres'} aria-description="Select one or more. Choose All to reset.">
-          {order.map(i => (
-            <button type="button" key={labels[i]} aria-pressed={selected.includes(i)}
-              onClick={e => {
-                e.currentTarget.scrollIntoView({block:'nearest',inline:'nearest'})
-                choose(i)
-              }}>{labels[i]}</button>
-          ))}
+      <button ref={trigger} className="filterTrigger" type="button" aria-expanded={expanded}
+        aria-controls="film-filters" onClick={() => setExpanded(!expanded)}>
+        Filters{selected.length ? ' · ' + selected.length : ''}
+      </button>
+      <div id="film-filters" data-open={expanded}>
+        <Grouping key={String(runtime)} route={route} runtime={runtime} follow={follow}/>
+        <div className="compactGroups">
+          <a href={route} aria-current={!runtime ? 'page' : undefined} onClick={follow}>Genre</a>
+          <a href={route + '?by=runtime'} aria-current={runtime ? 'page' : undefined} onClick={follow}>Runtime</a>
         </div>
-        {arrow(1)}
+        <button type="button" className="allFilms" aria-pressed={!selected.length}
+          onClick={() => {setOffset(0); rail.current!.scrollLeft = 0; choose(-1)}}>All</button>
+        <div className="categoryWindow">
+          {arrow(-1)}
+          <div className="categories" ref={rail} role="group" aria-label={runtime ? 'Runtime ranges' : 'Film genres'} aria-description="Select one or more. Choose All to reset.">
+            {order.map(i => (
+              <button type="button" key={labels[i]} aria-pressed={selected.includes(i)}
+                onClick={e => {
+                  e.currentTarget.scrollIntoView({block:'nearest',inline:'nearest'})
+                  choose(i)
+                }}>{labels[i]}</button>
+            ))}
+          </div>
+          {arrow(1)}
+        </div>
       </div>
     </div>
   )

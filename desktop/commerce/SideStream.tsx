@@ -4,6 +4,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type PointerEvent,
@@ -86,7 +87,9 @@ type Props = {
   all: Entry[]
   toggleGroup: (index:number) => void
   start?: string
-  onCinema: (key: string) => void
+  listReturn?: {key: string; top: number}
+  onDismissList: () => void
+  onCinema: (key: string, listTop?: number) => void
   play: (key:string) => void
   current?: string
   sideFlow: boolean
@@ -96,7 +99,7 @@ type Props = {
   onSelect: (key: string) => void
 }
 
-export default function SideStream({ renderHeader, films, all, toggleGroup, start, onCinema, onSelect, current, play, sideFlow, upcoming, toggleNext, switchFilm }: Props) {
+export default function SideStream({ renderHeader, films, all, toggleGroup, start, listReturn, onDismissList, onCinema, onSelect, current, play, sideFlow, upcoming, toggleNext, switchFilm }: Props) {
   const library = usePlaylists()
   const [selection, show] = useState<Selection>(() => ({
     film: all[0],
@@ -114,6 +117,22 @@ export default function SideStream({ renderHeader, films, all, toggleGroup, star
   const hold = useRef(-1)
   const timer = useRef<number | undefined>(undefined)
   const stage = useRef<HTMLDivElement>(null)
+  const listNode = useRef<HTMLElement>(null)
+  const restored = useRef<Props['listReturn']>(undefined)
+  useLayoutEffect(() => {
+    if (current) {
+      restored.current = undefined
+      setList(false)
+    } else if (listReturn && restored.current !== listReturn) {
+      if (!list) return setList(true)
+      const node = listNode.current!
+      const row = node.querySelector<HTMLButtonElement>('button[data-film="' + CSS.escape(listReturn.key) + '"]')
+      node.scrollTop = listReturn.top
+      row?.focus({preventScroll:true})
+      row?.scrollIntoView({block:'nearest'})
+      restored.current = listReturn
+    }
+  }, [current, list, listReturn])
   const active = selection.film
   useEffect(() => {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)')
@@ -135,7 +154,6 @@ export default function SideStream({ renderHeader, films, all, toggleGroup, star
     setPreview(null)
     grab.current = null
     dragging(null)
-    if (current) setList(false)
   }, [current, all])
   function clear() {
     clearTimeout(timer.current)
@@ -200,7 +218,7 @@ export default function SideStream({ renderHeader, films, all, toggleGroup, star
       <div className={css.strip}>
         {(['about', 'creator', 'tools'] as const).map((p) => {
           const label = {
-            about: 'Film summary',
+            about: f.details?.summary?.trim() ? 'Film summary' : 'Film details',
             creator: 'Creator and socials',
             tools: 'Tools used',
           }[p]
@@ -341,9 +359,10 @@ export default function SideStream({ renderHeader, films, all, toggleGroup, star
         </div>
       )} />
     {renderHeader((index) => {
+      if (listNode.current) listNode.current.scrollTop = 0
       toggleGroup(index)
       clear()
-      if (!document.activeElement?.matches('.categories button:focus-visible')) stage.current?.focus({preventScroll:true})
+      if (!document.activeElement?.matches('#film-filters button:focus-visible, #film-filters[data-open=true] button')) stage.current?.focus({preventScroll:true})
     }, (
       <>
         <button
@@ -371,6 +390,7 @@ export default function SideStream({ renderHeader, films, all, toggleGroup, star
           aria-label={list ? 'Back to stream' : 'List'}
           onClick={() => {
             clear()
+            if (list) onDismissList()
             setList(!list)
           }}
         >
@@ -390,8 +410,10 @@ export default function SideStream({ renderHeader, films, all, toggleGroup, star
             grab.current = null
             dragging(null)
             clear()
-          } else if (list) setList(false)
-          else clear()
+          } else if (list) {
+            onDismissList()
+            setList(false)
+          } else clear()
           return
         }
         if (e.target !== stage.current) return
@@ -405,10 +427,10 @@ export default function SideStream({ renderHeader, films, all, toggleGroup, star
       }}
     >
       {list ? (
-        <section className={css.list} aria-label="Film list">
+        <section className={css.list} aria-label="Film list" ref={listNode}>
           {films.map((item) => (
             <article key={item.video_key}>
-              <button onClick={() => onCinema(item.video_key)}>
+              <button data-film={item.video_key} onClick={() => onCinema(item.video_key, listNode.current!.scrollTop)}>
                 <img alt="" loading="lazy" src={thumbnail(item.video_key)} />
                 <strong>{item.title}</strong>
                 <small>
@@ -464,6 +486,7 @@ export default function SideStream({ renderHeader, films, all, toggleGroup, star
                     {' '}
                     · {f.genre} · {duration(f.duration_seconds)}
                   </small>
+                  {selection.panel === 'about' && f.details?.summary?.trim() && <p>{f.details.summary}</p>}
                   {selection.panel === 'tools' && (
                     <p>
                       <b>Tools used</b>

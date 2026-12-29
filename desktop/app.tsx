@@ -21,9 +21,12 @@ type Item = {
 }
 type Lane = { label: string; id: string; films: Item[] }
 type Data = { scope: string; title: string; lanes: Lane[] }
+type ListReturn = { key: string; top: number; groups: string[] }
 const channel=(id:string)=>id.startsWith('@')?'https://www.youtube.com/'+id:'https://www.youtube.com/channel/'+id
 function readPage() {
-  return {url: new URL(location.href), resume: history.state?.resume as string | undefined}
+  const {resume, filmList} = history.state ?? {}
+  return {url: new URL(location.href), resume: resume as string | undefined,
+    filmList: filmList as ListReturn | undefined}
 }
 const desktop = true
 function Fullscreen() {
@@ -85,6 +88,10 @@ function byRuntime(films: Item[]): Lane[] {
     }))
     .filter((l) => l.films.length)
 }
+function listFilters(lanes: Lane[], saved?: ListReturn) {
+  // Lane IDs survive catalog reordering. Preserve selection order for mixed lists.
+  return (saved?.groups ?? []).map(id => lanes.findIndex(lane => lane.id === id)).filter(i => i >= 0)
+}
 function Credits({ film }: { film: Item }) {
   return (
     <div className="credits">
@@ -110,7 +117,7 @@ function Credits({ film }: { film: Item }) {
 }
 export function CinemaApp({ data }: { data: Data }) {
   // Keep the fullscreen document alive when switching lanes or opening a screen.
-  const [{url, resume}, setPage] = useState(readPage)
+  const [{url, resume, filmList}, setPage] = useState(readPage)
   const [venue, setVenue] = useState(recalledRoom)
   useEffect(() => { rememberVenue(venue) }, [venue])
   const hash = url.hash
@@ -162,9 +169,18 @@ export function CinemaApp({ data }: { data: Data }) {
   const categories = useMemo(() => runtime ? byRuntime(data.lanes.flatMap((l) => l.films)) : data.lanes, [runtime, data])
   // Keep the two sets of toggles independent when switching the grouping menu.
   const axis = runtime ? 'runtime' : 'genre'
-  const [filters, setFilters] = useState<{genre:number[]; runtime:number[]}>({genre:[], runtime:[]})
+  const [filters, setFilters] = useState(() => ({
+    genre: runtime ? [] : listFilters(categories, filmList),
+    runtime: runtime ? listFilters(categories, filmList) : [],
+  }))
   const selected = filters[axis]
+  function forgetList() {
+    if (!history.state?.filmList) return
+    history.replaceState({...history.state, filmList: undefined}, '')
+    setPage(readPage())
+  }
   function toggleGroup(index:number) {
+    forgetList()
     setFilters(previous => {
       const active = previous[axis]
       const picked = index < 0 ? [] : active.includes(index)
@@ -181,6 +197,9 @@ export function CinemaApp({ data }: { data: Data }) {
   const films = categories.flatMap((l) => l.films)
   const filmId = requestedVenue(url) && url.searchParams.get('film')
   const current = films.find(f => watch(f.video_key) === url.pathname || (filmId && f.video_key === 'yt:' + filmId))
+  useEffect(() => {
+    document.title = current ? current.title + ' — ASITube' : 'ASITube — Video Flow'
+  }, [current?.title])
   const closeFilm = current ? () => navigate(venue === 'classic' || venue === 'station' ? route : collection, current.video_key) : undefined
   const sequence = selected.length ? mix : films
   const following = current ? sequence[(sequence.indexOf(current) + 1) % sequence.length] : undefined
@@ -196,17 +215,28 @@ export function CinemaApp({ data }: { data: Data }) {
   const first = films.find((f) => f.video_key === resume || hash === '#film-' + f.video_key)
   const stageFilm = current || (desktop ? first || films[0] : undefined)
   const roomMode = !current ? 'browse' : hash === '#2d' ? '2d' : 'drive-in'
-  function choose(key: string, mode: string) {
+  function choose(key: string, mode: string, listTop?: number) {
     const film = films.find((f) => f.video_key === key)
     if (!film) return
-    if (!current) history.replaceState({resume: key}, '', collection)
+    if (!current) {
+      const state = {resume: key, filmList: listTop === undefined ? undefined :
+        {key, top: listTop, groups: selected.map(i => categories[i].id)}}
+      history.replaceState(state, '', collection)
+    }
     navigate(link(film) + mode)
   }
   useEffect(() => {
     function change() {
-      const explicit = requestedVenue(new URL(location.href))
+      const page = readPage()
+      const explicit = requestedVenue(page.url)
       if (explicit) setVenue(explicit)
-      setPage(readPage())
+      if (page.filmList) {
+        const byTime = page.url.searchParams.get('by') === 'runtime'
+        const lanes = byTime ? byRuntime(data.lanes.flatMap(l => l.films)) : data.lanes
+        const restored = listFilters(lanes, page.filmList)
+        setFilters(previous => ({...previous, [byTime ? 'runtime' : 'genre']: restored}))
+      }
+      setPage(page)
     }
     window.addEventListener('hashchange', change)
     if (desktop) window.addEventListener('popstate', change)
@@ -214,7 +244,7 @@ export function CinemaApp({ data }: { data: Data }) {
       window.removeEventListener('hashchange', change)
       window.removeEventListener('popstate', change)
     }
-  }, [])
+  }, [data])
   useEffect(() => {
     if (current || !holder.current) return
     if (!desktop && (hash === '#guide' || hash.startsWith('#lane-'))) {
@@ -230,7 +260,7 @@ export function CinemaApp({ data }: { data: Data }) {
       const stage = node.querySelector<HTMLElement>('[aria-label^="Film river"]')
       if (stage && !focused) {
         focused = true
-        stage.focus({ preventScroll: true })
+        if (!document.activeElement?.closest('#film-filters[data-open=true]')) stage.focus({ preventScroll: true })
       }
       const preview = stage?.querySelector('[aria-label="Film preview"]')
       if (!desktop && preview && !active) preview.scrollIntoView({ block: 'nearest' })
@@ -371,14 +401,16 @@ export function CinemaApp({ data }: { data: Data }) {
               films={mix} all={all} toggleGroup={toggleGroup}
               renderHeader={(chooseGroup, actions) => browseSlot && createPortal(
                 <>
-                  <BrowseBar route={route} key={query} runtime={runtime} follow={follow} labels={categories.map(l => l.label)}
+                  <BrowseBar route={route} runtime={runtime} follow={follow} labels={categories.map(l => l.label)}
                     selected={selected} choose={chooseGroup} />
                   <div className="streamTools">{actions}<Fullscreen /></div>
                 </>, browseSlot
               )}
               start={first?.video_key}
+              listReturn={filmList}
+              onDismissList={forgetList}
               onSelect={(key) => choose(key, '#2d')}
-              onCinema={key => choose(key, '#drive-in')}
+              onCinema={(key, top) => choose(key, '#drive-in', top)}
             />
           </div>
         </section>
