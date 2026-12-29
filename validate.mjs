@@ -49,7 +49,7 @@ console.log(`Validated ${files.filter(x=>x.endsWith('.html')).length} pages, ${r
 // GitHub Pages publishes every file in dist. Keep this explicit, including watch IDs.
 const catalog=JSON.parse(await readFile('src/catalog.json','utf8'));
 const ids=catalog.map(f=>f.id);
-if(ids.length!==72||new Set(ids).size!==72||createHash('sha256').update(JSON.stringify(catalog)).digest('hex')!=='079e45a1cb54448fa37a3f47c9132b72ce682a89e978aef9c2d6e3d9e3998b11')throw Error('Review public catalog changes');
+if(ids.length!==71||new Set(ids).size!==71||createHash('sha256').update(JSON.stringify(catalog)).digest('hex')!=='ae0976d528eeac9ca419d1327e67276ce1cb28df025561e4537ba3fac03605e2')throw Error('Review public catalog changes');
 const photos=ids.flatMap(id=>['thumbnails/'+id+'.jpg','thumbnails/'+id+'-large.jpg']);
 for(const photo of photos)checkThumbnail(await readFile(resolve(root,photo)));
 // Only the approved ASIT-04 web exports belong in the site.
