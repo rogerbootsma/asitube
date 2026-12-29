@@ -3,74 +3,31 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Film } from '../../contracts/types'
+import { type List, initial, tidy, validName, validKey, loadPlaylists, observePlaylists } from '../../src/playlists'
 import css from './localPlaylists.module.css'
 
-type List = { name: string; keys: string[] }
-const storageKey = 'asi:local-playlists:v1'
-const initial = (): List[] => [{ name: 'Watch later', keys: [] }]
-const validKey = (key: unknown): key is string =>
-  typeof key === 'string' && /^(yt:[a-zA-Z0-9_-]{11}|x:[1-9][0-9]{0,19})$/.test(key)
-const tidy = (s: string) => s.trim().replace(/\s+/gu, ' ').normalize('NFC')
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 const countLabel = (n: number) => (n === 1 ? '1 film' : n + ' films')
-const validName = (s: unknown): s is string =>
-  typeof s === 'string' &&
-  !!s &&
-  s.length <= 64 &&
-  s === tidy(s) &&
-  !/[\u0000-\u001f\u007f]/.test(s)
-function decode(raw: string): List[] {
-  const lists: unknown = JSON.parse(raw)
-  if (!Array.isArray(lists) || lists[0]?.name !== 'Watch later') throw Error()
-  const names = new Set<string>()
-  return lists.map((list) => {
-    if (
-      !validName(list?.name) ||
-      names.has(list.name.toLowerCase()) ||
-      !Array.isArray(list.keys) ||
-      !list.keys.every(validKey) ||
-      new Set(list.keys).size !== list.keys.length
-    )
-      throw Error()
-    names.add(list.name.toLowerCase())
-    return { name: list.name, keys: list.keys }
-  })
-}
 
 export function usePlaylists() {
   const [lists, setLists] = useState<List[]>(initial)
   const [panel, setPanel] = useState<{ key: string | null } | null>(null)
   const [warning, warn] = useState('')
-  const snapshot = useRef<string | null | undefined>(undefined)
+  const [message, announce] = useState('')
+  const store = useRef<ReturnType<typeof loadPlaylists> | null>(null)
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(storageKey)
-      const loaded = raw === null ? initial() : decode(raw)
-      snapshot.current = raw
-      setLists(loaded)
-    } catch {
-      // Do not replace an unreadable or damaged collection.
-      snapshot.current = undefined
-      warn('Could not read local playlists. Changes last only on this page.')
+    function reload() {
+      store.current = loadPlaylists()
+      setLists(store.current.lists)
+      warn(store.current.warning)
+      announce('')
     }
+    reload()
+    return observePlaylists(reload)
   }, [])
   const update = useCallback((next: List[]) => {
     setLists(next)
-    if (snapshot.current === undefined) return
-    try {
-      if (window.localStorage.getItem(storageKey) !== snapshot.current) {
-        warn(
-          'Playlists changed in another window. Changes here are temporary. Reload to see the stored lists.',
-        )
-        return
-      }
-      const raw = JSON.stringify(next)
-      window.localStorage.setItem(storageKey, raw)
-      snapshot.current = raw
-      warn('')
-    } catch {
-      warn('Local storage is full or blocked. Changes last only on this page.')
-    }
+    if (store.current) warn(store.current.save(next))
   }, [])
   const keys = useMemo(() => new Set(lists.flatMap((l) => l.keys)), [lists])
   const saved = useCallback((key: string) => keys.has(key), [keys])
@@ -78,7 +35,10 @@ export function usePlaylists() {
     if (validKey(key)) setPanel({ key })
   }, [])
   const browse = useCallback(() => setPanel({ key: null }), [])
-  const dismiss = useCallback(() => setPanel(null), [])
+  const dismiss = useCallback(() => {
+    setPanel(null)
+    announce('')
+  }, [])
   return {
     saved,
     manage,
@@ -88,6 +48,8 @@ export function usePlaylists() {
     lists,
     panel,
     warning,
+    message,
+    announce,
     update,
     dismiss,
   }
@@ -138,7 +100,7 @@ export function PlaylistDialog(props: Props) {
 }
 
 function Panel({ library, films, onWatch, target }: Props & { target: string | null }) {
-  const { lists, warning, update, dismiss } = library
+  const { lists, warning, update, dismiss, message, announce } = library
   const dialog = useRef<HTMLDialogElement>(null)
   const field = useRef<HTMLInputElement>(null)
   const title = useId(),
@@ -147,7 +109,6 @@ function Panel({ library, films, onWatch, target }: Props & { target: string | n
   const [selected, select] = useState<string | null>(null)
   const [name, edit] = useState('')
   const [error, setError] = useState('')
-  const [message, announce] = useState('')
   const lookup = useMemo(() => new Map(films.map((f) => [f.video_key, f])), [films])
   const current = selected === null ? undefined : lists.find((l) => l.name === selected)
   const film = target === null ? undefined : lookup.get(target)

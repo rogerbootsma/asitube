@@ -6,6 +6,7 @@ import {sampleThumbnail,edgeGradient} from './thumbnailGlow'
 import {localTrack,lightBeat} from './avatars/subtitles'
 import {cueAt} from './cues'
 import {playbackMenus} from './playbackMenus'
+import {loadPlaylists,observePlaylists} from './playlists'
 
 const $=id=>document.getElementById(id)
 const on=(id,fn)=>$(id).onclick=fn
@@ -26,12 +27,20 @@ let cruising=true
 let flat=autoEco()||reduce.matches||innerWidth<900||innerHeight<560
 let paused=reduce.matches,side=true,draw,failed=false,watch=false,frame,ready=false
 let index=0,zones,stopSample,ms=0,playing=false,sheet,trackToken=0,noticeTimer
-let saved=[],queue=[]
-const key='asitube:saved:1'
-try{
-  const ids=JSON.parse(localStorage.getItem(key))
-  if(Array.isArray(ids))saved=films.filter(f=>ids.includes(f.id))
-}catch{}
+const queue=[],byKey=new Map(films.map(f=>['yt:'+f.id,f]))
+let store,saved
+function loadSaved(){
+  store=loadPlaylists()
+  saved=store.lists[0].keys.map(k=>byKey.get(k)).filter(Boolean)
+  if(store.warning)notice(store.warning)
+}
+loadSaved()
+observePlaylists(()=>{
+  $('notice').hidden=true
+  loadSaved()
+  refresh()
+  if($('drawer').open)library()
+})
 function notice(text){
   $('notice').textContent=text
   $('notice').hidden=false
@@ -65,12 +74,16 @@ function refresh(){
 }
 function toggle(list,f){
   const n=list.indexOf(f)
-  if(n<0)list.push(f)
+  if(n<0&&list===saved)list.unshift(f)
+  else if(n<0)list.push(f)
   else list.splice(n,1)
   refresh()
   if(list===saved){
-    try{localStorage.setItem(key,JSON.stringify(saved.map(x=>x.id)))}
-    catch{return notice('Storage unavailable. Saved for this page only.')}
+    // Change only this film. Keep custom playlists and unavailable entries.
+    const later=store.lists[0],key='yt:'+f.id
+    later.keys=n<0?[key,...later.keys]:later.keys.filter(k=>k!==key)
+    const warning=store.save(store.lists)
+    if(warning)return notice(warning)
   }
   notice(n>=0?'Removed from list':list===saved?'Saved on this device':'Added to queue')
 }

@@ -31,7 +31,7 @@ for(const [file,entry] of [['scene','cinema/renderer.ts'],['flow','entry.tsx']])
   for(const path of Object.keys(result.metafile.inputs)){
     if(path.startsWith('desktop/cinema/upholstery/'))throw Error('Eager upholstery dependency '+path)
     if(/^desktop\/(classic|station)\//.test(path)||(file==='flow'&&/^node_modules\/three\//.test(path)))throw Error('Eager scene dependency '+path)
-    if(!/^(desktop\/|src\/(art\.js|catalog\.json|playbackMenus\.ts|cabinLayers\.ts)$|node_modules\/(three|react|react-dom|scheduler)\/)/.test(path)||/\.private\.|localCabin|localCast\/|^private\//.test(path))throw Error(path)
+    if(!/^(desktop\/|src\/(art\.js|catalog\.json|playbackMenus\.ts|cabinLayers\.ts|playlists\.ts)$|node_modules\/(three|react|react-dom|scheduler)\/)/.test(path)||/\.private\.|localCabin|localCast\/|^private\//.test(path))throw Error(path)
   }
   for(const output of result.outputFiles){
     const size=gzipSync(output.contents,{level:9}).length
