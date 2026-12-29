@@ -34,6 +34,17 @@ try{
   assert(page.url().replace('?lite=1','').endsWith('/watch/yt/'+films[0].id+'/#drive-in'))
   await click('allow')
   const film=page.frameLocator('#embed iframe').locator('iframe')
+  // Compare the player only after its turn has finished.
+  async function settle(target){
+    let last
+    for(let i=0;i<40;i++){
+      const now=JSON.stringify(await target.boundingBox())
+      if(now===last)return page.waitForTimeout(100)
+      last=now
+      await page.waitForTimeout(120)
+    }
+    throw Error('Player kept moving')
+  }
   await film.waitFor()
   const original=await film.elementHandle()
   await page.waitForSelector('.filmHalo[data-picture]')
@@ -75,7 +86,7 @@ try{
     await page.click('#options .close')
     for(const direction of ['ArrowLeft','ArrowRight']){
       for(let i=0;i<8;i++)await page.keyboard.press(direction)
-      await page.waitForTimeout(100)
+      await settle(film)
       const points=await page.evaluate(()=>{
         const pts=[]
         for(let x=45;x<innerWidth;x+=75)for(let y=120;y<690;y+=70){

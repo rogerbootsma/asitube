@@ -92,7 +92,6 @@ try {
       await car.press('Home')
       await page.mouse.move(10,height-10)
       await button('View').click()
-      await button('View').click()
       await page.getByLabel('Film view',{exact:true}).selectOption('standard')
       await button('View').click()
       await button('Close menu').waitFor({state:'hidden'})

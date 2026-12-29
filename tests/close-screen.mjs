@@ -10,7 +10,14 @@ try {
   const snap=async label=>sharp(await page.screenshot()).resize(1200).png().toFile('qa/close-'+label+'.png')
   const opacity=async v=>page.waitForFunction(v=>getComputedStyle(document.querySelector('.closeScreen')).opacity===String(v),v)
   const corner=async()=>{
-    const r=await screen.boundingBox()
+    // Aim at the settled frame, not at one that is still resizing.
+    let r=await screen.boundingBox()
+    for(let i=0;i<30;i++){
+      await page.waitForTimeout(150)
+      const now=await screen.boundingBox()
+      if(JSON.stringify(now)===JSON.stringify(r))break
+      r=now
+    }
     await page.mouse.move(r.x+r.width+3,r.y+r.height-54)
     await opacity(1)
   }
@@ -82,6 +89,8 @@ try {
   assert(exit.x>=enlarged.x+enlarged.width-.2 && exit.x+exit.width<=1280.2)
   await page.mouse.move(10,710)
   await btn('Restore video').click()
+  await page.locator('.asi-cinema[data-wide=false]').waitFor()
+  await page.waitForTimeout(400)
   await corner()
   await close.click()
   await verify()

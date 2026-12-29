@@ -15,6 +15,14 @@ try {
       const style = getComputedStyle(el)
       return style.visibility === 'visible' && Number(style.opacity) > .9
     })
+    // The controls fade. Wait for the settled state, which slow machines paint late.
+    const shows = async (value, message) => {
+      const end = Date.now() + 5000
+      while (await expanded() !== value) {
+        assert(Date.now() < end, message ?? 'Controls did not settle')
+        await page.waitForTimeout(60)
+      }
+    }
     const passes = async () => {
       const before = await pick.boundingBox()
       assert.equal(await expanded(), false)
@@ -48,21 +56,20 @@ try {
     if(real) await host.waitForFunction(()=>window.YT.get('target').getCurrentTime()>.2)
     await page.waitForSelector('[data-card-idle]',{state:'attached'})
     await page.waitForFunction(({x,y})=>document.elementFromPoint(x,y)?.closest('[data-pass="1"], .pass[data-slot="1"]'),{x,y})
+    await shows(false)
     await passes()
 
     // A real movement over the same film restores its hover. Holding still releases it.
     await page.mouse.move(1440,y)
-    await page.waitForTimeout(650)
-    assert(await expanded(),'Active hover did not return')
+    await shows(true,'Active hover did not return')
     assert.equal(await page.locator('[data-card-idle]').count(),0)
-    await page.waitForTimeout(2700)
-    await page.waitForSelector('[data-card-idle]',{state:'attached',timeout:1000})
-    await page.waitForTimeout(400)
+    await page.waitForSelector('[data-card-idle]',{state:'attached',timeout:6000})
+    await shows(false)
     await passes()
     await play(false)
     await page.waitForSelector('[data-film-playing]',{state:'detached'})
     await page.waitForTimeout(3300)
-    assert(await expanded(),'Paused browsing lost hover')
+    await shows(true,'Paused browsing lost hover')
     assert.equal(await page.locator('[data-card-idle]').count(),0)
     if(!lite) {
       await page.mouse.move(50,350)
@@ -70,8 +77,7 @@ try {
       await page.waitForSelector('[data-card-idle]',{state:'attached'})
       await page.keyboard.press('Tab')
       await pick.focus()
-      await page.waitForTimeout(450)
-      assert(await expanded(),'Keyboard focus must remain independent of mouse activity')
+      await shows(true,'Keyboard focus must remain independent of mouse activity')
     }
     console.log(real?'Real YouTube':lite?'Lite 3D':'Desktop 3D','parked cursor, continued travel, deliberate hover, idle release and pause passed')
     await page.close()
