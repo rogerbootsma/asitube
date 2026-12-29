@@ -1,5 +1,6 @@
 // Builds the Orbital Station as three lazy modules, the way build-classic.mjs builds the Classic Cinema.
 import {build} from 'esbuild'
+import {textureUnitsPlugin} from './texture-units.mjs'
 import {createHash} from 'node:crypto'
 import {readFile, writeFile} from 'node:fs/promises'
 import {basename} from 'node:path'
@@ -13,7 +14,7 @@ export async function buildStation(entry = 'desktop/station/prototypes/station/s
     entryPoints: {station: entry, 'station-guests': 'desktop/station/prototypes/station/guests.ts'},
     bundle: true, splitting: true, format: 'esm', minify: true, target: 'es2022', write: false, metafile: true,
     outdir: 'dist', chunkNames: 'station-core',
-    plugins: [{name: 'station-shaders', setup(c) { c.onLoad({filter: /\.ts$/}, async ({path}) => ({contents: strip(await readFile(path, 'utf8')), loader: 'ts'})) }}]})
+    plugins: [textureUnitsPlugin, {name: 'station-shaders', setup(c) { c.onLoad({filter: /\.ts$/}, async ({path}) => ({contents: strip(await readFile(path, 'utf8')), loader: 'ts'})) }}]})
   for (const name of Object.keys(result.metafile.inputs))
     if(name!=='desktop/look.ts'&&name!=='desktop/classic/prototypes/audience/sharedSeats.ts'&&!/^(desktop\/station\/|node_modules\/three\/)/.test(name)) throw Error('Unexpected input ' + name)
   const modules = Object.fromEntries(result.outputFiles.map(f => [basename(f.path), f.text]))

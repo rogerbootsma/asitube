@@ -1,4 +1,5 @@
 import {build} from 'esbuild'
+import {textureUnitsPlugin} from './texture-units.mjs'
 import {readFile,writeFile} from 'node:fs/promises'
 import {basename} from 'node:path'
 import {gzipSync} from 'node:zlib'
@@ -13,7 +14,7 @@ export async function buildClassic(){
   const result=await build({tsconfigRaw:{},
     entryPoints:{classic:'desktop/classic/prototypes/classic/cinema.ts',guests:'desktop/classic/prototypes/audience/audience.ts'},
     bundle:true,splitting:true,format:'esm',minify:true,target:'es2022',write:false,metafile:true,
-    outdir:'dist',chunkNames:'classic-core',plugins:[{name:'classic-shaders',setup(ctx){
+    outdir:'dist',chunkNames:'classic-core',plugins:[textureUnitsPlugin,{name:'classic-shaders',setup(ctx){
       ctx.onLoad({filter:/\.ts$/},async({path})=>({contents:strip(await readFile(path,'utf8')),loader:'ts'}))
     }}]
   })
