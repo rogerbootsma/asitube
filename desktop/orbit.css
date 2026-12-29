@@ -1130,3 +1130,6 @@ body:has(.watch:not([data-room="browse"]),[aria-label="Film preview"],dialog[ope
 #aboutViewing h2{margin:0;font:700 19px/1.4 system-ui}
 #aboutViewing button{float:right;padding:0 7px;font:22px/1.2 system-ui;background:none;border:0;cursor:pointer;color:inherit}
 #aboutViewing a{color:#a4ffda;text-decoration:underline}
+/* The film title gives way on laptops. Button labels stay on one line. */
+.watchStrip :is(.flowSwitch,.modeKey,.original,.skipFilm) { flex: none; white-space: nowrap; }
+.watchStrip .filmLabel { min-width: 0; }
