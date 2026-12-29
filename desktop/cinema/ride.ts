@@ -31,6 +31,11 @@ async function load() {
   }
   return streams
 }
+/** Starts the download without waiting for the renderer. A failure is retried on use. */
+export function warmRide() {
+  cache[slot]??=load().catch(error=>{delete cache[slot];throw error})
+  cache[slot].catch(()=>{})
+}
 export async function resource(name:string) {
   const index=names.indexOf(name)
   if(index<0)throw Error('Unknown scene component')

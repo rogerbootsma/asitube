@@ -1,5 +1,7 @@
 import {createRoot} from 'react-dom/client'
 import {CinemaApp} from './app'
+import {recalledRoom} from './core/venue'
+import {warmRide} from './cinema/ride'
 import films from '../src/catalog.json'
 import './orbit.css'
 import './browse.css'
@@ -25,6 +27,7 @@ function start(){
   const data=channel()
   document.documentElement.dataset.rc2Desktop='true'
   const root=document.getElementById('root')!
+  if(recalledRoom()==='desert')warmRide()
   createRoot(root).render(<CinemaApp data={data}/>)
 }
 try{start()}catch{location.replace(location.pathname+'?lite=1'+location.hash)}

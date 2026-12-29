@@ -1,18 +1,18 @@
 import { useEffect, useRef } from 'react'
 import { resource } from './ride'
+import { siteVersion } from '../core/assets'
 import { projectPlayer } from './playerView'
 import { names } from './avatars/dialogue'
 import {SeatsPanel,places,seatNames} from './Seats'
 import { isProduce, produce } from './produce'
 import { loadClassicAsset, loadClassicGuests } from './classicAssets'
 
-const version = document.currentScript instanceof HTMLScriptElement ? new URL(document.currentScript.src).search : ''
 type Classic = typeof import('./renderer')
 let classic: Promise<Classic> | undefined
 export function loadClassic() {
   return classic ??= new Promise<Classic>((resolve, reject) => {
     const script = document.createElement('script')
-    script.src = '/scene.js' + version
+    script.src = '/scene.js' + siteVersion()
     script.onload = () => window.ASIScene ? resolve(window.ASIScene) : reject(Error('Scene unavailable'))
     script.onerror = () => reject(Error('Scene unavailable'))
     document.head.append(script)
@@ -169,9 +169,7 @@ export function Ocean(props: Props) {
     }
     update.current = sync
     media.addEventListener('change', sync)
-    // Lazy initialization can run after flow.js has finished, when currentScript is null.
-    const entry = document.querySelector<HTMLScriptElement>('script[src^="/flow.js?"]')
-    const seaVersion = entry ? new URL(entry.src).search : version
+    const seaVersion = siteVersion()
     const file = '/ocean.js' + seaVersion
     // Kept in variables, so that the bundler leaves these imports to the browser.
     const [land, skies, nights, sounds] = ['island', 'skies', 'night', 'sound'].map(name => '/' + name + '.js' + seaVersion)

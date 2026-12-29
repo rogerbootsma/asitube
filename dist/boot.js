@@ -46,6 +46,21 @@
     script('/cinema.js')
     return
   }
+  // Fetch the default 3D room next to the app instead of after it, and open the
+  // connection for the models. Other venues bring their own files.
+  function early(rel,href,as){
+    const link=document.createElement('link')
+    link.rel=rel
+    link.href=href
+    if(as)link.as=as
+    else link.crossOrigin='anonymous'
+    document.head.append(link)
+  }
+  let room='desert'
+  try{room=sessionStorage.getItem('asi:venue')||room}catch{}
+  const other=/^\/(station|cinema|sea)\//.test(location.pathname)||['station','cinema','sea'].some(v=>params.has(v))
+  if(!other&&(room==='desert'||location.pathname==='/cadillac/'))early('preload','/scene.js'+version,'script')
+  if(location.protocol==='https:')early('preconnect','https://asitube-assets.pages.dev')
   const root=document.createElement('main')
   root.id='root'
   const nav=document.createElement('nav')
