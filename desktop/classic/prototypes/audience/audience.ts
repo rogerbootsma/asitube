@@ -221,7 +221,7 @@ export async function createAudience(cinema: ClassicCinema, options: Options = {
   let limit = lite ? 24 : 60
   const friends = animals({root,uniforms:light,lighting:lightGLSL}, id => {
     const {x,y,z}=places[id]
-    return {id,x,y:y+.432,z:z-.35,turn:0}
+    return {id,x,y:y+.432,z:z-.35,turn:0,chair:{x,y,z}}
   }, ()=>cinema.velvet(1), ()=>options.onGuestError?.())
   let original:number[] | undefined, current:Plan | undefined
   function seating(plan:Plan) {

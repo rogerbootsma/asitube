@@ -8,7 +8,9 @@ import {Script} from 'node:vm';
 import {execFileSync} from 'node:child_process';
 const stationFiles=['station-core.js','station.js','station-guests.js']
 // Standalone lazy modules, required exports and limits in gzip bytes.
-const sceneModules={'seat-animals.js':['makeAnimal',17000],'ocean.js':['mountOcean',150000],'island.js':['island',60000],'skies.js':['skies',90000],'night.js':['night',20000],'sound.js':['sound',8000]}
+const sceneModules={'seat-animals.js':['makeAnimal',17000],'people.js':['makePerson',60000],'ocean.js':['mountOcean',150000],'island.js':['island',60000],'skies.js':['skies',90000],'night.js':['night',20000],'sound.js':['sound',8000]}
+// One shape file per body, fetched when the first person with that body comes in.
+const peopleFiles=['01','02','03','04','05','06','07','08'].map(code=>'people/'+code+'.json')
 const root=resolve('dist');let refs=0;
 const files=await readdir(root,{recursive:true});
 for(const file of files){
@@ -65,7 +67,7 @@ for(const [name,sha] of Object.entries(brand)){
 const manifest=JSON.parse(await readFile(resolve(root,'site.webmanifest'),'utf8'));
 if(manifest.start_url!=='/'||manifest.name!=='ASITube'||manifest.icons.length!==2||[192,512].some(n=>!manifest.icons.some(i=>i.src==='/art/asitube/icon-'+n+'.png'&&i.sizes===n+'x'+n&&i.type==='image/png')))throw Error('Check ASITube app icons');
 const allow=new Set([
-  ...classicFiles,...stationFiles,...Object.keys(brand),'site.webmanifest','cadillac-upholstery.js','seat-animals.js','cabin-samples.webp',
+  ...classicFiles,...stationFiles,...Object.keys(brand),'site.webmanifest','cadillac-upholstery.js','seat-animals.js','people.js',...peopleFiles,'cabin-samples.webp',
   ...photos,
   ...'boot.js scene.js ocean.js island.js skies.js night.js sound.js flow.js flow.css featured.json react-license.txt 404.html about.html app.js cinema.css cinema.js CNAME contact.js identity.html index.html legal.html mark.svg player.css player.html player.js privacy.html robots.txt sitemap.xml style.css three-license.txt world.js'.split(' '),
   ...'asitube-logo.svg asitube-mark-transparent.png asitube-mark.svg social-card-1200x630.png social-card.svg video-watermark-150.png youtube-avatar-800.png youtube-avatar.svg youtube-banner-2560x1440.png youtube-banner-mobile-preview.png youtube-banner.svg'.split(' ').map(name=>'brand/'+name),
@@ -133,6 +135,19 @@ for(const [name,[,limit]] of Object.entries(sceneModules)){
   if(bytes>=limit)throw Error('Scene module over budget '+name+' '+bytes)
   console.log(name,bytes,'gzip bytes, limit',limit)
 }
+const peopleParts=[await readFile('dist/people.js')]
+let peopleBytes=0
+for(const name of peopleFiles){
+  const buf=await readFile('dist/'+name)
+  const body=JSON.parse(buf)
+  if('people/'+body.code+'.json'!==name||!body.head.v.length||!body.hair.v.length)throw Error('Invalid body '+name)
+  const bytes=gzipSync(buf,{level:9}).length
+  if(bytes>=55000)throw Error('Body over budget '+name+' '+bytes)
+  peopleBytes+=bytes
+  peopleParts.push(buf)
+}
+if(!flow.includes(createHash('sha256').update(Buffer.concat(peopleParts)).digest('hex').slice(0,16)))throw Error('Stale people loader')
+console.log('people bodies',peopleBytes,'gzip bytes in',peopleFiles.length,'files')
 const common=['index.html','boot.js','player.js','player.html','player.css']
 for(const path of [['cinema.js','cinema.css'],['scene.js','flow.js','flow.css'],['ocean.js','flow.js','flow.css']]){
   // The browser selects one image according to viewport width. Budget the larger of the two.

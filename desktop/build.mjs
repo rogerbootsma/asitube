@@ -1,5 +1,5 @@
 import {build} from 'esbuild'
-import {writeFile,readFile} from 'node:fs/promises'
+import {writeFile,readFile,mkdir} from 'node:fs/promises'
 import {gzipSync} from 'node:zlib'
 import films from '../src/catalog.json' with {type:'json'}
 import {buildClassic} from './build-classic.mjs'
@@ -22,9 +22,29 @@ for(const name of Object.keys(animals.metafile.inputs))
   if(!['desktop/cinema/seatAnimals.ts','desktop/sea/open/friends.ts','desktop/sea/open/mini.ts'].includes(name))throw Error(name)
 const animalCode=animals.outputFiles[0].contents
 await writeFile('dist/seat-animals.js',animalCode)
+// The low-poly people: one module for the first invitation and one small file per body.
+const bodies=['01','02','03','04','05','06','07','08']
+const folks=await build({entryPoints:['desktop/cinema/seatPeople.ts'],bundle:true,format:'esm',target:'es2022',minify:true,write:false,metafile:true,
+  plugins:[{name:'people-shaders',setup(ctx){ctx.onLoad({filter:/people[\\/]look\.js$/},async({path})=>({loader:'js',
+    // Only comments and indentation inside the shader text.
+    contents:(await readFile(path,'utf8')).replaceAll('\r\n','\n').replace(/`(?:[^`\\]|\\.)*`/g,s=>/void main/.test(s)?s.replace(/^[ \t]*\/\/[^\n]*\n/gm,'').replace(/[ \t]+\/\/ [^\n`$]*$/gm,'').replace(/\n[ \t]+/g,'\n'):s)}))}}]})
+for(const name of Object.keys(folks.metafile.inputs))
+  if(name!=='desktop/cinema/seatPeople.ts'&&!/^desktop\/cinema\/people\/[a-z]+\.(js|ts|json)$/.test(name))throw Error(name)
+const peopleOutput=Object.values(folks.metafile.outputs)[0],peopleCode=folks.outputFiles[0].contents
+if(!peopleOutput.exports.includes('makePerson')||peopleOutput.imports.length)throw Error('Invalid people module')
+await mkdir('dist/people',{recursive:true})
+const peopleParts=[peopleCode]
+for(const code of bodies){
+  const text=Buffer.from(JSON.stringify(JSON.parse(await readFile('desktop/cinema/people/bodies/'+code+'.json','utf8'))))
+  peopleParts.push(text)
+  await writeFile('dist/people/'+code+'.json',text)
+}
+console.log('people.js',peopleCode.length,gzipSync(peopleCode,{level:9}).length)
+await writeFile('dist/people.js',peopleCode)
 const options={bundle:true,format:'iife',jsx:'automatic',minify:true,target:'es2022',write:false,metafile:true,
   alias:{three:'three/src/Three.Core.js'},define:{__STATION_VERSION__:JSON.stringify(stationVersion),__CLASSIC_VERSION__:JSON.stringify(classicVersion),__STUDIO__:'false','process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_RC2_ASSETS':'""'}}
 options.define.__SEAT_ANIMALS__=JSON.stringify(sha(animalCode).slice(0,16))
+options.define.__SEAT_PEOPLE__=JSON.stringify(sha(Buffer.concat(peopleParts)).slice(0,16))
 options.define.__UPHOLSTERY_VERSION__=JSON.stringify(sha(materialBytes).slice(0,16))
 for(const [file,entry] of [['scene','cinema/renderer.ts'],['flow','entry.tsx']]){
   const result=await build({tsconfigRaw:{},...options,entryPoints:['desktop/'+entry],outfile:'dist/'+file+'.js',globalName:file==='scene'?'ASIScene':undefined})

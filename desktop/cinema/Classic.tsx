@@ -46,13 +46,14 @@ export function useClassicControls() {
       <small>Double-click the room to return to Flow.</small>
     </div>,
     audience: <SeatsPanel venue="Classic Cinema" room yours={seat} views={classicSeats} sit={sit}
-      guests={classicSeats} seats={reservations.plan.seats} change={reservations.change} selected={25} automatic={guests}>
+      guests={classicSeats} seats={reservations.plan.seats} change={reservations.change} selected={25} automatic={guests}
+      people you={reservations.plan.you} become={reservations.become}>
       <div className="asi-controls">
         <button type="button" aria-pressed={guests} onClick={()=>{show(!guests);save('classicCrowd',!guests)}}>Automatic audience</button>
         <button type="button" aria-pressed={snacks} disabled={!reservations.show}
           onClick={()=>serve(!snacks)}>Popcorn and drinks</button>
       </div>
-      {animalFailed&&<button type="button" onClick={()=>again(n=>n+1)}>Retry animals</button>}
+      {animalFailed&&<button type="button" onClick={()=>again(n=>n+1)}>Retry companions</button>}
       <small>Your companions stay when the automatic audience is off. Sitting in their seat hides them until you move.</small>
     </SeatsPanel>,
   }
