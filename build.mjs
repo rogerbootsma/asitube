@@ -1,4 +1,5 @@
 import {versionForSite} from './desktop/classic-delivery.mjs'
+import {entryPages,pageHead,sitemap} from './pages.mjs'
 import {build} from 'esbuild'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {gzipSync} from 'node:zlib'
@@ -14,10 +15,11 @@ await import('./desktop/build.mjs')
 // A fresh document must load a matching set of scripts and styles on Pages.
 const version=await versionForSite()
 const links=films.map(f=>'<li><a href="https://www.youtube.com/watch?v='+f.id+'">'+f.title.replaceAll('&','&amp;')+'</a></li>').join('')
-for (const path of ['', 'cinema/', 'station/', 'sea/', 'cadillac/', '@ASITube/flow/', ...films.map(f=>'watch/yt/'+f.id+'/')]) {
+for (const path of entryPages(films)) {
   await mkdir('dist/'+path,{recursive:true})
-  await writeFile('dist/'+path+'index.html',html.replace('/boot.js','/boot.js?v='+version).replace('<!--films-->',links))
+  await writeFile('dist/'+path+'index.html',html.replace('/boot.js','/boot.js?v='+version).replace('<!--films-->',()=>links).replace('<!--page-->',()=>pageHead(path,films)))
 }
+await writeFile('dist/sitemap.xml',sitemap(films))
 for (const file of ['cinema.js','cinema.css','index.html','art/asitube/asit-header.webp','art/asitube/asitube-header.webp']) {
   const buf=await readFile('dist/'+file)
   console.log(file,buf.length,gzipSync(buf,{level:9}).length)

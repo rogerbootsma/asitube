@@ -4,6 +4,7 @@ import {resolve,dirname} from 'node:path';
 import {gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {checkThumbnail} from './thumbnails.mjs';
+import {entryPages,pageHead,sitemap} from './pages.mjs';
 import {Script} from 'node:vm';
 import {execFileSync} from 'node:child_process';
 const stationFiles=['station-core.js','station.js','station-guests.js']
@@ -82,9 +83,18 @@ if((await readFile('dist/CNAME','utf8')).trim()!=='asitube.com')throw Error('Wro
 const home=await readFile('dist/index.html','utf8');
 if(home.includes("i.ytimg.com")||!home.includes('Load YouTube')||!home.includes('href="/about.html"')||
   /<iframe|(?:src|poster)="https?:|rel="(?:preconnect|dns-prefetch)"/i.test(home))throw Error('Check consent gate');
-for(const route of ['station','cinema','sea','cadillac','@ASITube/flow',...ids.map(id=>'watch/yt/'+id)]){
-  if(await readFile('dist/'+route+'/index.html','utf8')!==home)throw Error('Stale route '+route);
+// Every entry page is the homepage with its own title, preview and address. Nothing else may differ.
+const homeHead=pageHead('',catalog)
+if(home.split(homeHead).length!==2)throw Error('Stale homepage metadata')
+const seen=new Set()
+for(const path of entryPages(catalog)){
+  const head=pageHead(path,catalog)
+  if(await readFile('dist/'+path+'index.html','utf8')!==home.replace(homeHead,()=>head))throw Error('Stale route '+path);
+  const title=head.match(/<title>(.+)<\/title>/)?.[1]
+  if(!title||(path.startsWith('watch/')&&seen.has(title)))throw Error('Repeated film title '+path)
+  seen.add(title)
 }
+if(await readFile('dist/sitemap.xml','utf8')!==sitemap(catalog))throw Error('Stale sitemap')
 const ride=JSON.parse(await readFile('desktop/asset-manifest.json','utf8'))
 if(ride.host!=='https://asitube-assets.pages.dev'||!home.includes("http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; manifest-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' data:; frame-src 'self' https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://youtube.googleapis.com https://asitube-assets.pages.dev; media-src 'self' data:; base-uri 'none'; form-action 'none'\"")||
   !/<meta name="youtube-client-id" content="\d+-[a-z0-9_-]+\.apps\.googleusercontent\.com">/i.test(home)||
