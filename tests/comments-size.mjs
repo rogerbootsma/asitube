@@ -34,6 +34,18 @@ try {
     window.interruptions=[]
     for(const event of ['pause','seeking','emptied','ended'])v.addEventListener(event,()=>window.interruptions.push(event))
   })
+  // Measure the film once it has stopped resizing. Slow machines finish late.
+  const settled=async(least)=>{
+    await page.waitForTimeout(least)
+    let last,same=0
+    for(let i=0;i<40&&same<3;i++){
+      const now=JSON.stringify(await film.boundingBox())
+      same=now===last?same+1:0
+      last=now
+      await page.waitForTimeout(120)
+    }
+    assert(same>=3,'Film kept resizing')
+  }
   const size=async compact=>{
     const point=await page.evaluate(()=>{
       for(let y=innerHeight-130;y>90;y-=30) for(let x=innerWidth-45;x>30;x-=30)
@@ -54,7 +66,7 @@ try {
     await page.waitForSelector('.asi-cinema[data-compact='+compact+']')
     await page.waitForFunction(()=>window.afterGesture)
     if(compact)assert.deepEqual(await page.evaluate(()=>window.afterGesture),{compact:'true',comments:false,hidden:false})
-    await page.waitForTimeout(600)
+    await settled(600)
     assert(await original.evaluate(e=>e.isConnected))
     return Math.round((await film.boundingBox()).width)
   }
@@ -85,7 +97,7 @@ try {
   await drawer.waitFor()
   assert.equal(await drawer.locator('textarea').inputValue(),'Before first Play')
   await drawer.getByRole('button',{name:'Close',exact:true}).click()
-  await page.waitForTimeout(1000)
+  await settled(1000)
   console.log('PASS first Play from a compact, initially paused film')
   const originalWidth=Math.round((await film.boundingBox()).width)
   const initialPlays=await host.evaluate(()=>window.provider.playRequests)
@@ -125,6 +137,7 @@ try {
   for(const state of [1,2]){
     await host.evaluate(s=>window.provider.state=s,state)
     await page.waitForFunction(s=>document.querySelector('.watch').hasAttribute('data-film-playing')===(s===1),state)
+    await settled(0)
     const full=Math.round((await film.boundingBox()).width)
     const before=await host.evaluate(()=>window.provider.playRequests)
     const small=await size(true)
@@ -155,7 +168,7 @@ try {
     assert.equal(await drawer.locator('output').textContent(),final)
     assert(await drawer.getByRole('checkbox').isChecked())
     assert(!await drawer.evaluate(el=>el.contains(document.activeElement)),'Restoring stole player focus')
-    await page.waitForTimeout(450)
+    await settled(450)
     assert(Math.abs((await film.boundingBox()).width-width)<3)
     assert(await original.evaluate(e=>e.isConnected))
     assert.equal(await host.evaluate(()=>window.provider.playRequests),initialPlays)
@@ -169,7 +182,7 @@ try {
     await drawer.locator('textarea').fill(draft)
     await drawer.getByRole('checkbox').check()
     const final=await drawer.locator('output').textContent()
-    await page.waitForTimeout(450)
+    await settled(450)
     const width=(await film.boundingBox()).width
     await size(true)
     await state(3) // wait through the menu timeout, then recover without pausing
