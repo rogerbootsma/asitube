@@ -27,7 +27,14 @@
     const tag=document.createElement('script')
     tag.async=false
     tag.src=src+version
-    tag.onerror=()=>{if(!light)location.replace(location.pathname+'?lite=1'+location.hash)}
+    tag.onerror=()=>{
+      if(!light)return location.replace(location.pathname+'?lite=1'+location.hash)
+      // The page markup is already visible here, but none of its buttons work yet.
+      const notice=document.getElementById('notice')
+      if(!notice)return
+      notice.textContent='ASITube couldn’t finish loading. Check your connection and reload the page.'
+      notice.hidden=false
+    }
     document.head.append(tag)
   }
   const style=document.createElement('link')
