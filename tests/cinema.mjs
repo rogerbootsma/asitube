@@ -36,10 +36,11 @@ try{
   const film=page.frameLocator('#embed iframe').locator('iframe')
   // Compare the player only after its turn has finished.
   async function settle(target){
-    let last
-    for(let i=0;i<40;i++){
+    let last,same=0
+    for(let i=0;i<60;i++){
       const now=JSON.stringify(await target.boundingBox())
-      if(now===last)return page.waitForTimeout(100)
+      same=now===last?same+1:0
+      if(same===4)return page.waitForTimeout(100)
       last=now
       await page.waitForTimeout(120)
     }
