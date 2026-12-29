@@ -48,7 +48,8 @@ function notice(text){
   noticeTimer=setTimeout(()=>$('notice').hidden=true,3600)
 }
 const current=()=>films[index]
-const homeTitle=document.title
+// Film pages arrive with their own title.
+const homeTitle='ASITube — Video Flow'
 const filter=$('gridFilter')
 let selection=films, gridOrigin
 function runtime(film){
