@@ -11,7 +11,7 @@ try {
     await face(1).waitFor({timeout:20000})
     await page.locator('canvas[data-cabin="eldorado"]').waitFor({timeout:20000})
     await page.waitForTimeout(1000)
-    const phase=i=>pass(i).evaluate(el=>parseFloat(getComputedStyle(el).getPropertyValue('--flight')))
+    const phase=i=>pass(i).evaluate(el=>2*el.getAnimations().find(a=>a.animationName==='passFilm').effect.getComputedTiming().progress)
     for (const [i,depth] of [[1,.14],[2,.16],[0,.54],[3,.56]]) {
       await page.mouse.move(width/2,height-95)
       await panel.waitFor({state:'hidden'})
@@ -57,7 +57,7 @@ try {
       await panel.waitFor({state:'hidden',timeout:2000})
       await page.waitForFunction(([i,held])=>{
         const el=document.querySelector('[data-pass="'+i+'"]')
-        return Number(getComputedStyle(el).getPropertyValue('--flight'))>held+.002
+        return 2*el.getAnimations().find(a=>a.animationName==='passFilm').effect.getComputedTiming().progress>held+.002
       },[i,held],{timeout:2500}).catch(async e=>{
         console.log(await pass(i).evaluate(el=>[el.matches(':hover'),el.matches(':has(:focus-visible)'),el.matches(':has([data-dragging=true])'),getComputedStyle(el).animationPlayState,document.activeElement?.getAttribute('aria-label')]))
         throw e

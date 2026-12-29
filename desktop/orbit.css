@@ -792,10 +792,8 @@ body:has(.river) {
   font-size: 1.14em;
 }
 .filmPass bdi { font-size: .79em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@keyframes passFilm {
-  from { --flight: 0; }
-  to { --flight: 2; }
-}
+/* Keeps time only. flightClock.ts reads it, so no style changes while the cards travel. */
+@keyframes passFilm {}
 :where(.watch:not([data-card-idle])) .filmPass:hover,
 .filmPass:has(:focus-visible, [data-dragging=true]) {
   animation-play-state: paused;

@@ -1,5 +1,6 @@
 import { classicViews, projectAisle } from './classicFlight'
 import { cardAttention } from '../cinema/avatars/cardAttention'
+import { flightPhase } from './flightClock'
 // One continuous path per film. A phase of 1 is just beyond the windshield,
 // not the end of the animation. Recycle only at 2, after the rear fade.
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
@@ -62,10 +63,11 @@ export function animateFlights(nav: HTMLElement) {
   const screen = stage.querySelector<HTMLElement>('.asi-screen')!
   const cards = Array.from(nav.querySelectorAll<HTMLElement>('.filmPass'), tile => ({
     tile, slot:Number(tile.dataset.pass), css:getComputedStyle(tile),
-    target:{key:'',x:0,y:0,secondsLeft:0}, last:0,
+    target:{key:'',x:0,y:0,secondsLeft:0}, last:0, hold:0,
   }))
   const navStyle = getComputedStyle(nav)
   let raf = 0, last = 0, wing = 0, top = 0, rows = 0
+  let hidden = false, look = 0
   let w = 0, h = 0, movieWidth = 0, movieTop = 0, movieHeight = 0
   function measure() {
     w=nav.clientWidth
@@ -82,7 +84,10 @@ export function animateFlights(nav: HTMLElement) {
     raf = requestAnimationFrame(draw)
     cardAttention.passing.length = 0
     cardAttention.target = undefined
-    if (!w || !h || document.hidden || nav.dataset.off==='true' || navStyle.visibility==='hidden') return
+    if (!w || !h || document.hidden || nav.dataset.off==='true') return
+    // Asking for a style makes the browser finish it first. While shown, ask now and then.
+    if (hidden || !look--) { look = 8; hidden = navStyle.visibility==='hidden' }
+    if (hidden) return
     const browse = nav.dataset.browse === 'true'
     // Orbital Station draws the cards and projects their hit areas in its own camera pass.
     if (venue?.dataset.venue === 'station') return
@@ -101,8 +106,10 @@ export function animateFlights(nav: HTMLElement) {
     const zoom=Number(camera.filmZoom || 1)
     // Read the clocks together before writing transforms. Rotation uses the cabin lens.
     const positions = cards.map(c=>{
-      const phase = Number(c.css.getPropertyValue('--flight'))
-      const hold = Number(c.css.getPropertyValue('--hold'))
+      const phase = flightPhase(c.tile,c.css)
+      // Only a card in use can be held or still be easing back.
+      if (c.hold || c.tile.matches(':hover,:focus-within,:has([data-dragging=true])')) c.hold = Number(c.css.getPropertyValue('--hold'))
+      const hold = c.hold
       if (c.last > 0 && c.last < .72 && phase >= .72) cardAttention.passingSide = c.slot%2 ? 1 : -1
       c.last = phase
       // Browse already shows a large center preview. Hold its source at its

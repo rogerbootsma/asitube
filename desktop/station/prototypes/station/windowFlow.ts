@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {flightPhase} from '../../../commerce/flightClock'
 import type {Painter} from './painter'
 
 const width=640,height=413
@@ -168,7 +169,7 @@ export function windowFlow(canvas:HTMLCanvasElement,painter:Painter,signal:Abort
       cards.set(tile,card);scene.add(card.mesh)
     }
     const poses=Array.from(cards.values(),card=>{
-      const pose=flight(Number(card.tile.dataset.pass),Number(card.css.getPropertyValue('--flight')))
+      const pose=flight(Number(card.tile.dataset.pass),flightPhase(card.tile,card.css))
       pose.fade*=opacity
       return pose
     })
