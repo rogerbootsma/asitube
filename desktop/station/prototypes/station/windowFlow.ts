@@ -150,9 +150,10 @@ export function windowFlow(canvas:HTMLCanvasElement,painter:Painter,signal:Abort
     for(const card of cards.values())card.dispose()
     cards.clear();scene.clear()
   }
+  // Says whether there are cards in the picture.
   function draw(gl:T.WebGLRenderer,camera:T.PerspectiveCamera,enabled:boolean){
     const active=enabled && stage?.querySelector<HTMLElement>('.cinemaFlow')
-    if(!active){if(nav)clear();return}
+    if(!active){if(nav)clear();return false}
     if(active!==nav){clear();nav=active;style=getComputedStyle(active)}
     // The cards live in WebGL, outside the CSS opacity group. Read its live
     // value once per frame so pause, resume and reversals share the UI clock.
@@ -160,7 +161,7 @@ export function windowFlow(canvas:HTMLCanvasElement,painter:Painter,signal:Abort
     const interactive=!nav.inert && opacity>.2
     if(!interactive)nav.removeAttribute('data-pane')
     // Keep the poster textures warm while hidden, without drawing or hit-testing.
-    if(!opacity || (nav.dataset.browse==='true' && nav.inert))return
+    if(!opacity || (nav.dataset.browse==='true' && nav.inert))return false
     for(const [tile,card] of cards)if(tile.parentElement!==nav){
       scene.remove(card.mesh);card.dispose();cards.delete(tile)
     }
@@ -185,20 +186,20 @@ export function windowFlow(canvas:HTMLCanvasElement,painter:Painter,signal:Abort
       tile.style.zIndex=String(1000-Math.round(camera.position.distanceTo(mesh.position)*10))
       tile.style.visibility=p.fade>.2?'visible':'hidden'
     }
-    if(!any){nav.removeAttribute('data-pane');return}
+    if(!any){nav.removeAttribute('data-pane');return false}
     const auto=gl.autoClear
     gl.autoClear=false
     try{gl.render(scene,camera)}finally{gl.autoClear=auto}
-    if(!interactive)return
+    if(!interactive)return true
     // Probe the station's resolved colour attachment, never the film or display.
     // Only one async pixel in flight. Opaque cabin surfaces keep their mouse events.
     const u=(x-rect.left)/rect.width,v=(rect.bottom-y)/rect.height,now=performance.now()
-    if(canvas.hasAttribute('data-free')||u<0||u>=1||v<0||v>=1){nav.removeAttribute('data-pane');return}
+    if(canvas.hasAttribute('data-free')||u<0||u>=1||v<0||v>=1){nav.removeAttribute('data-pane');return true}
     if(!checking&&now-lastCheck>64){
       ray.setFromCamera(pointer.set(2*u-1,2*v-1),camera)
       lastCheck=now
       hits.length=0
-      if(!scene.children.some(mesh=>mesh.visible&&ray.intersectObject(mesh,false,hits).length)){nav.removeAttribute('data-pane');return}
+      if(!scene.children.some(mesh=>mesh.visible&&ray.intersectObject(mesh,false,hits).length)){nav.removeAttribute('data-pane');return true}
       checking=true
       painter.throughPane(gl,u,v).then(open=>{
         if(nav===active&&!signal.aborted){
@@ -207,6 +208,7 @@ export function windowFlow(canvas:HTMLCanvasElement,painter:Painter,signal:Abort
         }
       }).finally(()=>{checking=false})
     }
+    return true
   }
   return {draw,dispose(){clear();geometry.dispose()}}
 }

@@ -167,7 +167,9 @@ export async function createGuests(renderer:T.WebGLRenderer,station:Record<strin
   const own:Record<string,T.IUniform>={...uniforms,around:{value:grid.texture},poses:{value:poseMap},rigs:{value:rigMap},skins:{value:skins.texture},forms:{value:forms.texture},lids:{value:lids},irisMap:{value:irisMap},veinMap:{value:veinMap},grain:{value:grain.texture},armSkins:{value:armSkins.texture},palette:{value:script.palette.flat().map(c=>new T.Vector3(...c))},sharpSkins:{value:skins.texture},sharpForms:{value:forms.texture},eyeShine:{value:1.35},seeForm:{value:1}}
   const page=new T.Mesh(new T.PlaneGeometry(2,2),new T.RawShaderMaterial({glslVersion:T.GLSL3,depthTest:false,depthWrite:false,uniforms,vertexShader:'in vec3 position;void main(){gl_Position=vec4(position,1.);}',fragmentShader:gridShader}));page.frustumCulled=false
   const shade=new T.WebGLRenderTarget(2048,2048,{generateMipmaps:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter}),sunEye=new T.OrthographicCamera(-4.9,4.9,4.9,-4.9,1,13),shadeScene=new T.Scene()
-  {const d=new T.DepthTexture(2048,2048,T.UnsignedIntType);d.compareFunction=T.LessEqualCompare;d.minFilter=d.magFilter=T.LinearFilter;shade.depthTexture=d}
+  {const d=new T.DepthTexture(2048,2048,T.UnsignedIntType);d.compareFunction=T.LessEqualCompare;d.minFilter=d.magFilter=T.LinearFilter;shade.depthTexture=d
+    // It has to exist on the card before the station looks into it: reflections may be drawn first, and by night nothing else ever fills it.
+    const was=renderer.getRenderTarget();renderer.setRenderTarget(shade);renderer.clear();renderer.setRenderTarget(was)}
   const dark=(m:T.Mesh<T.BufferGeometry,T.RawShaderMaterial>)=>{const o=new T.Mesh(m.geometry,new T.RawShaderMaterial({name:'guest shadow',glslVersion:T.GLSL3,colorWrite:false,side:T.DoubleSide,vertexShader:m.material.vertexShader,fragmentShader:'precision highp float;void main(){}',uniforms:m.material.uniforms}));o.frustumCulled=false;o.matrixAutoUpdate=false;shadeScene.add(o);return o}
   // ---- the bodies
   const root=new T.Group();root.name='guests';root.matrixAutoUpdate=false;root.visible=false
@@ -258,7 +260,9 @@ void main(){vec3 V=normalize(cameraPosition-world),N=normalize(shape);if(dot(N,V
     const seat=seats[id], p=spots[PLACES.findIndex(s=>s.seat===id)]
     return {id,x:seat.at.x,y:seat.at.y,z:seat.at.z,turn:p.turn}
   },redraw,()=>notify())
+  let plan_:Plan|undefined
   function seating(plan:Plan){
+    plan_=plan
     const next=arrange(plan,PLACES.map(p=>p.seat),cast.map(m=>'produce:'+m.code),original,PLACES.map((_,i)=>i),N)
     const points=station.guestAt.value as T.Vector4[]
     for(const l of lone.values())l.mesh.visible=false
@@ -325,9 +329,11 @@ void main(){vec3 V=normalize(cameraPosition-world),N=normalize(shape);if(dot(N,V
     spot(0);way(11);for(const a of [24,32])for(let k=0;k<4;k++){spot(a+k);way(a+4+k)}for(const a of [40,42]){spot(a);way(a+1)}
     const c=(station.guestAt.value as T.Vector4[])[i];c.set(poses[o],g.at.y+.33,poses[o+2],m.size[0]*g.scale*.47)
   }
+  // loose: until when popcorn is in the air.
+  let busy=false,loose=-1
   // Popcorn in the air. props.ts works out where it lands in the classic cinema; here it lands on a sack or on the step below.
   function fly(from:T.Vector3,speed:T.Vector3,life:number,size:number){
-    props.throw(from,speed,life,size,clock)
+    props.throw(from,speed,life,size,clock);loose=clock+1.8
     const born=fates.getAttribute('born') as T.InstancedBufferAttribute,fate=fates.getAttribute('fate') as T.InstancedBufferAttribute,b=born.array as Float32Array
     const land=(y:number)=>{const t=(speed.y+Math.sqrt(Math.max(0,speed.y*speed.y+19.62*Math.max(0,from.y-y))))/9.81*1.02;return w.set(from.x+speed.x*t,y,from.z+speed.z*t)}
     let low=ground(from.z);for(let n=0;n<4;n++){const l=land(low);let h=ground(l.z);for(const p of spots){if(Math.abs(p.floor-h)>.1)continue;v.copy(l).sub(p.middle).applyQuaternion(q.copy(p.q).invert());h=Math.max(h,p.floor+heightAt(p.k,v.x,-v.z))}low=h}
@@ -360,9 +366,35 @@ void main(){vec3 V=normalize(cameraPosition-world),N=normalize(shape);if(dot(N,V
   }
   const ball=new T.Sphere(new T.Vector3(),.62),cone=new T.Frustum(),M=new T.Matrix4(),filmAt={x:0,y:0,z:0},you={x:0,y:0,z:0}
   function choose(px:number,s:Seated):Level{if(settings.hold!==undefined)return settings.hold;const near=lite?1e9:s.level===0?330:380,some=s.level<=1?105:125;return px>near?0:px>some?1:2}
-  let busy=false
+  let near=false
+  // Is anybody in the picture, or so close beside it that a hand or a kernel of popcorn may be?
+  const about=new T.Sphere(new T.Vector3(),1.15)
+  // part: the part of the picture they are in, from 0 to 1. Your own body may be anywhere in it.
+  const part={x0:1,y0:1,x1:0,y1:0}
+  function company(camera:T.PerspectiveCamera,sitting:number){
+    let some=false;part.x0=part.y0=1;part.x1=part.y1=0
+    PLACES.forEach((p,i)=>{
+      if(!house[i]&&!(plan_&&Object.hasOwn(plan_.seats,p.seat)&&plan_.seats[p.seat]))return
+      about.center.copy(p.at);about.center.y+=.4;if(!cone.intersectsSphere(about))return
+      some=true
+      // A box around them: arms, drink and what falls out of the tub. Friends from elsewhere may be taller.
+      const tall=house[i]?.92:1.5,wide=house[i]?.7:.98
+      for(let k=0;k<8;k++){
+        v.set(p.at.x+(k&1?wide:-wide),p.at.y+(k&2?tall:-.35),p.at.z+(k&4?wide:-wide)).applyMatrix4(camera.matrixWorldInverse)
+        if(v.z>-.12){part.x0=part.y0=0;part.x1=part.y1=1;return}
+        v.applyMatrix4(camera.projectionMatrix);const x=v.x*.5+.5,y=v.y*.5+.5
+        part.x0=Math.min(part.x0,x);part.x1=Math.max(part.x1,x);part.y0=Math.min(part.y0,y);part.y1=Math.max(part.y1,y)
+      }
+    })
+    if(plan_?.you&&sitting>=0){about.center.copy(seats[sitting].at);about.center.y+=.6;if(cone.intersectsSphere(about)){some=true;part.x0=part.y0=0;part.x1=part.y1=1}}
+    // Popcorn in the air may come down anywhere.
+    if(clock<loose){part.x0=part.y0=0;part.x1=part.y1=1}
+    part.x0=Math.max(0,part.x0-.004);part.y0=Math.max(0,part.y0-.004);part.x1=Math.min(1,part.x1+.004);part.y1=Math.min(1,part.y1+.004)
+    return some&&part.x1>part.x0&&part.y1>part.y0
+  }
   // dt: seconds since the last picture, 0 for the same moment again. sitting: the seat you are in.
-  function update(dt:number,camera:T.PerspectiveCamera,pixels:number,sitting:number){
+  // due: the picture of the station is drawn anew in any case.
+  function update(dt:number,camera:T.PerspectiveCamera,pixels:number,sitting:number,due=true){
     friends.update(settings.lively?dt:0,sitting)
     clock+=dt;watchFilm();const eye=camera.position,on=own.filmOn.value>.5,day=Math.min(1,.10+.35*(own.earthTone.value as T.Color).g+.10*(own.sunTone.value as T.Color).g+.12*(own.globes.value as number)),glow=on?Math.min(1,day*.5+bright*.8):day
     if(flash&&settings.lively){flash=false;for(const s of house)if(s&&!s.guest.busy&&chance()<.12)s.guest.feel(s.guest.temper.brave<.3?'gasp':'wow',.7,chance()*.5)}
@@ -391,7 +423,10 @@ void main(){vec3 V=normalize(cameraPosition-world),N=normalize(shape);if(dot(N,V
     })
     for(const g of groups.values()){g.mesh.visible=g.count>0;g.mesh.geometry.instanceCount=g.count;g.mesh.material.uniformsNeedUpdate=true}
     props.end(clock,true);propShades.forEach((m,i)=>{m.visible=(props.root.children[i] as T.Mesh).visible})
-    poseMap.needsUpdate=true;busy=settings.lively&&dt>0
+    near=company(camera,sitting);busy=settings.lively&&dt>0&&near
+    // Nobody in the picture: they live on, but nothing has to be drawn for it.
+    if(!near&&!due)return
+    poseMap.needsUpdate=true
     // Light for them, then their shadow.
     const was=renderer.getRenderTarget(),auto=renderer.autoClear;renderer.autoClear=true;renderer.setRenderTarget(grid);renderer.render(page,flat)
     const tone=own.sunTone.value as T.Color
@@ -415,7 +450,7 @@ void main(){vec3 V=normalize(cameraPosition-world),N=normalize(shape);if(dot(N,V
       grid.dispose();shade.dispose();small.dispose()
       peek.geometry.dispose();peek.material.dispose();page.geometry.dispose();page.material.dispose()
     },
-    seating,root,house:house as readonly (Readonly<Seated>|null)[],settings,emotions,cast,places:PLACES,cue,show,update,run,
+    part,seating,root,house:house as readonly (Readonly<Seated>|null)[],settings,emotions,cast,places:PLACES,cue,show,update,run,
     get on(){return stood},get busy(){return busy&&stood},get loading(){return mid==='busy'||[...asked.values()].includes('busy')||slots.some(s=>!s.ready)},
     // For the painter: prepare the shaders in the background.
     sample(){const s=new T.Scene();s.add(groups.get('0/2')!.mesh.clone(),stands.mesh.clone(),...props.root.children.map(m=>m.clone()));s.add(page.clone(),...shadeScene.children.slice(0,6).map(m=>m.clone()));for(const c of s.children)c.visible=true;return s},

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type {Cover} from './cover'
 import {clock_} from './clock'
 
 // Keeps the Earth still. Fields, waves, snow on ridges and city lights are finer
@@ -130,19 +131,21 @@ export class Steady{
   private camera=new T.Camera()
   private view=new T.Scene()
   private box:T.Mesh
+  private page:T.Mesh
+  private plain:T.BufferGeometry
   private last?:{lon:number;wind:T.Vector2;turn:T.Matrix4;camera:T.Matrix4;eye:T.Vector3;frame:T.Matrix4;kind:string;R:number;time:number}
   private count=0
   // Most ground samples per frame, and the share of the pixels a slow card gets.
   most=4600000
   share=1
-  constructor(private u:Record<string,T.IUniform>,turning:string){
+  constructor(private u:Record<string,T.IUniform>,turning:string,private cover:Cover){
     Object.assign(this.outline.defaultAttributeValues,{offset:[0,0,0]})
     u.nudge={value:new T.Vector2()};u.sparse={value:new T.Vector2(1,1)}
     this.mix=new T.ShaderMaterial({depthTest:false,depthWrite:false,blending:T.NoBlending,
       uniforms:{now:{value:this.now.texture},was:{value:null},aim:{value:new T.Matrix4()},back:{value:new T.Matrix4()},backSky:{value:new T.Matrix4()},ground_:{value:new T.Matrix3()},eyes:u.eyes,up:{value:new T.Vector3()},windStep:{value:new T.Vector3()},nudge:u.nudge,grid:{value:new T.Vector2(1,1)},R:u.R,lift:{value:0},share:{value:.1},stormTime:{value:0},fresh:{value:1},steady:{value:0}},
       vertexShader:'varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:steadyMain.replace('TURNING',turning)})
     const page=new T.Mesh(new T.PlaneGeometry(2,2),this.mix)
-    page.frustumCulled=false;this.flat.add(page)
+    page.frustumCulled=false;this.flat.add(page);this.page=page;this.plain=page.geometry
     this.box=new T.Mesh(new T.BoxGeometry(2,2,2));this.box.frustumCulled=false;this.view.add(this.box)
   }
   // The finished picture, for cabin.ts to lay behind the windows.
@@ -209,7 +212,7 @@ export class Steady{
     for(const o of hidden)o.visible=false
     space.visible=false;scene.overrideMaterial=this.outline
     gl.autoClear=false
-    gl.setRenderTarget(this.now);gl.clear();gl.render(scene,camera)
+    gl.setRenderTarget(this.now);gl.clear();this.cover.block(gl);gl.render(scene,camera)
     ;(gl.getContext() as WebGL2RenderingContext).clearBufferfv(6144,0,[0,0,0,-1])
     scene.overrideMaterial=override;hidden.forEach((o,i)=>{o.visible=shown[i]});space.visible=true
     this.box.quaternion.copy(space.quaternion);this.box.material=space.material
@@ -217,7 +220,9 @@ export class Steady{
     camera.projectionMatrix.copy(straight)
     this.kept.reverse()
     m.was.value=this.kept[1].texture
+    if(this.cover.on)this.page.geometry=this.cover.frame
     gl.setRenderTarget(this.kept[0]);clock_.run('steadying',()=>gl.render(this.flat,this.camera))
+    this.page.geometry=this.plain;this.cover.wipe(gl)
     gl.autoClear=auto;gl.setRenderTarget(before)
   }
 }

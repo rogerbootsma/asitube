@@ -272,16 +272,20 @@ async function createModel(shared:Record<string,T.IUniform>,raw:ArrayBuffer[],sh
     if(fur.visible)for(const s of skins){const e=s.entry,d=Math.max(.05,Math.hypot(e.x-eye.x,e.y-eye.y,e.z-eye.z)-e.r);s.mesh.visible=!(row&&!(row[e.bit>>3]>>(e.bit&7)&1))&&!planes?.some(p=>p.normal.x*e.x+p.normal.y*e.y+p.normal.z*e.z+p.constant<-e.r);s.part.x=Math.min(1,Math.max(.12,.0014*pixels/d));s.mesh.geometry.setDrawRange(0,Math.ceil(head.fur.n*s.part.x)*24);if(s.mesh.visible)count+=head.fur.n*s.part.x*8}
     hole.visible=shown.screen&&mask[11]
   }
-  function pick(camera:T.PerspectiveCamera,height:number,zone:number){
-    pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);let same=!stale&&zone===lastZone&&lastView[16]===height
+  // part: only what shows in this part of the picture (painter.ts).
+  const crop=new T.Matrix4()
+  function pick(camera:T.PerspectiveCamera,height:number,zone:number,part:{x0:number;y0:number;x1:number;y1:number}|null=null){
+    pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    if(part){const w=part.x1-part.x0,h=part.y1-part.y0;pv.premultiply(crop.set(1/w,0,0,(1-part.x0-part.x1)/w,0,1/h,0,(1-part.y0-part.y1)/h,0,0,1,0,0,0,0,1))}
+    let same=!stale&&zone===lastZone&&lastView[16]===height
     for(let i=0;i<16;i++)if(Math.abs(lastView[i]-pv.elements[i])>1e-5){same=false;lastView[i]=pv.elements[i]}
     if(same)return
     lastView[16]=height;lastZone=zone;stale=false;tall=height;pickFrustum.setFromProjectionMatrix(pv);choose(camera.position,pickFrustum,height/(2*Math.tan(camera.fov*Math.PI/360)),zone)
   }
   // ---- shadows: what stands in the light of the dome you are in, and of the whole station
   let shadeZone=-1,shadeKey='',shaded=false
-  // The same question that Sunshade.draw asks itself.
-  const due=(s:Sunshade,sun:T.Vector3)=>{const l=(s as unknown as {last:T.Vector3}).last;return !(l.angleTo(sun)<.0009&&l.lengthSq())}
+  // The same question that Sunshade.draw asks itself. The wide map has points of 16 mm, so it can wait twice as long.
+  const due=(s:Sunshade,sun:T.Vector3)=>{const l=(s as unknown as {last:T.Vector3}).last;return !(l.angleTo(sun)<(s===farShade?.0018:.0009)&&l.lengthSq())}
   // Only what lies in the column of light that falls on the map.
   const sideA=new T.Vector3(),sideB=new T.Vector3()
   function cast(which:0|1,sun:T.Vector3,m:T.Vector3,r:number){

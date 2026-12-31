@@ -13,9 +13,9 @@ const standins={
       shown:globalThis.rig={},wings:1,openDoors(){},uniforms:{finer:{value:new T.Vector2()},lampGain:{value:[]},night:{},expose:{},pixelSize:{}}
     })}}`,
   '../planetoid/earth':`import * as T from 'three'
-    export const createEarth=()=>({space:{sky:{},steady:{}},state:{},light:{sunTone:{value:new T.Color()},sunWay:{value:new T.Vector3()},earthTone:{value:new T.Color()}},
+    export const createEarth=()=>({space:{sky:{most:525000},steady:{},cover:{set(corners){globalThis.hole=corners}}},state:{},light:{sunTone:{value:new T.Color()},sunWay:{value:new T.Vector3()},earthTone:{value:new T.Color()}},
     dimmer:{},jobs:Promise.resolve(),ready:true,jump(){},place(){},setFlare(){},after(){},advance(){},draw(){},prepareLater(){}})`,
-  './painter':'export class Painter {crowd={};uniforms={dimmer:{},screenAt:{value:{}}};draw(){} async prepare(){}}',
+  './painter':'export class Painter {crowd={};waiting=false;scale=1;uniforms={dimmer:{},screenAt:{value:{}}};draw(...a){globalThis.painted.push(a[4])} async prepare(){}}',
   '../classic/film':"export const createFilm=()=>({film:'none',show(k){this.film=k},update(){},dispose(){}})",
   './guests':'import * as T from "three";export async function createGuests(){return {root:new T.Group(),settings:{},show(){},sample(){},dispose(){},onFailure(){},retry(){}}}'
 }
@@ -25,11 +25,12 @@ const result=await build({stdin:{contents:entry,resolveDir:folder,loader:'ts'},b
     b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:standins[a.path],resolveDir:folder}))
   }}]})
 const {createStation}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
+globalThis.painted=[]
 let active=0,observers=0,seq=0
 const queue=new Map()
 Object.assign(globalThis,{
   window:new EventTarget(),document:new EventTarget(),devicePixelRatio:1,
-  MockRenderer:class {constructor(){active++} setSize(){}setPixelRatio(){}setRenderTarget(){}dispose(){}forceContextLoss(){active--}},
+  MockRenderer:class {constructor(){active++} setSize(){}setPixelRatio(){}getPixelRatio(){return 1}setRenderTarget(){}dispose(){}forceContextLoss(){active--}},
   ResizeObserver:class {observe(){observers++}disconnect(){observers--}},
   requestAnimationFrame:f=>{queue.set(++seq,f);return seq},cancelAnimationFrame:id=>queue.delete(id)
 })
@@ -40,7 +41,7 @@ for(let i=0;i<20;i++){
   assert.equal(active,1)
   await scene.ready
   const attrs=new Set()
-  const el={style:{getPropertyValue(){return ''},getPropertyPriority(){return ''},setProperty(){}},hasAttribute:k=>attrs.has(k),toggleAttribute:(k,v)=>v?attrs.add(k):attrs.delete(k),removeAttribute:k=>attrs.delete(k)}
+  const el={style:{getPropertyValue(){return ''},getPropertyPriority(){return ''},setProperty(){}},hasAttribute:k=>attrs.has(k),toggleAttribute:(k,v)=>v?attrs.add(k):attrs.delete(k),removeAttribute:k=>attrs.delete(k),querySelector:()=>globalThis.page??null,closest:()=>null}
   const draw=()=>{const [key,fn]=queue.entries().next().value;queue.delete(key);fn(seq*17)}
   scene.player(el);scene.playing(true);scene.start();draw()
   assert.match(el.style.transform,/matrix3d/)
@@ -77,6 +78,24 @@ for(let i=0;i<20;i++){
     assert(scene.camera.position.distanceTo(seat)<1e-6 && attrs.has('data-corner'))
     scene.center();advance(145)
     assert(scene.camera.position.distanceTo(close)<1e-6 && !attrs.has('data-corner'))
+    // A view that stands still: the station is drawn again only now and then, and nothing under a playing film.
+    painted.length=0;advance(60)
+    assert(painted.length>=59&&painted.filter(Boolean).length<=8,'A still station must not be drawn every time')
+    assert.equal(globalThis.hole,null)
+    const m=el.style.transform.slice(9,-1).split(',').map(Number)
+    const at=(x,y)=>{const w=m[3]*x+m[7]*y+m[15];return [(m[0]*x+m[4]*y+m[12])/w,(m[1]*x+m[5]*y+m[13])/w]}
+    const [l,t]=at(0,0),[right,b]=at(1920,1080)
+    canvas.getBoundingClientRect=()=>({left:0,top:0,width:1366,height:768})
+    globalThis.getComputedStyle=()=>({visibility:'visible',opacity:'1'})
+    globalThis.page={getBoundingClientRect:()=>({left:l,right,top:t,bottom:b})}
+    scene.look(.3,0);advance(80);scene.center();advance(145)
+    assert.equal(globalThis.hole?.length,4,'What the film hides must be left out')
+    const [x,y]=globalThis.hole[0];assert(Math.abs((x+1)*683-l)<1&&Math.abs((1-y)*384-b)<1)
+    scene.look(.01,0);advance(1);assert.equal(globalThis.hole,null,'Moving: draw everything')
+    advance(80);scene.center();advance(145);assert(globalThis.hole)
+    // A player that is see-through or not where it should be hides nothing.
+    globalThis.page={getBoundingClientRect:()=>({left:l+9,right,top:t,bottom:b})};advance(31);assert.equal(globalThis.hole,null)
+    globalThis.page=undefined;scene.playing(false);advance(2);assert.equal(globalThis.hole,null);scene.playing(true)
     scene.sit(5);advance(148)
     scene.look(.8,0);advance(75);scene.center();advance(148)
     assert.equal(scene.view.seat,5)

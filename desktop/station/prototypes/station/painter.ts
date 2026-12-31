@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type {Cover} from '../asinema/low/cover'
 
 // Draws the station and lays it over the finished picture of the Earth.
 //
@@ -97,7 +98,15 @@ precision highp float;uniform sampler2D from;uniform vec2 size;
 void main(){vec2 uv=gl_FragCoord.xy/size;vec3 s=vec3(0.);float w[6]=float[6](.10,.17,.21,.21,.18,.13);
   for(int l=1;l<7;l++){vec2 e=exp2(float(l))/size*.75;vec3 q=vec3(0.);for(int i=0;i<4;i++)q+=textureLod(from,uv+e*(vec2(i&1,i>>1)*2.-1.),float(l)).rgb;s+=q*.25*w[l-1];}
   gl_FragColor=vec4(s,1.);}`
+// A part of the picture, from 0 to 1.
+export type Part={x0:number;y0:number;x1:number;y1:number}
+// Draw only there, and a few points around it.
+function crop(t:T.WebGLRenderTarget,p:Part,rim:number){
+  const x=Math.max(0,Math.floor(p.x0*t.width)-rim),y=Math.max(0,Math.floor(p.y0*t.height)-rim)
+  t.scissor.set(x,y,Math.min(t.width,Math.ceil(p.x1*t.width)+rim)-x,Math.min(t.height,Math.ceil(p.y1*t.height)+rim)-y);t.scissorTest=true
+}
 export class Painter{
+  private piece=new T.Box2()
   private once=new T.WebGLRenderTarget(4,4,{samples:4,generateMipmaps:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthTexture:new T.DepthTexture(4,4,T.UnsignedIntType)})
   private means=[0,1].map(()=>new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,depthBuffer:false,generateMipmaps:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter}))
   private small=[0,1].map(i=>new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,depthBuffer:false,generateMipmaps:i===0,minFilter:i===0?T.LinearMipmapLinearFilter:T.LinearFilter,magFilter:T.LinearFilter}))
@@ -112,7 +121,12 @@ export class Painter{
   readonly uniforms
   private lay:T.ShaderMaterial
   private keep:T.ShaderMaterial
-  private page:T.Mesh<T.PlaneGeometry,T.ShaderMaterial>
+  private page:T.Mesh<T.BufferGeometry,T.ShaderMaterial>
+  private plain:T.BufferGeometry
+  // What the player of a film hides (cover.ts). After it has gone, the old picture there may not be trusted for a while.
+  cover?:Cover
+  private hid=false
+  private doubt=0
   private flat=new T.Scene()
   private halos:T.ShaderMaterial[]
   private camera=new T.Camera()
@@ -131,7 +145,7 @@ export class Painter{
     this.keep=new T.ShaderMaterial({vertexShader:flat,fragmentShader:flowMain,...plain,blending:T.NoBlending,uniforms:{once:{value:p.texture},depth:{value:p.depthTexture},before:{value:null},now:{value:new T.Matrix4()},then_:{value:this.then_},size:{value:new T.Vector2()},shake:{value:new T.Vector2()},scale:{value:1},share:{value:1},moving:{value:false},crowd:this.crowd}})
     this.halos=[pickMain,wideMain].map(f=>new T.ShaderMaterial({vertexShader:flat,fragmentShader:f,...plain,blending:T.NoBlending,uniforms:{from:{value:null},size:{value:new T.Vector2()}}}))
     this.uniforms.halo.value=this.small[1].texture
-    this.page=new T.Mesh(new T.PlaneGeometry(2,2),this.lay);this.page.frustumCulled=false;this.flat.add(this.page)
+    this.page=new T.Mesh(new T.PlaneGeometry(2,2),this.lay);this.page.frustumCulled=false;this.flat.add(this.page);this.plain=this.page.geometry
   }
   prepare(gl:T.WebGLRenderer,scene:T.Scene,camera:T.Camera){
     const before=gl.getRenderTarget();gl.setRenderTarget(this.once)
@@ -143,6 +157,7 @@ export class Painter{
   // loose: things in the station itself move, such as doors.
   // busy: something besides the view changes, such as the film or the sun.
   // again: start afresh, after something jumped.
+  // part: only this part changes, everything else may stay as it is.
   async throughPane(gl:T.WebGLRenderer,u:number,v:number){
     const target=this.once,pixel=new Uint8Array(4)
     try{
@@ -150,12 +165,15 @@ export class Painter{
       return pixel[3]<204
     }catch{return false}
   }
-  draw(gl:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,earth:T.Texture,busy:boolean,again=false,loose=false){
+  draw(gl:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,earth:T.Texture,busy:boolean,again=false,loose=false,part:Part|null=null){
     const size=gl.getDrawingBufferSize(this.uniforms.size.value),u=this.uniforms
     const w=Math.ceil(size.x*this.scale),h=Math.ceil(size.y*this.scale)
     if(this.once.width!==w||this.once.height!==h){const n=w*h>6e6?2:4;if(n!==this.once.samples){this.once.samples=n;this.once.dispose()}this.once.setSize(w,h)}
     if(this.means[0].width!==size.x||this.means[0].height!==size.y){for(const m of this.means)m.setSize(size.x,size.y);for(const m of this.small)m.setSize(Math.ceil(size.x/4),Math.ceil(size.y/4));this.seen='';again=true}
     camera.updateMatrixWorld()
+    const hid=!!this.cover?.on;if(hid!==this.hid){this.hid=hid;this.doubt=hid?0:12}
+    if(this.doubt>0){this.doubt--;loose=true}
+    this.page.geometry=hid?this.cover!.frame:this.plain
     const sign=[...camera.matrixWorld.elements,...camera.projectionMatrix.elements].join()
     // Moving: go on from the last picture. Jumped: start afresh.
     let moved=false;if(sign!==this.seen||again){moved=this.seen!==''&&!again&&this.steady;this.seen=sign;this.count=moved?Math.min(this.count,8):0}
@@ -163,19 +181,34 @@ export class Painter{
     const before=gl.getRenderTarget(),auto=gl.autoClear,alpha=gl.getClearAlpha()
     gl.getClearColor(this.clearing);gl.autoClear=false
     this.view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);u.back.value.copy(this.view).invert();u.eye.value.setFromMatrixPosition(camera.matrixWorld)
-    if(this.count<this.span||busy){
-      const k=++this.count,beat=++this.beats,P=camera.projectionMatrix,x=P.elements[8],y=P.elements[9]
+    const bit=!busy&&!moved&&this.count>=this.span?part:null
+    if(this.count<this.span||busy||bit){
+      const k=bit?this.count:++this.count,beat=++this.beats,P=camera.projectionMatrix,x=P.elements[8],y=P.elements[9]
       const halton=(i:number,b:number)=>{let f=1,r=0;while(i){f/=b;r+=f*(i%b);i=Math.floor(i/b)}return r}
       const shake=this.keep.uniforms.shake.value as T.Vector2;shake.set(0,0);if(k>1){const i=beat%128+1;shake.set(halton(i,2)-.5,halton(i,3)-.5);P.elements[8]+=shake.x*2/w;P.elements[9]+=shake.y*2/h}
       this.beat.value=(beat*.61803)%1
-      gl.setClearColor(0,0);gl.setRenderTarget(this.once);gl.clear();gl.render(scene,camera)
+      if(bit)crop(this.once,bit,3)
+      gl.setClearColor(0,0);gl.setRenderTarget(this.once);gl.clear();if(hid)scene.add(this.cover!.lid);gl.render(scene,camera);if(hid)scene.remove(this.cover!.lid)
       P.elements[8]=x;P.elements[9]=y
-      const f=this.keep.uniforms,to=this.means[this.turn^1];f.before.value=this.means[this.turn].texture;f.now.value.copy(u.back.value);f.size.value.copy(size);f.share.value=moved?Math.max(.1,1/k):1/Math.min(k,this.span);f.moving.value=moved;f.scale.value=u.scale.value=w===size.x?1:w/size.x
-      this.page.material=this.keep;gl.setRenderTarget(to);gl.render(this.flat,this.camera);this.turn^=1;this.then_.copy(this.view)
-      this.halos.forEach((m,i)=>{m.uniforms.from.value=i?this.small[0].texture:this.means[this.turn].texture;m.uniforms.size.value.set(i?this.small[0].width:size.x,i?this.small[0].height:size.y);this.page.material=m;gl.setRenderTarget(this.small[i]);gl.render(this.flat,this.camera)})
+      const f=this.keep.uniforms,to=this.means[this.turn^1];if(bit)crop(to,bit,0);f.before.value=this.means[this.turn].texture;f.now.value.copy(u.back.value);f.size.value.copy(size);f.share.value=moved?Math.max(.1,1/k):1/Math.min(k,this.span);f.moving.value=moved;f.scale.value=u.scale.value=w===size.x?1:w/size.x
+      this.page.material=this.keep;gl.setRenderTarget(to);gl.render(this.flat,this.camera);this.then_.copy(this.view)
+      if(bit){
+        // Both means must stay the same outside this part, so it is copied back instead of taking turns.
+        const s=to.scissor;this.piece.min.set(s.x,s.y);this.piece.max.set(s.x+s.z,s.y+s.w)
+        gl.copyTextureToTexture(to.texture,this.means[this.turn].texture,this.piece,this.piece.min)
+        this.once.scissorTest=to.scissorTest=false
+      }else this.turn^=1
+      if(!bit)this.halos.forEach((m,i)=>{m.uniforms.from.value=i?this.small[0].texture:this.means[this.turn].texture;m.uniforms.size.value.set(i?this.small[0].width:size.x,i?this.small[0].height:size.y);this.page.material=m;gl.setRenderTarget(this.small[i]);gl.render(this.flat,this.camera)})
     }
     u.earth.value=earth;u.moon.value=this.means[this.turn].texture
     gl.setRenderTarget(before);gl.setClearColor(this.clearing,alpha)
+    this.again(gl);gl.autoClear=auto
+  }
+  // The station still has to catch up: its mean is not full yet, or a part of it may be old.
+  get waiting(){return this.count<this.span||this.doubt>0||!!this.cover?.on!==this.hid}
+  // The same picture once more on the canvas.
+  again(gl:T.WebGLRenderer){
+    const auto=gl.autoClear;gl.autoClear=false
     this.page.material=this.lay;gl.render(this.flat,this.camera);gl.autoClear=auto
   }
 }

@@ -99,6 +99,7 @@ export function createEarth(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Pers
       space.sky.draw(renderer,scene,camera,space,hidden,moving,fresh)
       space.dress()
       space.steady.draw(renderer,scene,camera,space,hidden,dt||.0167,fresh,mean)
+      space.cover.done()
       return space.steady.picture
     },
     after(live:boolean,still:boolean){

@@ -75,7 +75,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   cleanup=()=>film.dispose()
   // ---- the cinema ------------------------------------------------------
   const light:Record<string,T.IUniform>={...earth.light,lampTone:{value:new T.Color(1,.60,.27)},globes:{value:0},filmGain:{value:1},filmOn:{value:0},beat:{value:0},film:{value:film.texture},tiltSin:{value:0},tiltCos:{value:1}}
-  const painter=new Painter(light.film,screen,light.beat as T.IUniform<number>);painter.longest=22;painter.steady=true
+  const painter=new Painter(light.film,screen,light.beat as T.IUniform<number>);painter.longest=22;painter.steady=true;painter.cover=earth.space.cover
 
   const shaderScene=keep(shells())
   const patterns=setTimeout(()=>{if(!disposed)keep(preparePatterns())},30)
@@ -243,8 +243,30 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     return n>2
   }
   let looked=''
+  // The four corners of the player in the picture, from the lower left round to the right, and whether it is really there.
+  let wall:number[][]|null=null,solid=false,askedAt=-1
+  function lies(){
+    // Asks the page itself: a frame that is not where it should be, half see-through or cut off hides nothing.
+    const page=player!.querySelector('iframe,.embed'),holder=player!.closest('.asi-screen')
+    if(!page||!wall)return false
+    const look=getComputedStyle(player!);if(look.visibility!=='visible'||look.opacity!=='1')return false
+    const a=page.getBoundingClientRect(),c=canvas.getBoundingClientRect(),x=wall.map(p=>c.left+(p[0]+1)/2*c.width),y=wall.map(p=>c.top+(1-p[1])/2*c.height)
+    const l=Math.min(...x),r=Math.max(...x),t=Math.min(...y),b=Math.max(...y),off=(k:number)=>Math.abs(k)>3
+    if(off(a.left-l)||off(a.right-r)||off(a.top-t)||off(a.bottom-b))return false
+    if(!holder)return true
+    const h=holder.getBoundingClientRect();return h.left<l+3&&h.right>r-3&&h.top<t+3&&h.bottom>b-3
+  }
+  function hide(){
+    // Only once the view stands still. As soon as anything moves the whole picture is drawn again.
+    const yes=!!player&&playing&&!covered&&!!wall&&held>20
+    if(!yes){solid=false;askedAt=-1}
+    else if(askedAt<0||frames-askedAt>=30){askedAt=frames;solid=lies()}
+    const n=painter.scale*painter.scale*canvas.width*canvas.height/(earth.space.sky.most*steps[level][0])
+    // A rim stays: the clouds are put together from rays that lie some points apart.
+    earth.space.cover.set(solid?wall:null,canvas.width,canvas.height,Math.ceil(Math.max(12*renderer.getPixelRatio(),(2.5*Math.max(1,Math.sqrt(n))+6)/painter.scale)))
+  }
   function placePlayer(){
-    if(!player){looked='';return}
+    if(!player){looked='';wall=null;return}
     const pose=[...camera.matrixWorld.elements,camera.fov,canvas.clientWidth,canvas.clientHeight].join(),moved=pose!==looked;looked=pose
     const w=canvas.clientWidth,h=canvas.clientHeight,{half,high:H2,x,y,z}=screen
     whole.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
@@ -252,6 +274,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     if(moved)covered=camera.position.z<=z+.05||at.some(([a,b,d])=>d<.3||Math.abs(a)>d||Math.abs(b)>d)||view.kind==='place'||view.kind==='outside'||zone>2||blocked()
 
     if(player.hasAttribute('data-corner')!==covered)player.toggleAttribute('data-corner',covered)
+    wall=covered?null:[at[3],at[2],at[1],at[0]].map(([a,b,d])=>[a/d,b/d])
     if(covered)return
     const W=1920,H=1080
     one.set(2*half/W,0,0,x-half,0,-2*H2/H,0,y+H2,0,0,0,z,0,0,0,1);whole.multiply(one)
@@ -267,6 +290,15 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   const steps=[[1,1,1],[.72,1,1],[.5,1,1],[.5,.82,1],[.42,.67,1],[.36,.5,1],[.33,.5,.75],[.3,.5,.5]] as const
 
   let level=0,last=0,frames=0,rest=0,resting=false,w=0,h=0,facing='',slack=0,load=0,lampsNow=-1,hush=0,jumped=true
+  // held: for how many pictures the view has stood still. busyNow: something besides the Earth moved in the last one.
+  let held=0,heldPose='',busyNow=true,cards=false,idle_=0
+  const shone=new Float32Array(6)
+  // Has the light changed enough to show since the station was last drawn?
+  function relit(sun:T.Color,glow:T.Color){
+    const now=[sun.r,sun.g,sun.b,glow.r,glow.g,glow.b]
+    if(++idle_<10&&now.every((v,i)=>Math.abs(v-shone[i])<=.004*Math.max(v,.05)))return false
+    return true
+  }
   const paces:number[]=[],timer=gl.getExtension('EXT_disjoint_timer_query_webgl2'),query=timer&&gl.createQuery()
   let asked=false
   const settings=()=>({lamps:.8,hush:.45})
@@ -288,6 +320,12 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     // Never draw with a shader that the driver is still preparing: that blocks the
     // whole browser.
     if(!running||disposed||document.hidden||!canvas.clientWidth||!canvas.clientHeight)return
+    // A fast screen, and nothing but the Earth moves: it glides by less than half a point, so working it out about 60 to 90
+    // times a second is plenty. The film cards outside do get every picture the screen can show.
+    if(last&&t-last<9.2&&!busyNow&&!jumped&&held>20&&earth.state.speed>0&&player===framed&&w===canvas.clientWidth&&h===canvas.clientHeight&&!keys.size&&!gliding()&&!(free&&steer.lengthSq()>0)){
+      if(cards){renderer.setRenderTarget(null);painter.again(renderer);cards=flights.draw(renderer,camera,zone===0);earth.after(true,still)}
+      redraw();return
+    }
     const again=resting;resting=false
     const elapsed=last?Math.min(.2,Math.max(0,(t-last)/1000)):0,dt=Math.min(.05,elapsed);last=t
     const axis=(a:string,b:string)=>Number(keys.has(a))-Number(keys.has(b))
@@ -322,6 +360,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
       framing.apply(camera,!!player&&playing,elapsed,reduce,player && view.kind==='back'?safeHeight:0)
     camera.updateMatrixWorld()
     // ---- light
+    const pose=[...camera.matrixWorld.elements,...camera.projectionMatrix.elements,w,h].join();held=pose===heldPose&&!jumped?held+1:0;heldPose=pose
     // The restaurant looks the other way, so there the Earth is tipped the other way too. It turns over while you
     // are in the passage or the docking hall, which have no windows. From outside the station flies level.
     const p=-12,far_=view.kind==='outside'||view.kind==='tour'&&touring>=walkTime,over=far_?0:T.MathUtils.smoothstep(eye.z,8.9,14.3),tip_=far_?p-28:p+(-76-2*p)*over,turning=Math.abs(tip_-earth.state.pitch)>.01;earth.state.pitch=tip_
@@ -341,8 +380,9 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     const tip=earth.state.pitch*Math.PI/180;light.tiltSin.value=Math.sin(tip);light.tiltCos.value=Math.cos(tip)
     const lively=film.update(still?0:elapsed)
     const flying=earth.state.speed>0
-    const live=!still&&(dolly||flying||trip<1||keys.size>0||gliding()||gait.lengthSq()>0||(free&&steer.lengthSq()>0)||view.kind==='tour'||turning||doors||wings!==model.wings||veil>0||(view.kind==='walk'&&Math.abs(floor-feet.y)>.001)||Math.abs(goal-hush)>.004||Math.abs(lit-lampsNow)>.004)
-    if(model.shown.fine!==level<2){model.shown.fine=level<2;model.refresh()}const lines_=canvas.height*Math.sqrt(steps[level][1]);model.uniforms.pixelSize.value=2*Math.tan(camera.fov*Math.PI/360)/canvas.height;zone=zoneAt(camera.position);model.pick(camera,lines_,zone);model.uniforms.expose.value=zone===7?.66+1.05*dark:1
+    const moving=!still&&(dolly||trip<1||keys.size>0||gliding()||gait.lengthSq()>0||(free&&steer.lengthSq()>0)||view.kind==='tour'||turning||doors||wings!==model.wings||veil>0||(view.kind==='walk'&&Math.abs(floor-feet.y)>.001)||Math.abs(goal-hush)>.004||Math.abs(lit-lampsNow)>.004),live=moving||!still&&flying
+    busyNow=moving
+    if(model.shown.fine!==level<2){model.shown.fine=level<2;model.refresh()}const lines_=canvas.height*Math.sqrt(steps[level][1]);model.uniforms.pixelSize.value=2*Math.tan(camera.fov*Math.PI/360)/canvas.height;zone=zoneAt(camera.position);model.uniforms.expose.value=zone===7?.66+1.05*dark:1
     gain[7]=.2+.75*dark;model.uniforms.night.value=Math.sqrt(dark)*(zone===7||zone===1?1:.6)
     // ---- the picture
     if(timer&&asked&&gl.getQueryParameter(query!,gl.QUERY_RESULT_AVAILABLE)){if(!gl.getParameter(timer.GPU_DISJOINT_EXT)){const ms=gl.getQueryParameter(query!,gl.QUERY_RESULT)/1e6;load=load?load*.95+ms*.05:ms}asked=false}
@@ -352,17 +392,25 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     model.solid.visible=model.glass.visible=false;model.proxy.visible=true;if(guests)guests.root.visible=false
     // The Earth asks how large the picture is: tell it how many points there are to draw.
     painter.scale=steps[level][1];(model.uniforms.finer.value as T.Vector2).set(painter.scale,Math.log2(painter.scale));const real=renderer.getDrawingBufferSize;if(painter.scale<1)renderer.getDrawingBufferSize=to=>real.call(renderer,to).multiplyScalar(painter.scale).ceil()
+    hide()
     const calm=!live&&again,picture=earth.draw([model.solid,model.glass],live||calm,elapsed,calm?1/(rest+1):0,!live&&!calm)
     renderer.getDrawingBufferSize=real
     model.solid.visible=model.glass.visible=true;model.proxy.visible=false;earth.space.visible=false
     {
-      const shifted=model.shadows(renderer,earth.light.sunWay.value,zone),glanced=model.look(renderer,zone,camera.position,!frames);model.pick(camera,lines_,zone)
+      const shifted=model.shadows(renderer,earth.light.sunWay.value,zone),glanced=model.look(renderer,zone,camera.position,!frames)
       // The guests live on, also when you sit still; from rooms without a view of the cinema they are not drawn.
-      const here=!!guests?.on&&model.sees(zone);if(guests&&here){guests.root.visible=true;guests.update(again&&!live||still?0:Math.min(.1,elapsed),camera,lines_,view.kind==='sit'&&trip>=1?view.seat:-1)}
+      const here=!!guests?.on&&model.sees(zone);
+      const due=!held||lively||shifted||glanced||moving||still||jumped||painter.waiting||(flying?relit(sun,glow):false)
+      if(guests&&here){guests.root.visible=true;guests.update(again&&!live||still?0:Math.min(.1,elapsed),camera,lines_,view.kind==='sit'&&trip>=1?view.seat:-1,due)}
       alive=here&&guests!.busy;painter.crowd.value=here?1:0
       renderer.setRenderTarget(null)
-      painter.draw(renderer,scene,camera,picture??blank,lively||flying||shifted||glanced||live||still||alive,jumped,doors||wings!==model.wings)
-      flights.draw(renderer,camera,zone===0)
+      // The station itself stands still. Its mean is complete after some pictures; from then on it is only drawn again when its light has changed.
+      if(due){idle_=0;shone.set([sun.r,sun.g,sun.b,glow.r,glow.g,glow.b])}
+      // With guests in the picture and nothing else going on, only the part they sit in is drawn.
+      const part=alive&&!due?guests!.part:null
+      if(due||part)model.pick(camera,lines_,zone,part)
+      painter.draw(renderer,scene,camera,picture??blank,due,jumped,doors||wings!==model.wings,part)
+      cards=flights.draw(renderer,camera,zone===0)
       if(guests)guests.root.visible=false
     }
     earth.space.visible=true;model.solid.visible=model.glass.visible=false;model.proxy.visible=true

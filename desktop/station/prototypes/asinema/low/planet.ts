@@ -10,6 +10,7 @@ import {closeField} from './closeup'
 import {waterField} from './water'
 import {cloudPickup,turning,Sky,kinds,tailor,type Kind} from './sky'
 import {Steady} from './steady'
+import {Cover} from './cover'
 import {alps,loadBand,loadPatch,loadTempests,loadVeils} from './patch'
 import {cloudField,detailTile,formationTile,loadDeck} from '../clouds'
 
@@ -471,16 +472,17 @@ export function planet(noise:T.Texture){
     }`
   // The flight around the Earth has its own maps in the same slots.
   const band={high:empty(),groundmap:empty(),landmap:empty(),lights:empty(),streams:empty(),projection:{value:new T.Vector4(0,34,1,1)}}
-  const sky=new Sky(uniforms,common,vertexShader,band)
+  const cover=new Cover()
+  const sky=new Sky(uniforms,common,vertexShader,band,cover)
   // Before the programs below: it adds uniforms that they copy.
-  const steady=new Steady(uniforms,turning)
+  const steady=new Steady(uniforms,turning,cover)
   const suits={} as Record<Kind,T.ShaderMaterial>
   for(const kind of kinds)suits[kind]=new T.ShaderMaterial({uniforms:kind==='lap'?Object.assign({},uniforms,band):uniforms,side:T.BackSide,depthWrite:false,vertexShader,fragmentShader:tailor(world,kind)})
   const mesh=new T.Mesh<T.BoxGeometry,T.ShaderMaterial>(new T.BoxGeometry(2,2,2),suits.map)
   // Each view has its own program; see tailor() in sky.ts.
   const dress=()=>{mesh.material=suits[uniforms.close.value<.5?'map':uniforms.lap.value?'lap':uniforms.ocean.value>.5?'sea':'alps']}
   // Everything the first view needs, built side by side while the maps load.
-  const prepare=(gl:T.WebGLRenderer,camera:T.Camera,kind:Kind)=>Promise.all([steady.prepare(gl,camera,suits[kind]),kind==='map'?undefined:sky.prepare(gl,kind)]).then(()=>true,()=>true)
+  const prepare=(gl:T.WebGLRenderer,camera:T.Camera,kind:Kind)=>Promise.all([cover.prepare(gl),steady.prepare(gl,camera,suits[kind]),kind==='map'?undefined:sky.prepare(gl,kind)]).then(()=>true,()=>true)
   const warm=(gl:T.WebGLRenderer,camera:T.Camera)=>{
     const scene=new T.Scene()
     for(const kind of kinds)if(suits[kind]!==mesh.material){const m=new T.Mesh(mesh.geometry,suits[kind]);m.frustumCulled=false;scene.add(m)}
@@ -503,5 +505,5 @@ export function planet(noise:T.Texture){
     band.high.value=t.high;band.groundmap.value=t.ground;band.landmap.value=t.land;band.lights.value=t.lights;band.streams.value=t.streams
     return true
   })
-  return Object.assign(mesh,{geography,zoom,circle,sky,steady,prepare,dress,warm,fallback:()=>{uniforms.coast.value??=coastline()}})
+  return Object.assign(mesh,{geography,zoom,circle,sky,steady,cover,prepare,dress,warm,fallback:()=>{uniforms.coast.value??=coastline()}})
 }

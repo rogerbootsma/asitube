@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type {Cover} from './cover'
 import {buildForms,formField} from './forms'
 import {clock_} from './clock'
 
@@ -1466,6 +1467,7 @@ export class Sky{
   private flat=new T.Scene()
   private view=new T.Scene()
   private page:T.Mesh<T.PlaneGeometry,T.Material>
+  private plain:T.PlaneGeometry
   private passes:Record<'alps'|'sea'|'lap',Passes>
   private camera=new T.Camera()
   private ready=false
@@ -1475,8 +1477,9 @@ export class Sky{
   // one with time to spare up to twice as many while the viewer turns.
   share=1
   most=525000
-  private seen=''
-  constructor(shared:Record<string,T.IUniform>,common:string,vertexShader:string,band:Record<string,T.IUniform>){
+  // What the maps were last drawn for, each in steps that would show.
+  private seen:number[]=[]
+  constructor(shared:Record<string,T.IUniform>,common:string,vertexShader:string,band:Record<string,T.IUniform>,private cover:Cover){
     this.uniforms=Object.assign(shared,{
       weather:{value:this.maps[0].weather.texture},weatherFar:{value:this.maps[0].far.texture},farBox:{value:new T.Vector4(0,0,1,1)},shadeFar:{value:new T.Vector4(0,0,1,1)},shadeMid:{value:new T.Vector4(0,0,1,1)},sunShip:{value:new T.Vector2()},shadeShip:{value:new T.Vector2()},shades:{value:this.maps[0].shades.texture},sheet:{value:this.sheets[0].texture},history:{value:this.sheets[1].texture},jitter:{value:new T.Vector2()},beat:{value:0},
       skyBox:{value:new T.Vector4(0,0,1,1)},shadeBox:{value:new T.Vector4(0,0,1,1)},skyMix:{value:new T.Vector4()},mist:{value:0},frontal:{value:0},pulse:{value:0},mapPulse:{value:0},rays:{value:1},quarters:{value:this.quarters.texture},past:{value:new T.Matrix4()},shift:{value:new T.Matrix4()},phases:{value:new T.Vector4()},eyeAt:{value:new T.Vector3()},flat_:{value:new T.Vector4()},look:{value:new T.Vector4(.65,.9,.55,.5)},build:{value:new T.Vector3(1,2.6,1)},roof:{value:12.5},veils:{value:.55},veilmap:{value:null},tempests:{value:null},eyes:{value:[new T.Vector4(0,0,45,2.2),new T.Vector4(0,0,24,2.2)]},
@@ -1490,6 +1493,7 @@ export class Sky{
     this.passes={alps:set('alps'),sea:set('sea'),lap:set('lap')}
     this.page=new T.Mesh(new T.PlaneGeometry(2,2),this.passes.alps.weather)
     this.page.frustumCulled=false
+    this.plain=this.page.geometry
     this.flat.add(this.page)
     this.box=new T.Mesh(new T.BoxGeometry(2,2,2),this.passes.alps.cloud)
     this.box.frustumCulled=false
@@ -1540,9 +1544,12 @@ export class Sky{
     const cloudy=u.opacity.value>0,mix=u.skyMix.value,breeze=u.breeze.value
     // In calm flight they stay right for a few seconds: 14 km of ground, a third
     // of a degree of sun. A low sun moves shadows faster, so it counts for more.
+    // Round the Earth the maps reach so far along the track that 40 km make no difference (checked against a finished picture).
     const fine_=uz<.3?600:260
     const now=[x%40030/3,y/3,Math.log(km)*60,s.x*900,nz*900,uz*900,breeze.x*6,breeze.y*6,mix.x*90,mix.y*90,mix.z*90,u.frontal.value*90,u.mist.value*90,u.opacity.value*200,u.ocean.value,u.pulse.value*u.ocean.value*8,u.look.value.x*99,u.look.value.y*99,u.look.value.w*99,u.veils.value*120,u.build.value.x*99,u.build.value.y*9]
-    const slow=[3/14,3/14,1,fine_/900,fine_/900,fine_/900],sign=now.map((v,i)=>Math.round(v*(slow[i]??1))).join()
+    const slow=[lap?3/40:3/14,3/14,1,fine_/900,fine_/900,fine_/900],steps=now.map((v,i)=>v*(slow[i]??1))
+    // Drawn anew once one of them has moved by a whole step. Not at every line one of them happens to cross: that is three times as often.
+    const old=this.seen.length!==steps.length||steps.some((v,i)=>Math.abs(v-this.seen[i])>=1)
     let whole=!moving
     if(cloudy){
       const ocean=u.ocean.value as number,size=ocean?2048:1536,sky=new T.Vector4(),shade=new T.Vector4(),wideSky=new T.Vector4(),wideShade=new T.Vector4(),midShade=new T.Vector4(),capBox=new T.Vector4()
@@ -1557,8 +1564,8 @@ export class Sky{
       // draw both at once. Otherwise spread the work evenly over frames.
       const shown=u.skyBox.value as T.Vector4,jump=kind!==this.drawn||Math.hypot(shown.x-sky.x,shown.y-sky.y)>.12*sky.z||Math.abs(Math.log(shown.z/sky.z))>.12
       whole||=jump
-      if(sign!==this.seen&&(whole||!this.job)){
-        this.seen=sign
+      if(old&&(whole||!this.job)){
+        this.seen=steps
         this.job={step:0,kind,held:{capBox,skyBox:sky,farBox:wideSky,shadeBox:shade,shadeMid:midShade,shadeFar:wideShade,sunPatch:u.sunPatch.value.clone(),sunShip:u.sunShip.value.clone(),breeze:breeze.clone(),pulse:u.pulse.value}}
         if(this.maps[1].weather.width!==size)this.maps[1].weather.setSize(size,size)
       }
@@ -1617,6 +1624,7 @@ export class Sky{
       ;(scene as T.Scene).overrideMaterial=this.outline
       gl.setRenderTarget(target)
       gl.clear()
+      this.cover.block(gl)
       gl.render(scene,camera)
       ;(gl.getContext() as WebGL2RenderingContext).clearBufferfv(6144,0,[0,0,0,-1])
       ;(scene as T.Scene).overrideMaterial=override
@@ -1636,7 +1644,9 @@ export class Sky{
       this.sheets.reverse()
       u.sheet.value=this.sheets[0].texture;u.history.value=this.sheets[1].texture
       gl.setRenderTarget(this.sheets[0])
+      if(this.cover.on)this.page.geometry=this.cover.frame as unknown as T.PlaneGeometry
       clock_.run('cloud picture',()=>gl.render(this.flat,this.camera))
+      this.page.geometry=this.plain;this.cover.wipe(gl)
     }else{
       gl.setRenderTarget(this.sheets[0])
       ;(gl.getContext() as WebGL2RenderingContext).clearBufferfv(6144,0,[0,0,0,0])
