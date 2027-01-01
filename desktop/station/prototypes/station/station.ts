@@ -299,17 +299,37 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     if(++idle_<10&&now.every((v,i)=>Math.abs(v-shone[i])<=.004*Math.max(v,.05)))return false
     return true
   }
+  // load: how long the card works on a picture, in ms. heavy: the same, only for pictures with the whole station in them.
   const paces:number[]=[],timer=gl.getExtension('EXT_disjoint_timer_query_webgl2'),query=timer&&gl.createQuery()
-  let asked=false
+  let asked=false,heavy=0,whole_=false,wholeBefore=false,askedWhole=false,full=0,failed=-1
+  // Is it faster to lay down the depth of the station first (model.ts)? The picture is the same either way, so the card itself
+  // may tell: some pictures with, some without, once for every room and quality. Cards that sort this out by themselves go without.
+  const about=gl.getExtension('WEBGL_debug_renderer_info'),sorts=/apple|mali|adreno|powervr|videocore/i.test(String(gl.getParameter(about?about.UNMASKED_RENDERER_WEBGL:gl.RENDERER)))
+  const trials=new Map<number,{with_:number[];without:number[];best?:boolean}>()
+  let askedFirst=true,askedTrial=-1
+  const trialOf=()=>level*16+zone
+  function depthFirst(){
+    const t=trials.get(trialOf());if(t?.best!==undefined)return t.best
+    if(!timer)return !sorts
+    return !t||t.with_.length<=t.without.length
+  }
+  function tried(ms:number){
+    let t=trials.get(askedTrial);if(!t)trials.set(askedTrial,t={with_:[],without:[]});if(t.best!==undefined)return
+    const l=askedFirst?t.with_:t.without;l.push(ms);if(Math.min(t.with_.length,t.without.length)<9)return
+    const mid=(l:number[])=>l.sort((a,b)=>a-b)[l.length>>1];t.best=mid(t.with_)<=mid(t.without)
+  }
   const settings=()=>({lamps:.8,hush:.45})
   function pace(elapsed:number){
     if(!elapsed||frames<24||trip<1)return
     // A card that is far too slow should not have to prove it for long.
-    paces.push(elapsed);if(paces.length<14)return
+    paces.push(elapsed);if(wholeBefore)full++;if(paces.length<14)return
     const m=[...paces].sort((a,b)=>a-b)[paces.length>>1],idle=load>0&&load<m*550;if(paces.length<60&&(m<.036||idle))return
-    paces.length=0
-    slack=m<.0185||(idle&&load<m*330)?Math.max(1,slack+1):m>.025&&!idle?Math.min(-1,slack-1):0
+    // A view that stands still costs little. That says nothing about looking around, so the quality only goes up on what whole
+    // pictures cost. Where nobody can tell, it goes up slowly, and never to where looking around has failed before.
+    const real=full*2>paces.length,sure=real||heavy>0,light_=real||heavy>0&&heavy<9||!heavy&&level-1>failed;paces.length=full=0
+    slack=m<.0185||(idle&&load<m*330)?light_?Math.max(sure?1:0,slack+(sure?1:.34)):Math.max(0,slack):m>.025&&!idle?Math.min(-1,slack-1):0
     const last=steps.length-1,want=m>.036&&!idle?Math.min(last,level+(m>.09?4:m>.055?3:2)):slack<=-2?Math.min(last,level+1):slack>=6?Math.max(0,level-1):level
+    if(want>level&&real)failed=Math.max(failed,level)
     if(want!==level){if(steps[want][2]!==steps[level][2])w=0;level=want;slack=0}
   }
 
@@ -347,7 +367,8 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
       insetBottom=watch?.querySelector<HTMLElement>('.asi-dock')?.offsetHeight??0
     }
     if(w!==canvas.clientWidth||h!==canvas.clientHeight){
-      w=canvas.clientWidth;h=canvas.clientHeight
+      const fresh=w>0;w=canvas.clientWidth;h=canvas.clientHeight
+      if(fresh)failed=-1
       renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(8400000/(w*h)))*steps[level][2]);renderer.setSize(w,h,false);jumped=true
     }
     // Extend the frustum through the menu margins. Both the wall and the
@@ -385,7 +406,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     if(model.shown.fine!==level<2){model.shown.fine=level<2;model.refresh()}const lines_=canvas.height*Math.sqrt(steps[level][1]);model.uniforms.pixelSize.value=2*Math.tan(camera.fov*Math.PI/360)/canvas.height;zone=zoneAt(camera.position);model.uniforms.expose.value=zone===7?.66+1.05*dark:1
     gain[7]=.2+.75*dark;model.uniforms.night.value=Math.sqrt(dark)*(zone===7||zone===1?1:.6)
     // ---- the picture
-    if(timer&&asked&&gl.getQueryParameter(query!,gl.QUERY_RESULT_AVAILABLE)){if(!gl.getParameter(timer.GPU_DISJOINT_EXT)){const ms=gl.getQueryParameter(query!,gl.QUERY_RESULT)/1e6;load=load?load*.95+ms*.05:ms}asked=false}
+    if(timer&&asked&&gl.getQueryParameter(query!,gl.QUERY_RESULT_AVAILABLE)){if(!gl.getParameter(timer.GPU_DISJOINT_EXT)){const ms=gl.getQueryParameter(query!,gl.QUERY_RESULT)/1e6;load=load?load*.95+ms*.05:ms;if(askedWhole){heavy=heavy?heavy*.9+ms*.1:ms;tried(ms)}}asked=false}
     const time=timer&&!asked;if(time)gl.beginQuery(timer.TIME_ELAPSED_EXT,query!)
     const to=view.yaw.toFixed(5)+view.tilt.toFixed(5)+view.kind;if(to!==facing||trip<1)rest=0;facing=to
     earth.space.sky.share=earth.space.steady.share=steps[level][0]
@@ -408,14 +429,15 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
       if(due){idle_=0;shone.set([sun.r,sun.g,sun.b,glow.r,glow.g,glow.b])}
       // With guests in the picture and nothing else going on, only the part they sit in is drawn.
       const part=alive&&!due?guests!.part:null
-      if(due||part)model.pick(camera,lines_,zone,part)
+      if(due||part){model.first(askedFirst=depthFirst());model.pick(camera,lines_,zone,part)}
+      wholeBefore=whole_;whole_=due
       painter.draw(renderer,scene,camera,picture??blank,due,jumped,doors||wings!==model.wings,part)
       cards=flights.draw(renderer,camera,zone===0)
       if(guests)guests.root.visible=false
     }
     earth.space.visible=true;model.solid.visible=model.glass.visible=false;model.proxy.visible=true
     earth.after(live,still)
-    if(time){gl.endQuery(timer.TIME_ELAPSED_EXT);asked=true}
+    if(time){gl.endQuery(timer.TIME_ELAPSED_EXT);asked=true;askedWhole=whole_;askedTrial=trialOf()}
     jumped=false
     placePlayer()
 

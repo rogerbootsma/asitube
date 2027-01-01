@@ -9,13 +9,13 @@ const standins={
   './model':`import * as T from 'three'
     export function fetchModel(){return Promise.resolve([])}
     export function modelKit(){return {shells:()=>new T.Scene(),preparePatterns:()=>({}),createModel:()=>({
-      solid:new T.Group(),glass:new T.Group(),proxy:new T.Group(),chairs:()=>[],again(){},refresh(){},pick(){},shadows(){},look(){},
+      solid:new T.Group(),glass:new T.Group(),proxy:new T.Group(),chairs:()=>[],again(){},refresh(){},pick(){},first(on){globalThis.early=on},shadows(){},look(){},
       shown:globalThis.rig={},wings:1,openDoors(){},uniforms:{finer:{value:new T.Vector2()},lampGain:{value:[]},night:{},expose:{},pixelSize:{}}
     })}}`,
   '../planetoid/earth':`import * as T from 'three'
     export const createEarth=()=>({space:{sky:{most:525000},steady:{},cover:{set(corners){globalThis.hole=corners}}},state:{},light:{sunTone:{value:new T.Color()},sunWay:{value:new T.Vector3()},earthTone:{value:new T.Color()}},
     dimmer:{},jobs:Promise.resolve(),ready:true,jump(){},place(){},setFlare(){},after(){},advance(){},draw(){},prepareLater(){}})`,
-  './painter':'export class Painter {crowd={};waiting=false;scale=1;uniforms={dimmer:{},screenAt:{value:{}}};draw(...a){globalThis.painted.push(a[4])} async prepare(){}}',
+  './painter':'export class Painter {constructor(){globalThis.brush=this}crowd={};waiting=false;scale=1;uniforms={dimmer:{},screenAt:{value:{}}};draw(...a){globalThis.painted.push(a[4])} async prepare(){}}',
   '../classic/film':"export const createFilm=()=>({film:'none',show(k){this.film=k},update(){},dispose(){}})",
   './guests':'import * as T from "three";export async function createGuests(){return {root:new T.Group(),settings:{},show(){},sample(){},dispose(){},onFailure(){},retry(){}}}'
 }
@@ -35,7 +35,7 @@ Object.assign(globalThis,{
   requestAnimationFrame:f=>{queue.set(++seq,f);return seq},cancelAnimationFrame:id=>queue.delete(id)
 })
 for(let i=0;i<20;i++){
-  const canvas=Object.assign(new EventTarget(),{style:{},clientWidth:1366,clientHeight:768,width:1366,height:768,getContext:()=>({getExtension:()=>null})})
+  const canvas=Object.assign(new EventTarget(),{style:{},clientWidth:1366,clientHeight:768,width:1366,height:768,getContext:()=>({getExtension:()=>null,getParameter:()=>''})})
   let first=0,returns=0
   const scene=createStation(canvas,{onReturnToFlow:()=>returns++,onFirst:()=>first++,onError:e=>{throw e}})
   assert.equal(active,1)
@@ -139,3 +139,27 @@ for(let i=0;i<20;i++){
   for(const node of [window,document,canvas])for(const event of ['blur','visibilitychange','pointerlockchange','keydown','keyup','wheel'])assert.equal(getEventListeners(node,event).length,0)
 }
 console.log('PASS 20 visits with mocked renderer, start/stop, corner, return, observers, event handlers, animation queue and context release')
+// The quality control and the choice to lay down the depth first, on cards of which the speed is made up.
+// whole, still: how long the card takes for a picture with and without the whole station in it, in ms.
+async function card(timer,whole,still){
+  let ms=0,now=1e4;const ext={TIME_ELAPSED_EXT:1,GPU_DISJOINT_EXT:2}
+  const gl={QUERY_RESULT:3,QUERY_RESULT_AVAILABLE:4,getExtension:n=>timer&&n.startsWith('EXT_disjoint')?ext:null,createQuery:()=>({}),deleteQuery(){},beginQuery(){},endQuery(){ms=cost()},getQueryParameter:(q,k)=>k===4||ms*1e6,getParameter:k=>k===2?false:''}
+  const cost=()=>(painted.at(-1)?whole:still)({early,scale:brush.scale})
+  const canvas=Object.assign(new EventTarget(),{style:{},clientWidth:1366,clientHeight:768,width:1366,height:768,getContext:()=>gl})
+  const scene=createStation(canvas,{onError:e=>{throw e}});await scene.ready;scene.start()
+  const run=(n,moving)=>{for(let k=0;k<n;k++){if(moving)scene.look(k&32?.004:-.004,0);scene.redraw();const [key,fn]=queue.entries().next().value;queue.delete(key);fn(now);now+=Math.max(1,Math.ceil(cost()/16.67))*16.67}}
+  return {run,scene}
+}
+for(const better of [true,false]){
+  const c=await card(true,({early})=>early===better?6:9,()=>2);c.run(200,true);assert.equal(early,better,'The card itself says whether the depth goes first');c.run(50,true);assert.equal(early,better);c.scene.dispose()
+}
+for(const timer of [true,false]){
+  // Fine as long as nobody looks around: that must not bring back what was too much.
+  const c=await card(timer,({scale})=>scale<1?15:45,()=>4);c.run(400,true);assert(brush.scale<1,'Too slow: fewer points')
+  c.run(6000,false);assert(brush.scale<1,'A still view says nothing about looking around');c.scene.dispose()
+}
+{
+  // A hiccup, on a card that is fast enough: back to the best picture, also when nobody moves.
+  let slow=true;const c=await card(true,()=>slow?60:5,()=>slow?60:3);c.run(200,true);assert(brush.scale<1);slow=false;c.run(300,true);c.run(5000,false);assert.equal(brush.scale,1);c.scene.dispose()
+}
+console.log('PASS Quality control: depth first, still views, hiccups')

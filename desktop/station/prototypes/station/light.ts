@@ -23,9 +23,11 @@ vec3 develop(vec3 c){
   l=max(1e-5,max(c.r,max(c.g,c.b)));c=mix(d,c/l*max(d.r,max(d.g,d.b)),.42);
   return mix(c*12.92,1.055*pow(c,vec3(.4166667))-.055,step(.0031308,c));
 }
+const mat2 spiral[6]=mat2[6](${[0,1,2,3,4,5].map(i=>{const r=Math.sqrt((i+.5)/6)*1.9,a=2.39996*(i+1),c=r*Math.cos(a),s=r*Math.sin(a);return `mat2(${[c,s,-s,c].map(v=>v.toFixed(7)).join()})`}).join()});
 float tap6(highp sampler2DShadow m,vec3 q,float texel){
-  float a=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+beat),e=0.;
-  for(int i=0;i<6;i++){float r=sqrt((float(i)+.5)/6.)*1.9*texel;a+=2.39996;e+=textureLod(m,vec3(q.xy+r*vec2(cos(a),sin(a)),q.z),0.);}
+  // Six points on a spiral. Each lies a fixed turn further than the last, so one sine and cosine are enough for all.
+  float a=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+beat),e=0.;vec2 way=vec2(cos(a),sin(a))*texel;
+  for(int i=0;i<6;i++)e+=textureLod(m,vec3(q.xy+spiral[i]*way,q.z),0.);
   return e/6.;
 }
 // The shadow of the small guests: they move, so they have a map of their own (guests.ts).
@@ -46,7 +48,7 @@ float sunAt(vec3 p,vec3 n){
     if(any(greaterThan(abs(q-.5),vec3(.499))))return smoothstep(0.,.04,k);
     q.z-=.0001;e=tap6(sunFar,q,shadowTexel.y);
   }
-  return e*smoothstep(0.,.04,k)*crowdSun(p+n*.012);
+  return e<=0.?0.:e*smoothstep(0.,.04,k)*crowdSun(p+n*.012);
 }
 float wide(vec3 F,vec3 n){float s=length(F);return s<1e-4?0.:max(0.,(s*s+dot(F/s,n))/(s+1.))*s;}
 vec3 filmArrow(vec3 p){
@@ -67,14 +69,14 @@ vec3 heaven(vec3 d,float rough){
 export const light=base+`
 // What a shiny surface sees: its own room, and through the windows the Earth.
 vec3 mirror(vec3 p,vec3 d,float rough,int zone){
-  vec3 sky=heaven(d,rough);
-  if(zone>6)return sky;
+  if(zone>6)return heaven(d,rough);
   vec3 lo=boxLo[zone],hi=boxHi[zone];
-  if(any(lessThan(p,lo-.04))||any(greaterThan(p,hi+.04)))return sky;
+  if(any(lessThan(p,lo-.04))||any(greaterThan(p,hi+.04)))return heaven(d,rough);
   vec3 t=max((lo-p)/d,(hi-p)/d);float far_=max(0.,min(t.x,min(t.y,t.z)));
   vec3 e=p+d*far_-boxAt[zone];float l=min(7.,rough*rough*22.+rough*3.2);
   vec4 c=zone==0?textureLod(room0,e,l):zone==1?textureLod(room1,e,l):zone==2?textureLod(room2,e,l):zone==3?textureLod(room3,e,l):zone==4?textureLod(room4,e,l):zone==5?textureLod(room5,e,l):textureLod(room6,e,l);
-  return c.rgb+sky*(1.-c.a);
+  // Only where the room is open one looks out.
+  return c.a>=1.?c.rgb:c.rgb+heaven(d,rough)*(1.-c.a);
 }
 // Is this spot inside? Sunlight bounces about in there; outside it is gone.
 bool indoors(vec3 p){

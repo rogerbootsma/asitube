@@ -67,9 +67,9 @@ function hideGrain(){
   return t
 }
 type Entry={ids:number[];x:number;y:number;z:number;r:number;one:number;zone:number;part:number;bit:number;piece:number}
-type Set_={geometry:T.InstancedBufferGeometry;id:T.InstancedBufferAttribute;mesh:T.Mesh}
+type Set_={geometry:T.InstancedBufferGeometry;id:T.InstancedBufferAttribute;mesh:T.Mesh;first?:T.Mesh}
 // One copy of a large shape, drawn as a list of pieces: three.js draws the first, the rest follow in one go.
-type Cut={mesh:T.Mesh;geometry:T.InstancedBufferGeometry;starts:Int32Array;counts:Int32Array;ones:Int32Array;n:number;entries:Entry[]}
+type Cut={mesh:T.Mesh;first?:T.Mesh;geometry:T.InstancedBufferGeometry;starts:Int32Array;counts:Int32Array;ones:Int32Array;n:number;entries:Entry[]}
 type Group={entries:Entry[];sets:Set_[];cuts:Cut[];from:number[][];shade?:{level:number;set?:Set_;cuts:Cut[]}[];glass:boolean;screw:boolean;shape:Part;care:number}
 // The two patterns take a moment to work out: that is done while the files are still on their way.
 export function modelKit(){
@@ -80,9 +80,13 @@ const uniforms:Record<string,T.IUniform>={}
 const define=(s:string)=>s.replaceAll('LAMPS','1.0000')
 const solidMat=new T.RawShaderMaterial({name:'station',glslVersion:T.GLSL3,side:T.DoubleSide,vertexShader:vertex,fragmentShader:define(fragment),uniforms})
 const glassMat=new T.RawShaderMaterial({name:'glass',glslVersion:T.GLSL3,side:T.DoubleSide,vertexShader:vertex,fragmentShader:define(glassFragment),uniforms,transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.OneFactor,blendDstAlpha:T.OneMinusSrcAlphaFactor})
+// Only how far away things are. The station is drawn with this first, so that its large shader never works on a point that
+// something else covers afterwards: without it every point is painted two to three times. It lies a hair further away than
+// the real thing, so that it can never hide it, however a card rounds off.
+const firstMat=new T.RawShaderMaterial({name:'first',glslVersion:T.GLSL3,colorWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2,vertexShader:shadowVertex,fragmentShader:'precision highp float;void main(){}',uniforms})
 function shells(){
   const g=new T.BufferGeometry(),all=new T.Scene();g.setAttribute('position',new T.BufferAttribute(new Float32Array(9),3))
-  for(const m of [solidMat,glassMat]){const o=new T.Mesh(g,m);o.frustumCulled=false;all.add(o)}
+  for(const m of [solidMat,glassMat,firstMat]){const o=new T.Mesh(g,m);o.frustumCulled=false;all.add(o)}
   return all
 }
 async function createModel(shared:Record<string,T.IUniform>,raw:ArrayBuffer[],shadowSize:number){
@@ -138,6 +142,7 @@ async function createModel(shared:Record<string,T.IUniform>,raw:ArrayBuffer[],sh
         if(many){for(let i=1;i<c.n;i++)offsets[i-1]=c.starts[i]*wide;many.multiDrawElementsInstancedWEBGL(gl.TRIANGLES,c.counts,1,kind_,offsets,0,c.ones,0,c.n-1)}
         else for(let i=1;i<c.n;i++)gl.drawElementsInstanced(gl.TRIANGLES,c.counts[i],kind_,c.starts[i]*wide,1)
       }
+      if(full){c.first=mesh(g,firstMat,p);c.first.visible=false;c.first.onAfterRender=c.mesh.onAfterRender}
       return c
     }
     for(let c=0;c<count;c++){
@@ -162,10 +167,10 @@ async function createModel(shared:Record<string,T.IUniform>,raw:ArrayBuffer[],sh
     entries.push(...cells.values());triangles+=p.k/3*count
     const make=(l:number,mat:T.RawShaderMaterial,full:boolean):Set_=>{
       const g=new T.InstancedBufferGeometry();g.setAttribute('position',pos);if(full){g.setAttribute('oct',oct);g.setAttribute('uv',uv);g.setAttribute('spot',sp)}
-      const id=new T.InstancedBufferAttribute(new Float32Array(count),1);id.setUsage(T.DynamicDrawUsage);g.setAttribute('id',id);g.setIndex(index);g.setDrawRange(whole[l],whole[l+1]-whole[l]);g.instanceCount=0;return {geometry:g,id,mesh:mesh(g,mat,p)}
+      const id=new T.InstancedBufferAttribute(new Float32Array(count),1);id.setUsage(T.DynamicDrawUsage);g.setAttribute('id',id);g.setIndex(index);g.setDrawRange(whole[l],whole[l+1]-whole[l]);g.instanceCount=0;const first=full&&!clear?mesh(g,firstMat,p):undefined;if(first)first.visible=false;return {geometry:g,id,mesh:mesh(g,mat,p),first}
     }
     const screw=p.name.startsWith('Screw'),g:Group={entries,sets:p.cut?[]:p.lv.map((_,l)=>make(l,clear?glassMat:solidMat,true)),cuts,from,glass:clear,screw,shape:p,care:clear||/^\w+\/(?!outside)/.test(p.name)?6:1}
-    for(const q of [...g.sets,...cuts])(clear?glass:solid).add(q.mesh)
+    for(const q of [...g.sets,...cuts]){(clear?glass:solid).add(q.mesh);if(q.first)solid.add(q.first)}
     if(!clear&&!screw){
       // The near map has points of 5 mm; the last list of triangles is made for the wide one, with points of 16 mm.
       const a=p.lv.reduce((a,x,l)=>x<=(p.crowd?.008:.0021)?l:a,0),b=p.lv.length;g.shade=[{level:a,cuts:darks.filter((_,i)=>!(i&1)),set:p.cut?undefined:make(a,darkMat,false)},{level:b,cuts:darks.filter((_,i)=>i&1),set:p.cut?undefined:make(b,darkMat,false)}]
@@ -241,12 +246,16 @@ async function createModel(shared:Record<string,T.IUniform>,raw:ArrayBuffer[],sh
     else{const d=[p.x,p.y-.3,p.z-11.5],a=d.map(Math.abs),m=a[0]>=a[1]&&a[0]>=a[2]?0:a[1]>=a[2]?1:2;if(Math.hypot(...d)>=15){const q=(v:number)=>Math.min(5,Math.max(0,Math.floor((v/a[m]+1)*3)));k=1344+((m*2+(d[m]>0?1:0))*6+q(d[(m+2)%3]))*6+q(d[(m+1)%3])}}
     const row=k<0?0:where[k];return row?views.subarray((row-1)*wide_,row*wide_):null
   }
+  // Shapes with many small triangles hide little and cost much: these are not drawn twice.
+  let depthFirst=true;const pays=new Set<T.Mesh>()
+  function first(on:boolean){if(on!==depthFirst){depthFirst=on;for(const m of pays)m.visible=on}}
   function choose(eye:T.Vector3,frustum:T.Frustum|null,pixels:number,zone:number,limit=1e9){
     // pixels: how many of them one metre takes up, one metre away
     // plain: the same for the choice of plainer shapes; on a very fine screen these may come a little sooner.
-    count=0;const plain=pixels*Math.min(1,(shown.fine?2200:LOD)/tall),planes=frustum?.planes,mask=sees[zone],ranked:[number,T.Mesh][]=[],row=seenFrom(eye)
+    count=0;const plain=pixels*Math.min(1,(shown.fine?2200:LOD)/tall),planes=frustum?.planes,mask=sees[zone],ranked:[number,Set_|Cut][]=[],row=seenFrom(eye)
+    const worth=(q:Set_|Cut,wide:number,tri:number)=>{const m=q.first;if(!m)return;if(frustum&&q.mesh.visible&&wide*pixels*pixels>=tri)pays.add(m);else pays.delete(m);m.visible=depthFirst&&pays.has(m)}
     for(const g of groups){
-      const lv=g.shape.lv,care=g.care,lists:[number,number[]][][]=lv.map(()=>[])
+      const lv=g.shape.lv,care=g.care,lists:[number,number[]][][]=lv.map(()=>[]),area:number[]=lv.map(()=>0)
       const test=(e:Entry)=>{
         if(!mask[e.zone]||!exists(e.zone)||row&&!(row[e.bit>>3]>>(e.bit&7)&1))return -1
         const dx=e.x-eye.x,dy=e.y-eye.y,dz=e.z-eye.z,d=Math.max(.05,Math.sqrt(dx*dx+dy*dy+dz*dz)-e.r)
@@ -257,16 +266,16 @@ async function createModel(shared:Record<string,T.IUniform>,raw:ArrayBuffer[],sh
       const level=(d:number)=>{let l=lv.length-1;while(l&&lv[l]*care*plain/d>=(l>1?1.05:.85))l--;return l}
       if(!g.screw||shown.small){
         for(const c of g.cuts){
-          const l:[number,Entry][]=[];for(const e of c.entries){const d=test(e);if(d>=0)l.push([d,e])}
-          l.sort((a,b)=>a[0]-b[0]);c.n=l.length;c.mesh.visible=c.n>0;if(!c.n)continue
-          l.forEach(([d,e],i)=>{const q=level(d),n=g.shape.cn[q][e.piece];if(i)c.starts[i]=g.from[q][e.piece];else c.geometry.setDrawRange(g.from[q][e.piece],n);c.counts[i]=n;count+=n/3})
-          ranked.push([l[0][0],c.mesh])
+          const l:[number,Entry][]=[];let wide=0,tri=0;for(const e of c.entries){const d=test(e);if(d>=0){l.push([d,e]);wide+=Math.min(1,e.r/d)**2}}
+          l.sort((a,b)=>a[0]-b[0]);c.n=l.length;c.mesh.visible=c.n>0;if(!c.n){worth(c,0,1);continue}
+          l.forEach(([d,e],i)=>{const q=level(d),n=g.shape.cn[q][e.piece];if(i)c.starts[i]=g.from[q][e.piece];else c.geometry.setDrawRange(g.from[q][e.piece],n);c.counts[i]=n;tri+=n/3});count+=tri
+          worth(c,wide,tri);ranked.push([l[0][0],c])
         }
-        if(!g.cuts.length)for(const e of g.entries){const d=test(e);if(d>=0)lists[level(d)].push([d,e.ids])}
-      }else for(const c of g.cuts){c.n=0;c.mesh.visible=false}
-      g.sets.forEach((s,k)=>{const l=lists[k];l.sort((a,b)=>a[0]-b[0]);const o:number[]=[];for(const q of l)for(const i of q[1])o.push(i);fill(s,o);count+=o.length*s.geometry.drawRange.count/3;if(!g.glass&&l.length)ranked.push([l[0][0]+k*.005,s.mesh])})
+        if(!g.cuts.length)for(const e of g.entries){const d=test(e);if(d>=0){const k=level(d);lists[k].push([d,e.ids]);area[k]+=e.ids.length*Math.min(1,e.one/d)**2}}
+      }else for(const c of g.cuts){c.n=0;c.mesh.visible=false;worth(c,0,1)}
+      g.sets.forEach((s,k)=>{const l=lists[k];l.sort((a,b)=>a[0]-b[0]);const o:number[]=[];for(const q of l)for(const i of q[1])o.push(i);fill(s,o);const tri=o.length*s.geometry.drawRange.count/3;count+=tri;if(!g.glass)worth(s,area[k],tri);if(!g.glass&&l.length)ranked.push([l[0][0]+k*.005,s])})
     }
-    ranked.sort((a,b)=>a[0]-b[0]);ranked.forEach((r,i)=>r[1].renderOrder=i)
+    ranked.sort((a,b)=>a[0]-b[0]);ranked.forEach(([,q],i)=>{q.mesh.renderOrder=i;if(q.first)q.first.renderOrder=i-1e4})
     fur.visible=mask[0]&&shown.small&&Math.hypot(eye.x,eye.y-2,eye.z-4)<16
     // Hairs thinner than a point of the picture: fewer of them, as much wider. The last ones in the list grow thin before they go.
     if(fur.visible)for(const s of skins){const e=s.entry,d=Math.max(.05,Math.hypot(e.x-eye.x,e.y-eye.y,e.z-eye.z)-e.r);s.mesh.visible=!(row&&!(row[e.bit>>3]>>(e.bit&7)&1))&&!planes?.some(p=>p.normal.x*e.x+p.normal.y*e.y+p.normal.z*e.z+p.constant<-e.r);s.part.x=Math.min(1,Math.max(.12,.0014*pixels/d));s.mesh.geometry.setDrawRange(0,Math.ceil(head.fur.n*s.part.x)*24);if(s.mesh.visible)count+=head.fur.n*s.part.x*8}
@@ -337,7 +346,7 @@ async function createModel(shared:Record<string,T.IUniform>,raw:ArrayBuffer[],sh
   copies.needsUpdate=true
   // Every chair by name: where it stands and which way it looks (Blender's +Y).
   const chairs=(name:string)=>head.parts.filter(p=>p.name===name&&p.inst).slice(0,1).flatMap(p=>p.inst!.map(l=>({at:new T.Vector3(l[3] as number,l[7] as number,l[11] as number),ahead:new T.Vector3(l[1] as number,l[5] as number,l[9] as number).normalize()})))
-  return {targets:[nearShade,farShade,probes,blankCube],solidMat,define,solid,glass,proxy,chairs,uniforms,triangles,floor,shown,pick,shadows,look:look_,foldWings,openDoors,zoneAt,doors,groups,sees:(zone:number)=>sees[zone][0],
+  return {targets:[nearShade,farShade,probes,blankCube],solidMat,define,solid,glass,proxy,chairs,uniforms,triangles,floor,shown,pick,first,shadows,look:look_,foldWings,openDoors,zoneAt,doors,groups,sees:(zone:number)=>sees[zone][0],
     get count(){return count},get wings(){return wingOpen},again(){nearShade.again();farShade.again()},refresh(){guest.visible=shown.ship;stale=true;shadeKey='x'}}
 }
 let fur:T.Group
