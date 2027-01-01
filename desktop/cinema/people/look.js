@@ -62,6 +62,18 @@ out float ofHead;uniform float hide;uniform vec3 nape;
 bool headBone(float b){return b>3.5&&b<7.5;}
 #endif
 vec4 row(int b,int k){return bones[b*3+k];}
+// A point between two bones turns with both as one rigid movement (dual quaternions), so elbows,
+// knees, hips and wrists keep their thickness instead of being pressed flat.
+vec4 turnOf(vec4 a,vec4 b,vec4 c){
+  float t=a.x+b.y+c.z;vec4 q;
+  if(t>0.)q=vec4(c.y-b.z,a.z-c.x,b.x-a.y,1.+t);
+  else if(a.x>b.y&&a.x>c.z)q=vec4(1.+a.x-b.y-c.z,a.y+b.x,a.z+c.x,c.y-b.z);
+  else if(b.y>c.z)q=vec4(a.y+b.x,1.+b.y-a.x-c.z,b.z+c.y,a.z-c.x);
+  else q=vec4(a.z+c.x,b.z+c.y,1.+c.z-a.x-b.y,b.x-a.y);
+  return normalize(q);
+}
+vec4 mul(vec4 a,vec4 b){return vec4(a.w*b.xyz+b.w*a.xyz+cross(a.xyz,b.xyz),a.w*b.w-dot(a.xyz,b.xyz));}
+vec3 spin(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
 vec3 move(int b,vec4 p){return vec3(dot(row(b,0),p),dot(row(b,1),p),dot(row(b,2),p));}
 void main(){
   zone=skin.w;int z=int(zone+.5);
@@ -71,8 +83,15 @@ void main(){
   else{
     if(info.y>=0.){int v=int(info.y+.5);for(int k=0;k<${FACE.length};k++){float w=face[k];if(k==2)w*=1.+skew*sign(position.x);if(abs(w)>.002)p+=texelFetch(shapes,ivec2(v,k),0).xyz*w;}}
     vec4 v=vec4(p,1.);
-    world=mix(move(int(skin.x+.5),v),move(int(skin.y+.5),v),skin.z);
-    if(dot(nrm,nrm)>.5){vec4 n4=vec4(nrm,0.);softN=mix(move(int(skin.x+.5),n4),move(int(skin.y+.5),n4),skin.z);}else shade=nrm.x*2.;
+    int ba=int(skin.x+.5),bb=int(skin.y+.5);bool joint=ba!=bb&&skin.z>.01&&skin.z<.99;vec4 turn=vec4(0.,0.,0.,1.);
+    if(joint){
+      vec4 a0=row(ba,0),a1=row(ba,1),a2=row(ba,2),b0=row(bb,0),b1=row(bb,1),b2=row(bb,2),qa=turnOf(a0,a1,a2),qb=turnOf(b0,b1,b2);
+      if(dot(qa,qb)<0.)qb=-qb;
+      vec4 da=mul(vec4(a0.w,a1.w,a2.w,0.),qa)*.5,db=mul(vec4(b0.w,b1.w,b2.w,0.),qb)*.5,d=mix(da,db,skin.z);
+      turn=mix(qa,qb,skin.z);float l=1./length(turn);turn*=l;d*=l;
+      world=spin(turn,p)+2.*(turn.w*d.xyz-d.w*turn.xyz+cross(turn.xyz,d.xyz));
+    }else world=move(skin.z<.5?ba:bb,v);
+    float nl=length(nrm.xyz);if(nl>.71){shade=(1.-nl)/.28*.62;vec4 n4=vec4(nrm,0.);softN=joint?spin(turn,nrm):move(skin.z<.5?ba:bb,n4);}else shade=nrm.x*2.;
     if(z==14)softN=move(int(skin.x+.5),vec4(eyeDir,0.));
   }
 #ifdef OWN
@@ -186,7 +205,7 @@ void main(){
     bool cloth=z>=8&&z<=11;
     if(style<.5&&(cloth||(patches>.5&&(z==0||z==1)))){
       if(z==0){float cut,k=shard(rest*15.,cut);int c=k<.56?0:k<.64?5:k<.73?1:k<.82?2:k<.91?3:4;base=pal[c]*(.95+.10*facet);}
-      else base=shards(z,z==10?9.:z==1?12.:z==11?7.5:z==9?5.0:5.4,z==1?0.:.36);
+      else base=shards(z,z==10?9.:z==1?12.:z==11?4.6:z==9?5.0:5.4,z==1?0.:.36);
     }else if(z==1){float cut,k=shard(rest*9.,cut);base=pal[6+int(k*3.99)]*(.94+.12*facet);}
     else if(z==0)base*=.965+.07*facet;
     else if(cloth)base*=.90+.20*facet;
@@ -202,7 +221,7 @@ void main(){
     base*=1.-.72*clamp(shade,0.,1.);
   }
   vec3 col=light(base,N,V,rough,gloss);
-  if(z==14){vec3 up=vec3(0,1,0),side=normalize(cross(up,V)),H1=normalize(2.*V+up*.62-side*.42),H2=normalize(2.*V-up*.5+side*.5);col+=vec3(.75,.72,.68)*smoothstep(.980,.988,dot(N,H1))*exposureHint()+vec3(.16)*smoothstep(.975,.995,dot(N,H2))*exposureHint();}
+  if(z==14){vec3 up=vec3(0,1,0),side=normalize(cross(up,V)),H1=normalize(2.*V+up*.62-side*.42),H2=normalize(2.*V-up*.5+side*.5);col+=vec3(.75,.72,.68)*smoothstep(.980,.988,dot(N,H1))*exposureHint()+vec3(.07)*smoothstep(.982,.998,dot(N,H2))*exposureHint();}
   if(any(isnan(col))||any(isinf(col)))col=vec3(0.);
   pixel=finish(col);
 }`

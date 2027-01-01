@@ -3,7 +3,7 @@
 import * as THREE from './engine.js'
 import { buildPerson, OUTFITS, B } from './builder.js'
 import { makeMesh, makeColours, random, FACE } from './look.js'
-import { pose, mix, stand, walk, sit, between, stride, solve, gestures, ease, CHAIR, LEGS, ARMS } from './move.js'
+import { pose, mix, stand, walk, sit, between, stride, solve, gestures, ease, CHAIR, LEGS, ARMS, restsOn } from './move.js'
 import { pace as clothPace } from './cloth.js'
 import data from './bases.js'
 const bases = data.people
@@ -77,10 +77,22 @@ export function createCrowd({ places, lightGLSL, lightUniforms, group, shadows, 
     return p
   }
   // A way of sitting that suits the person; later they change it, one thing at a time.
-  function settle(p) {
-    const f = p.female, r = rnd()
-    if (r < 0.62) { p.legsWas = p.legs; p.legs = f ? pick([0, 1, 2, 3, 3, 4]) : pick([0, 0, 1, 1, 2, 3]); p.legsK = 0 }
-    if (r > 0.45) { p.armsWas = p.arms; p.arms = pick([0, 1, 2, 3, 3, 4]); p.armsK = 0 }
+  // An armrest belongs to one person at a time: whoever has it keeps it, the neighbour finds another way to sit.
+  const free = (p, arms) => {
+    if (p.you && arms === 5) return false // one's own eyes stay above one's own chair
+    const sides = restsOn(p.who, arms); if (!sides.length || p.seat < 0) return true
+    for (const q of neighbours(p)) { const side = places[q.seat].x < places[p.seat].x ? 1 : -1; if (arms === 5 && sides.includes(side)) return false; if (sides.includes(side) && [q.arms, ...(q.armsK < 1 ? [q.armsWas] : [])].some((a) => restsOn(q.who, a).includes(-side))) return false }
+    return true
+  }
+  // Another way to hold the arms. In the middle of a change they turn back the way they came, so nothing ever jumps.
+  const armsTo = (p, to) => { if (p.armsK < 1) { [p.arms, p.armsWas] = [p.armsWas, p.arms]; p.armsK = 1 - p.armsK } else { p.armsWas = p.arms; p.arms = to; p.armsK = 0 } }
+  function settle(p, all = false) {
+    const f = p.female, r = all ? 0.5 : rnd()
+    if (r < 0.62 && p.legsK >= 1) { const to = f ? pick([0, 1, 2, 3, 3, 4]) : pick([0, 0, 1, 1, 2, 3]); if (to !== p.legs) { p.legsWas = p.legs; p.legs = to; p.legsK = 0 } }
+    if (r > 0.45 && p.armsK >= 1) {
+      const ways = (f ? [0, 1, 1, 2, 3, 3, 4, 4, 5, 6] : [0, 0, 1, 2, 3, 3, 4, 4, 5, 6, 6]).filter((a) => a !== p.arms && free(p, a)), to = pick(ways)
+      armsTo(p, to)
+    }
   }
   function remove(p) { leaveSeat(p, true); group.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.material.dispose(); people.splice(people.indexOf(p), 1) }
   function place(p, x, z, yaw = Math.PI) { p.mesh?.userData.cloth?.reset(); leaveSeat(p, true); p.at.set(x, groundAt(x, z), z); p.yaw = yaw; p.path = []; p.want = -1 }
@@ -104,12 +116,17 @@ export function createCrowd({ places, lightGLSL, lightUniforms, group, shadows, 
   const neighbours = (p) => (p.seat < 0 ? [] : people.filter((q) => q !== p && q.seat >= 0 && q.mesh.visible && places[q.seat].row === places[p.seat].row && Math.abs(places[q.seat].x - places[p.seat].x) < 1.0))
 
   // ---- manners -----------------------------------------------------------
-  function act(p, name, delay = 0) { if (gestures[name]) p.gesture = { name, t: -delay } }
+  function act(p, name, delay = 0) { 
+    if (!gestures[name]) return
+    if (p.seat >= 0 && p.arms > 4 && ['talk', 'wave', 'clap', 'stretch', 'hair', 'wow', 'lean'].includes(name)) { armsTo(p, pick([0, 4])); p.shift = Math.max(p.shift, 8) } // first the hands come free
+    const g = p.gesture; if (g && g.t > 0 && g.k > 0.02) p.leaving = g; p.gesture = { name, t: -delay, k: 0 } } // a gesture that is cut short fades away
   function notice(p, q, seconds, smile = 0.8) { p.target = q; p.lookFor = seconds; p.mood = Math.max(p.mood, smile) }
   // Somebody has just sat down: those next to them make room, look and say hello.
   function arrived(p) {
     const next = neighbours(p)
+    if (!free(p, p.arms)) { p.arms = pick([0, 1, 4]); p.armsWas = p.arms }
     for (const q of next) {
+      if (q.arms === 5 && !free(q, 5)) armsTo(q, pick([0, 1, 4])) // sits up to make room
       const side = Math.sign(places[p.seat].x - places[q.seat].x)
       notice(q, p, 3 + rnd() * 2, 1)
       const way = pick(['nod', 'nod', 'wave', 'talk', 'lean'])
@@ -180,7 +197,7 @@ export function createCrowd({ places, lightGLSL, lightUniforms, group, shadows, 
       p.at.x += mx; p.at.z += mz; if (gone > s * 0.15) { p.phase = (p.phase + ((back ? -gone : gone) / stride(p.who, p.speed / pace)) + 1) % 1; moving = true } else p.speed *= 0.5
     } else if (p.aim && p.seat < 0 && p.sat < 0.02 && !p.path.length && !p.arriving) { // standing: the head turns alone, until the feet have to follow
       const off = turnTo(p.yaw, p.aim.yaw); if (Math.abs(off) > 0.95) p.turning = true; if (Math.abs(off) < 0.12) p.turning = false
-      if (p.turning) { p.yaw += clamp(off * 4, -3.6, 3.6) * dt; p.phase += dt * 0.75; p.speed = 0.28; moving = true }
+      if (p.turning) { p.yaw += clamp(off * 4, -3.6, 3.6) * dt; p.phase += dt * 0.85; p.speed += (0.3 - p.speed) * Math.min(1, dt * 7); moving = true }
     }
     if (p.path.length && p.sat < 0.02) {
       const to = p.path[0], dx = to.x - p.at.x, dz = to.z - p.at.z, d = Math.hypot(dx, dz), end = p.path.length === 1
@@ -192,7 +209,7 @@ export function createCrowd({ places, lightGLSL, lightUniforms, group, shadows, 
     }
     if (!moving) { p.speed *= Math.exp(-dt * 9); p.lean = (p.lean ?? 0) * Math.exp(-dt * 6) }
     if (p.arriving) { // turn round in front of the chair, then sit down
-      const off = turnTo(p.yaw, Math.PI); p.yaw += clamp(off * 5, -3.4, 3.4) * dt; if (Math.abs(off) > 0.3) { p.phase += dt * 0.7; moving = true; p.speed = 0.25 }
+      const off = turnTo(p.yaw, Math.PI); p.yaw += clamp(off * 5, -3.4, 3.4) * dt; if (Math.abs(off) > 0.3) { p.phase += dt * 0.85; moving = true; p.speed += (0.3 - p.speed) * Math.min(1, dt * 7) }
       if (Math.abs(off) < 0.06) { p.arriving = false; p.seat = p.want; p.want = -1; p.yaw = Math.PI; p.plan = 2 + rnd() * 6; settle(p); p.legsK = p.armsK = 1; arrived(p) }
     }
     const down = p.seat >= 0 ? 1 : 0
@@ -204,18 +221,31 @@ export function createCrowd({ places, lightGLSL, lightUniforms, group, shadows, 
     }
     // ---- the body
     p.move = clamp(p.move + (moving ? dt / 0.30 : -dt / 0.34), 0, 1)
-    p.holdK = Math.min(1, p.holdK + dt / 0.9); p.legsK = Math.min(1, p.legsK + dt / 1.5); p.armsK = Math.min(1, p.armsK + dt / 1.1)
-    p.shift -= dt; if (p.shift < 0) { if (p.seat >= 0) { p.shift = 9 + rnd() * 26; settle(p) } else { p.shift = 6 + rnd() * 14; p.holdWas = p.hold; p.hold = moving ? 0 : pick(p.female ? [0, 0, 1, 2] : [0, 0, 0, 2]); p.holdK = 0 } }
+    p.holdK = Math.min(1, p.holdK + dt / 0.9); p.legsK = Math.min(1, p.legsK + dt / 1.5); p.armsK = Math.min(1, p.armsK + dt / (p.arms === 5 || p.armsWas === 5 ? 1.7 : 1.2))
+    p.shift -= dt; if (p.shift < 0) { if (p.seat >= 0 && p.gesture) p.shift = 2; else if (p.seat >= 0) { p.shift = 9 + rnd() * 26; settle(p) } else { p.shift = 6 + rnd() * 14; p.holdWas = p.hold; p.hold = moving ? 0 : pick(p.female ? [0, 0, 1, 2] : [0, 0, 0, 2]); p.holdK = 0 } }
     p.who.seated = p.sat > 0.5
     let g = pose()
     if (p.sat < 1) {
       if (p.move < 1) { stand(p.t, p.who, g, p.holdK < 1 && p.holdWas ? p.holdWas : p.hold); if (p.holdK < 1) { const a = stand(p.t, p.who, pose(), p.holdWas), b = stand(p.t, p.who, pose(), p.hold); g = mix(a, b, ease(p.holdK)) } }
+      if (p.move <= 0) p.steps = null
       if (p.move > 0) {
-        const cy = Math.cos(p.yaw), sy = Math.sin(p.yaw), w = walk(p.phase, p.who, clamp(p.speed / pace, 0.15, 1.1), pose(), (s, z) => {
-          // the height of a footprint is looked up once and then kept, so no foot flickers on the edge of a stair
-          const x = s === 'L' ? 0.07 : -0.07, wx = at.x + sy * z + cy * x, wz = at.z + cy * z - sy * x, prints = (p.prints ??= { L: [], R: [] })[s]
-          let q = prints.find((o) => Math.hypot(o.x - wx, o.z - wz) < 0.11); if (!q) { q = { x: wx, z: wz, h: Math.max(groundAt(wx, wz), groundAt(wx + sy * 0.10, wz + cy * 0.10)) }; prints.push(q); if (prints.length > 3) prints.shift() }
-          return q.h - at.y
+        const cy = Math.cos(p.yaw), sy = Math.sin(p.yaw), w = walk(p.phase, p.who, clamp(p.speed / pace, 0.15, 1.1), pose(), (s, x, z, air, ahead) => {
+          // A foot on the floor stays on the very same spot, also while the body turns over it; it is set straight again
+          // in the air. The height of the floor is looked up when it lands, so it never flickers on the edge of a stair.
+          const all = (p.steps ??= {}), wx = at.x + sy * z + cy * x, wz = at.z + cy * z - sy * x, high = (u, v) => Math.max(groundAt(u, v), groundAt(u + sy * 0.10, v + cy * 0.10))
+          const f = (all[s] ??= { x: wx, z: wz, yaw: p.yaw, h: high(wx, wz), to: null, off: [0, 0, 0, 0, 0] }), o = f.off
+          if (air < 0) {
+            if (f.to !== null) { f.x = wx + cy * o[0] + sy * o[1]; f.z = wz - sy * o[0] + cy * o[1]; f.yaw = p.yaw + o[2]; f.h = f.to; f.to = null }
+            const dx = f.x - wx, dz = f.z - wz; o[0] = cy * dx - sy * dz; o[1] = sy * dx + cy * dz; o[2] = turnTo(p.yaw, f.yaw)
+            const far = Math.hypot(o[0], o[1]); if (far > 0.24) { const k = 0.24 / far; o[0] *= k; o[1] *= k; f.x = wx + cy * o[0] + sy * o[1]; f.z = wz - sy * o[0] + cy * o[1] }
+            if (Math.abs(o[2]) > 0.75) { o[2] = Math.sign(o[2]) * 0.75; f.yaw = p.yaw + o[2] }
+            o[3] = f.h - at.y; o[4] = 0
+          } else {
+            const fade = Math.exp(-dt * 15 * Math.min(1, Math.min(air, 1 - air) * 4 + 0.05)); for (let c = 0; c < 3; c++) o[c] *= fade
+            const to = high(at.x + sy * ahead + cy * x, at.z + cy * ahead - sy * x); f.to = f.to === null ? to : f.to + clamp(to - f.to, -dt * 1.5, dt * 1.5)
+            o[3] = f.h + (f.to - f.h) * ease(clamp((air - 0.05) / 0.7, 0, 1)) - at.y; o[4] = Math.max(0, f.to - f.h) * Math.sin(Math.PI * air) * 0.45
+          }
+          return o
         })
         // the hips sink gently for a step down
         p.dip = p.move < 0.05 || p.dip === undefined ? w.off[1] : p.dip + (w.off[1] - p.dip) * Math.min(1, dt * 11); w.off[1] = p.dip
@@ -225,21 +255,26 @@ export function createCrowd({ places, lightGLSL, lightUniforms, group, shadows, 
     if (seatK > 0) {
       let s = sit(p.t, p.who, p.legs, p.arms)
       if (p.legsK < 1 || p.armsK < 1) {
-        const a = sit(p.t, p.who, p.legsK < 1 ? p.legsWas : p.legs, p.armsK < 1 ? p.armsWas : p.arms), e = ease(p.legsK), q = mix(a, s, e, pose(), 3)
-        // the arms go their own pace, and a foot is lifted when it moves
-        const ea = ease(p.armsK); for (const side of 'LR') { const h = mix(a, s, ea, pose(), 1).hand[side]; q.hand[side] = h; const far = Math.hypot(a.foot[side][1] - s.foot[side][1], a.foot[side][3] - s.foot[side][3]); q.foot[side][2] += Math.sin(e * Math.PI) * Math.min(0.10, far * 0.5) }
+        // legs and arms each go their own pace, the trunk goes along with both, and a foot is lifted when it moves
+        const e = ease(p.legsK), ea = ease(p.armsK), legsTo = (arms) => (p.legsK < 1 ? mix(sit(p.t, p.who, p.legsWas, arms), arms === p.arms ? s : sit(p.t, p.who, p.legs, arms), e) : arms === p.arms ? s : sit(p.t, p.who, p.legs, arms))
+        const a = p.legsK < 1 ? sit(p.t, p.who, p.legsWas, p.arms) : s, q = p.armsK < 1 ? mix(legsTo(p.armsWas), legsTo(p.arms), ea) : legsTo(p.arms)
+        if (p.legsK < 1) for (const side of 'LR') { const far = Math.hypot(a.foot[side][1] - s.foot[side][1], a.foot[side][3] - s.foot[side][3]); q.foot[side][2] += Math.sin(e * Math.PI) * Math.min(0.10, far * 0.5) }
         q.lift = s.lift ?? a.lift; s = q
       }
+      // Nobody moves only a leg: the whole body eases forward, comes up a little and sinks back.
+      const legs_ = Math.sin(Math.PI * ease(p.legsK)), arms_ = Math.sin(Math.PI * ease(p.armsK))
+      if (legs_ > 0.001 || arms_ > 0.001) { const w = p.who.a > 0.5 ? 1 : -1, r = s.r; r[B.hips][0] += legs_ * 0.05; r[B.hips][2] += w * legs_ * 0.035; r[B.spine][0] += legs_ * 0.07 + arms_ * 0.03; r[B.spine][2] -= w * legs_ * 0.03; r[B.chest][1] += w * arms_ * 0.04; r[B.neck][0] -= legs_ * 0.05; r[B.head][0] -= legs_ * 0.05 + arms_ * 0.02; s.off[1] += legs_ * 0.008 }
       const lift = s.lift; g = seatK < 1 ? mix(g, s, seatK, g) : s; g.lift = seatK > 0.6 ? lift : undefined
       if (seatK < 1) between(g, seatK, p.who)
     }
     // ---- gestures
     let doing = '', dt_ = 0, strong = 0
+    if (p.leaving) { const o = p.leaving, d = gestures[o.name]; o.t += dt; o.k -= dt / 0.45; if (o.k <= 0) p.leaving = null; else d.do(g, Math.min(o.t, d.long), ease(o.k) * (1 - ease(p.move)), p.who, 0) }
     if (p.gesture) {
       const d = gestures[p.gesture.name]; p.gesture.t += dt
       const t = p.gesture.t
       if (t > d.long) p.gesture = null
-      else if (t > 0 && p.move < 0.97) { doing = p.gesture.name; dt_ = t; strong = ease(Math.min(t / 0.45, (d.long - t) / 0.5)) * (1 - ease(p.move)); if (doing === 'talk') speak(p, dt); d.do(g, t, strong, p.who, p.voice.beat) }
+      else if (t > 0 && p.move < 0.97) { doing = p.gesture.name; dt_ = t; p.gesture.k = Math.min(1, t / (d.rise ?? 0.5), (d.long - t) / ((d.rise ?? 0.5) * 1.15)); strong = ease(p.gesture.k) * (1 - ease(p.move)); if (doing === 'talk') speak(p, dt); d.do(g, t, strong, p.who, p.voice.beat) }
     }
     // ---- where to look: the eyes jump first, the head follows, the shoulders a little
     p.lookFor -= dt
@@ -250,6 +285,7 @@ export function createCrowd({ places, lightGLSL, lightUniforms, group, shadows, 
       const dx = q.headAt.x - p.headAt.x, dz = q.headAt.z - p.headAt.z, rel = turnTo(p.yaw, Math.atan2(dx, dz))
       if (Math.abs(rel) < 2.3) { yawTo = clamp(rel, -1.45, 1.45); pitchTo = clamp(-Math.atan2(q.headAt.y - p.headAt.y, Math.hypot(dx, dz)), -0.5, 0.5); wander = 0.25; if (doing === 'talk' && Math.sin(p.t * 1.1 + p.who.a * 9) > 0.55) { yawTo *= 0.72; pitchTo -= 0.12; wander = 1 } } // one looks away now and then while speaking
     } else if (p.move > 0.5) { yawTo = slow(p.t * 0.35 + p.who.a * 40) * 0.22; pitchTo = 0.06 } else if (p.seat < 0) { yawTo = slow(p.t * 0.22 + p.who.a * 40) * 0.75; pitchTo = slow(p.t * 0.3 + p.who.b * 40) * 0.10 } else { yawTo = slow(p.t * 0.16 + p.who.a * 40) ** 3 * 0.7 }
+    if (p.seat >= 0 && p.arms === 5 && !p.aim) yawTo *= 0.4 // the cheek rests on the hand: the eyes do most of it
     const k = 1 - Math.exp(-dt * (p.aim ? 13 : q ? 5.5 : 3))
     p.head[0] += (yawTo * 0.82 - p.head[0]) * k; p.head[1] += (pitchTo * 0.8 - p.head[1]) * k
     p.nextGlance -= dt
@@ -265,24 +301,25 @@ export function createCrowd({ places, lightGLSL, lightUniforms, group, shadows, 
     const shut = p.blink < 0 ? (-p.blink < 0.07 ? -p.blink / 0.07 : 1 - (-p.blink - 0.07) / 0.12) : 0
     p.mood = Math.max(0, p.mood - dt * 0.12)
     p.nextWhim -= dt; if (p.nextWhim < 0) { p.nextWhim = 3 + rnd() * 8; p.whim = { t: 0, long: 1.2 + rnd() * 2, ...pick([{ smile: 0.35 }, { smile: 0.3, skew: rnd() < 0.5 ? 0.9 : -0.9 }, { brow: 0.45 }, { press: 0.55 }, { squint: 0.4, furrow: 0.3 }, { worry: 0.35, press: 0.2 }, { pucker: 0.3 }, { brow: 0.3, smile: 0.2 }]) } }
-    const f = { smile: 0.17 + p.mood * 0.68, squint: p.mood * 0.30, worry: 0.30, brow: 0.12 + p.who.a * 0.12 }, put = (o, w = 1) => { for (const n in o) if (n !== 't' && n !== 'long' && n !== 'skew') f[n] = (f[n] ?? 0) + o[n] * w }
+    const f = { smile: 0.15 + p.mood * 0.70, squint: p.mood * 0.30, worry: 0.06, brow: 0.12 + p.who.a * 0.12 }, put = (o, w = 1) => { for (const n in o) if (n !== 't' && n !== 'long' && n !== 'skew') f[n] = (f[n] ?? 0) + o[n] * w }
     let skew = 0
     if (p.whim) { const w = p.whim; w.t += dt; if (w.t > w.long) p.whim = null; else { const e = ease(Math.min(w.t / 0.4, (w.long - w.t) / 0.5)); put(w, e * (doing ? 0.3 : 1)); skew = (w.skew ?? 0) * e } }
     if (doing === 'talk') { const v = p.voice, e = ease(clamp(v.t / Math.max(0.05, v.d * 0.55), 0, 1)); f.smile *= 0.55; put(v.a ?? {}, (1 - e) * strong * 1.15); put(v.b ?? {}, e * (v.soft || (v.left > 0 ? 1 : 0.6)) * strong * 1.18); put({ brow: 0.42, squint: 0.1 }, v.beat * strong) }
     if (doing === 'laugh') { const j = Math.abs(Math.sin(dt_ * 12)); f.smile = 0.2 + 0.8 * strong; put({ jaw: 0.30 + 0.32 * j, squint: 0.85, brow: 0.2 }, strong) }
     if (doing === 'wave' || doing === 'clap') { f.smile = Math.max(f.smile, 0.78 * strong); put({ squint: 0.3, brow: 0.25, jaw: 0.08 }, strong) }
     if (doing === 'wow') { f.smile *= 0.3; put({ jaw: 0.55, brow: 1, pucker: 0.32 }, strong) }
-    if (doing === 'stretch') { const y = Math.sin(clamp((dt_ - 0.7) / 2.1, 0, 1) * Math.PI); f.smile *= 0.2; put({ jaw: 1.05, squint: 1, brow: 0.35, pucker: 0.2 }, y) } // a yawn
+    if (doing === 'stretch') { const y = Math.sin(clamp((dt_ - 0.7) / 2.6, 0, 1) * Math.PI); f.smile *= 0.2; put({ jaw: 1.05, squint: 1, brow: 0.35, pucker: 0.2 }, y) } // a yawn
     if (doing === 'nod' || doing === 'tilt') f.smile = Math.max(f.smile, 0.35 * strong)
     const quick = 1 - Math.exp(-dt * (doing === 'talk' ? 24 : 9))
     FACE.forEach((n, i) => { if (i) p.face[i] += (clamp(f[n] ?? 0, 0, 1.15) - p.face[i]) * quick })
     p.skew += (skew - p.skew) * quick
     // the lids go with the eyes: lower when one looks down, wide open in surprise
-    const yawn = doing === 'stretch' ? Math.sin(clamp((dt_ - 0.7) / 2.1, 0, 1) * Math.PI) * 0.75 : 0
+    const yawn = doing === 'stretch' ? Math.sin(clamp((dt_ - 0.7) / 2.6, 0, 1) * Math.PI) * 0.75 : 0
     p.face[0] = clamp(Math.max(shut, yawn) + Math.max(0, -p.gaze[1]) * 0.9 - Math.max(0, p.gaze[1]) * 0.35 + (doing === 'laugh' ? 0.30 * strong : 0) - (doing === 'wow' ? 0.16 * strong : 0), -0.2, 1)
     // ---- hand it to the graphics card
     const u = p.mesh.material.uniforms
-    if (p.P.guard) p.P.guard.ease = 1 - Math.exp(-dt * 13)
+    if (p.P.guard) p.P.guard.ease = dt
+    const calm = (p.pose.calm ??= { dt: 0, k: 1 }); calm.dt = dt; calm.k = 1 - Math.exp(-dt * 16)
     const world = solve(p.P, p.pose, [at.x, at.y, at.z], p.yaw, u.bones.value)
     p.pose.r[N] = keep.slice(0, 3); p.pose.r[H] = keep.slice(3, 6); p.pose.r[B.chest][1] = keep[6]; p.pose.r[B.spine][1] = keep[7]
     u.face.value.set(p.face); u.skew.value = p.skew; u.gaze.value.set(p.gaze[0], p.gaze[1])
