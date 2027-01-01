@@ -152,8 +152,10 @@ function leanOn(t, who) {
   P.guard = null; who.fitting = true
   for (let k = 0.10; k < 0.75; k += 0.10) for (let on = 0.30; on < 0.75; on += 0.10) {
     const p = sit(t, who, 0, 0); leaning(p, m, k, on); const w = solve(P, p, none, 0, scratch), h = P[B.head], sh = apply(w[a], P[a]), wrist = apply(w[B.head], [h[0] + m * 0.066, h[1] - 0.088, h[2] + 0.058])
-    for (let x = 0.40; x < 0.50; x += 0.03) for (let z = -0.55; z < -0.12; z += 0.03) {
-      const e = [m * x, CHAIR.arm.top + 0.046, z], off = Math.abs(len(sub(e, sh)) - l1) + Math.abs(len(sub(wrist, e)) - l2) + k * 0.03 + on * 0.035
+    for (let x = 0.40; x < 0.53; x += 0.03) for (let z = -0.55; z < -0.12; z += 0.03) {
+      const e = [m * x, CHAIR.arm.top + 0.046, z]; let off = Math.abs(len(sub(e, sh)) - l1) + Math.abs(len(sub(wrist, e)) - l2) + k * 0.03 + on * 0.035
+      if (best && off >= best.off) continue
+      if (guard) { let in_ = 0; for (let q = 1; q < 5; q++) in_ = Math.max(in_, pushOut(guard, lerp3(e, wrist, q / 5), guard.sleeve[q] * 0.9)); off += in_ * 0.8 } // the forearm stands free of the chest
       if (!best || off < best.off) best = { off, lean: k, on, wrist, elbow: e, pole: unit(sub(e, lerp3(sh, wrist, 0.5))), up: unit(sub(wrist, e)) }
     }
   }
@@ -219,7 +221,7 @@ const again = (i) => { for (const k of KIDS[i]) times(world[k], world[PARENT[k]]
 // On a living person (`calm`) a joint never jumps to the other side: elbows and knees swing round at a human speed.
 function easeSide(calm, key, side, dir) {
   const was = calm[key]; let now = side
-  if (was) { const a = flat(was, dir); if (len(a) > 0.15) { const u = unit(a), an = Math.acos(clamp(dot(u, side), -1, 1)), step = Math.min(an * calm.k, calm.dt * 5.5); if (an > 1e-3) { let ax = cross(u, side); ax = len(ax) > 1e-3 ? unit(ax) : dir; const c = C(step), n = S(step), x = cross(ax, u); now = unit(flat([0, 1, 2].map((i) => u[i] * c + x[i] * n), dir)) } } }
+  if (was) { const a = flat(was, dir); if (len(a) > 0.01) { const u = unit(a), an = Math.acos(clamp(dot(u, side), -1, 1)), step = Math.min(an * calm.k, calm.dt * 5.5); if (an > 1e-3) { let ax = cross(u, side); ax = len(ax) > 1e-3 ? unit(ax) : dir; const c = C(step), n = S(step), x = cross(ax, u); now = unit(flat([0, 1, 2].map((i) => u[i] * c + x[i] * n), dir)) } } }
   calm[key] = now; return now
 }
 function easeRoll(calm, key, roll) { // the hand's turn about its own length keeps going the short way
@@ -270,7 +272,7 @@ function keepOut(P, s, ua, fa, ha, rolled) {
   for (let round = 0; round < 10; round++) {
     const de = [0, 0, 0], dw = [0, 0, 0]; let me = 0, mw = 0
     const more = (deep, u) => { if (deep < 0.001) return; const n = u * u + (1 - u) * (1 - u), a = (deep * (1 - u)) / n, b = (deep * u) / n; if (a > me) { me = a; for (let c = 0; c < 3; c++) de[c] = (pushed[c] * (1 - u)) / n } if (b > mw) { mw = b; for (let c = 0; c < 3; c++) dw[c] = (pushed[c] * u) / n } }
-    for (let u = 0; u <= 1.001; u += 0.2) more(pushOut(g, [0, 1, 2].map((c) => e[c] + (w[c] - e[c]) * u), lerp(g.arm, g.wrist, u)), u)
+    for (let k = 0; k < 6; k++) { const u = k / 5; more(pushOut(g, [0, 1, 2].map((c) => e[c] + (w[c] - e[c]) * u), g.sleeve[k]), u) }
     for (const [b, r] of FEEL[s]) more(pushOut(g, apply(world[b], P[b]), r), 1)
     if (me < 0.0015 && mw < 0.0015) break
     moved = true; shift(P, ua, fa, ha, [0, 1, 2].map((c) => w[c] + clamp(dw[c], -0.05, 0.05)), [0, 1, 2].map((c) => e[c] + clamp(de[c], -0.05, 0.05) * 1.15), rolled)

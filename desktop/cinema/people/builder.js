@@ -75,7 +75,9 @@ export const OUTFITS = {
 }
 
 // How high a neckline reaches at a column (0 front, 8 back).
-const neckAt = (n, jj) => jj <= 1 ? mixn(n[0], n[1], jj) : jj <= 2 ? mixn(n[1], n[2], jj - 1) : jj <= 3 ? mixn(n[2], n[2] >= 11 ? 11 : n[2] > 10 ? 10.80 : n[2], jj - 2) : jj < 5 ? (n[2] >= 11 ? 11 : n[2] > 10 ? 10.80 : mixn(n[2], n[3], (jj - 3) / 3)) : n[2] > 10 ? mixn(n[2] >= 11 ? 11 : 10.80, Math.min(n[3], n[2] >= 11 ? 11 : 10.72), clamp((jj - 5) / 3, 0, 1)) : mixn(n[2], n[3], clamp((jj - 3) / 3, 0, 1))
+// A bare-shouldered top dips under the arm at the side, so nothing sticks out there.
+const DIP = [[2, 0], [3, 7.95], [4, 7.5], [5, 7.9], [6, 0]]
+const neckAt = (n, jj) => n[2] < 9 && jj > 2 && jj < 6 ? (() => { const k = Math.min(3, Math.floor(jj) - 2), a = k ? DIP[k][1] : n[2], c = k < 3 ? DIP[k + 1][1] : n[3]; return a + (c - a) * (jj - 2 - k) })() : jj <= 1 ? mixn(n[0], n[1], jj) : jj <= 2 ? mixn(n[1], n[2], jj - 1) : jj <= 3 ? mixn(n[2], n[2] >= 11 ? 11 : n[2] > 10 ? 10.80 : n[2], jj - 2) : jj < 5 ? (n[2] >= 11 ? 11 : n[2] > 10 ? 10.80 : mixn(n[2], n[3], (jj - 3) / 3)) : n[2] > 10 ? mixn(n[2] >= 11 ? 11 : 10.80, Math.min(n[3], n[2] >= 11 ? 11 : 10.72), clamp((jj - 5) / 3, 0, 1)) : mixn(n[2], n[3], clamp((jj - 3) / 3, 0, 1))
 const SHIRT = { tee: [10.5, 10.55, 10.9, 11], open: [8.6, 9.6, 10.8, 11], shirt: [9.6, 10.4, 11, 11] }
 
 export function buildPerson(base, outfitId, hand, opts = {}) {
@@ -373,11 +375,15 @@ const tie = [[10.12, 0.24, 0.021], [9.5, 0.29, 0.021], [8.9, 0.34, 0.020], [8.3,
       sleevesDone = true
     }
     if (top.neck === 'off') { const e = 0.013; const r1 = [], r2 = []; for (let j = 0; j < 16; j++) { const u = 9.10, p = skinAt(u, j, 0.0125), q = skinAt(u - 1.05, j, 0.0195); r1.push(vert(p, bodyW(p, u, j))); r2.push(vert(q, bodyW(q, u - 1.05, j))) } for (let j = 0; j < 16; j++) if (!(j === 3 || j === 4 || j === 11 || j === 12)) out([r1[j], r1[(j + 1) % 16], r2[(j + 1) % 16], r2[j]], ZONE.accent, mid(8.5), j & 1) }
-    if (top.straps) for (const s of [1, -1]) {
-      const bend = [[neck[1] - 0.1, 1.75], [9.0, 2.0], [9.6, 2.3], [10.0, 2.6], [10.3, 3.0], [10.45, 3.5], [10.5, 4.0], [10.45, 4.5], [10.3, 5.0], [10.0, 5.4], [9.5, 5.8], [9.0, 6.1], [neck[3], 6.4]], w = 0.15, a = [], b = [], path = []
-      bend.forEach((q, k) => { if (k) path.push([mixn(bend[k - 1][0], q[0], 0.5), mixn(bend[k - 1][1], q[1], 0.5)]); path.push(q) })
-      for (const [u, j] of path) { const lift = 0.0098, p = skinAt(u, s * (j - w), lift), q = skinAt(u, s * (j + w), lift); a.push(vert(p, bodyW(p, u, s * j))); b.push(vert(q, bodyW(q, u, s * j))) }
-      for (let k = 0; k < path.length - 1; k++) out([a[k], a[k + 1], b[k + 1], b[k]], topZone, mid(9))
+    if (top.straps) for (const s of [1, -1]) { // straight over the shoulder, from the front edge to the back edge, lying on the skin
+      const front = skinAt(neck[1] - 0.12, 1.85, 0.008), back = skinAt(neck[3] - 0.05, 6.35, 0.008), n = 13, wide = 0.0046, at_ = [(front[0] + back[0]) / 2, mixn(front[1], back[1], 0.5), mixn(front[2], back[2], 0.5)]
+      const a0 = Math.atan2(front[1] - at_[1], front[2] - at_[2]), a1 = Math.atan2(back[1] - at_[1], back[2] - at_[2]) + (Math.atan2(back[1] - at_[1], back[2] - at_[2]) < a0 ? Math.PI * 2 : 0), best = new Array(n).fill(null)
+      for (let u = 7.4; u < 11; u += 0.12) for (let j = 1; j <= 7; j += 0.15) { const p = skinAt(u, j, 0.0045), an = Math.atan2(p[1] - at_[1], p[2] - at_[2]), k = ((an < a0 - 0.3 ? an + Math.PI * 2 : an) - a0) / (a1 - a0) * (n - 1), q = Math.round(k); if (q < 0 || q >= n) continue
+        const x = front[0] + (back[0] - front[0]) * (q / (n - 1)), off = Math.abs(p[0] - x); if (off > 0.011 || Math.abs(k - q) > 0.5) continue; const r = Math.hypot(p[1] - at_[1], p[2] - at_[2]); if (!best[q] || r > best[q].r) best[q] = { r, u, j } }
+      const rs = best.map((q, k) => q?.r ?? null); for (let k = 0; k < n; k++) if (rs[k] === null) { const l = rs.slice(0, k).findLast((v) => v !== null), h = rs.slice(k).find((v) => v !== null); rs[k] = l === undefined ? h : h === undefined ? l : (l + h) / 2 }
+      const a = [], c = []; for (let k = 0; k < n; k++) { const r = k && k < n - 1 ? Math.max(rs[k], (rs[k - 1] + rs[k + 1]) / 2) : rs[k], an = a0 + (a1 - a0) * (k / (n - 1)), x = front[0] + (back[0] - front[0]) * (k / (n - 1)), q = best[k] ?? best.slice(k).find(Boolean) ?? best.slice(0, k).findLast(Boolean)
+        for (const [list, d] of [[a, -wide], [c, wide]]) { const p = [s * (x + d), at_[1] + Math.sin(an) * r, at_[2] + Math.cos(an) * r]; list.push(vert(p, bodyW(p, q.u, s * q.j))) } }
+      for (let k = 0; k < n - 1; k++) out([a[k], a[k + 1], c[k + 1], c[k]], topZone, [s * at_[0], at_[1], at_[2]])
     }
     if (top.collar === 'funnel') standCollar(0.072, topZone, 0.010, 0, 0.030, 0.014)
     if (top.collar === 'polo') standCollar(0.040, topZone, 0.009, 0, 0.002)
@@ -671,6 +677,10 @@ const tie = [[10.12, 0.24, 0.021], [9.5, 0.29, 0.021], [8.9, 0.34, 0.020], [8.3,
     const at_ = (a, m) => [legs[a].c[0] * m, legs[a].c[1], legs[a].c[2]], thighs = []
     for (const [s, m] of [['L', 1], ['R', -1]]) for (const [a, c] of [[1, 3], [3, 5]]) thighs.push({ bone: B['thigh.' + s], a: at_(a, m), b: at_(c, m), r0: legs[a].r + 0.008, r1: legs[c].r + 0.008 })
     P.guard = { n, dy, y0, rows, thighs, trunk: [{ bone: B.hips, from: J.hips[1] - 0.05, to: J.spine[1] }, { bone: B.spine, from: J.spine[1], to: J.chest[1] }, { bone: B.chest, from: J.chest[1], to: J.chest[1] + 0.13, soft: 0.10 }], arm: (male ? 0.052 : 0.040) + (jacket ? 0.020 : 0), wrist: (male ? 0.030 : 0.024) + (jacket ? 0.010 : 0) }
+    // how thick the sleeve really is, from the elbow to the wrist
+    const q0 = P[B['forearm.L']], q1 = sub(P[B['hand.L']], q0), ql = q1[0] ** 2 + q1[1] ** 2 + q1[2] ** 2, sleeve = new Array(6).fill(0)
+    V.forEach((v, i) => { if (W[i][0] !== B['forearm.L'] && W[i][1] !== B['forearm.L']) return; const d = sub(v, q0), u = (d[0] * q1[0] + d[1] * q1[1] + d[2] * q1[2]) / ql; if (u < -0.12 || u > 1.02) return; const k = clamp(Math.round(u * 5), 0, 5); sleeve[k] = Math.max(sleeve[k], Math.hypot(d[0] - q1[0] * u, d[1] - q1[1] * u, d[2] - q1[2] * u)) })
+    P.guard.sleeve = sleeve.map((r, k) => clamp(k === 5 ? r - 0.012 : r - 0.003, P.guard.arm + (P.guard.wrist - P.guard.arm) * (k / 5), 0.095))
   }
   return { V, W, F, Z, M, P, eyes, hairFrom, cloth, body, over: trousers ? 0.010 : 0, headFrom, headCount: base.head.v.length, support: skirt ? Math.min(1, skirt.flare * 3.2) : 0.35, legW: (a, s) => legW(a, s), base: base.code, outfit: outfitId }
 }
