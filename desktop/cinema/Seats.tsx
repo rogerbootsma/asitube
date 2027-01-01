@@ -1,5 +1,5 @@
 import {useMemo, useState, type ReactNode} from 'react'
-import {names} from './avatars/dialogue'
+import {names,roomNames} from './avatars/dialogue'
 import {produce,assignPassenger,isProduce} from './produce'
 import {resource} from './ride'
 import {isPerson,parsePerson,personId,personName,randomPerson,recolor,outfits,sexOf,mostPeople,type Person} from './people/list'
@@ -37,7 +37,7 @@ const load:Plan['load']=async (id,ctx)=>{
     const mod:typeof import('./seatPeople')=await import(path).catch(e=>{retry++;throw e})
     return mod.makePerson(id,body,ctx)
   }
-  if(id!=='frog'&&!Object.hasOwn(names,id))throw Error('Unknown animal')
+  if(id!=='frog'&&!Object.hasOwn(roomNames,id))throw Error('Unknown animal')
   const path='/seat-animals.js?v='+__SEAT_ANIMALS__+(retry?'&retry='+retry:'')
   const mod:typeof import('./seatAnimals')=await import(path).catch(e=>{retry++;throw e})
   return mod.makeAnimal(id,resource,ctx)
@@ -50,7 +50,7 @@ export function useRoomSeats(name:'classic'|'station',crowd:boolean){
       const i=+key
       if(!Number.isInteger(i)||String(i)!==key||(name==='classic'?i<0||i>=60:i<12||i>34))return false
       if(id==='')return true
-      if((!eligible(id)&&id!=='frog'&&!(name==='classic'&&isPerson(id)))||seen.has(id))return false
+      if(id==='fox'||(!eligible(id)&&id!=='frog'&&!(name==='classic'&&isPerson(id)))||seen.has(id))return false
       seen.add(id);return true
     })
   }
@@ -125,7 +125,7 @@ export function SeatsPanel({venue,yours,views,sit,guests,seats,change,selected,r
   const occupied=(key:string)=>guests.find(p=>seats[p.id]===key&&p.id!==yours&&p.id!==index)
   const entries=(group:Record<string,string>)=>Object.entries(group).filter(([key,text])=>
     (filter!=='Favorites'||stars.includes(key))&&text.toLowerCase().includes(query.toLowerCase().trim()))
-  const animals=filter==='Fruit & veg'||filter==='People'?[]:entries(room?{...names,frog:'Tree frog'}:names)
+  const animals=filter==='Fruit & veg'||filter==='People'?[]:entries(room?{...roomNames,frog:'Tree frog'}:venue==='Cadillac'?names:roomNames)
   const food=filter==='Animals'||filter==='People'?[]:entries(produce)
   const starred=stars.includes(id)
   const canUndo=undo&&JSON.stringify(undo.after)===JSON.stringify(seats)

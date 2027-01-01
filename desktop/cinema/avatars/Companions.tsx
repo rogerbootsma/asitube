@@ -98,7 +98,7 @@ function useLocalCompanions(
       if(deadline!=null&&ms!=null&&ms+text.length*72>deadline)return
       const u=new SpeechSynthesisUtterance(text)
       u.voice=voice
-      u.pitch={tiger:.88,monkey:1.15,dog:1,gorilla:.72}[animal]
+      u.pitch={tiger:.88,monkey:1.15,dog:1,gorilla:.72,fox:1.1}[animal]
       u.volume=.65
       u.onend=u.onerror=()=>{if(voiceLine.current===u)voiceLine.current=null}
       voiceLine.current=u
@@ -111,7 +111,7 @@ function useLocalCompanions(
       warn('No local recording for this line. Captions only.')
       return
     }
-    const rate = { monkey: 1.13, gorilla: 0.82, dog: 1.02, tiger: 0.93 }[animal]
+    const rate = { monkey: 1.13, gorilla: 0.82, dog: 1.02, tiger: 0.93, fox: 1.06 }[animal]
     if (deadline != null && (ms == null || ms + clip.duration / rate > deadline)) return
     warn('')
     const audio = new Audio('data:audio/mpeg;base64,' + clip.data)

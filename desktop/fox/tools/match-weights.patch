@@ -1,0 +1,30 @@
+--- versions/39/src/body.hpp
++++ versions/39/src/body.hpp
+@@ -223,14 +223,20 @@
+  if(!input||header[0]!=0x534b4e32 || header[1]!=pts.size() || header[2]>header[1] || header[3]>capacity)
+   throw runtime_error("Soft tissue weights do not match this mesh");
+  jointCount=header[3];
+- for(size_t i=header[2];i<pts.size();i++){
+-  V test;Skin &s=pts[i].skin;
+-  input.read((char*)&test,sizeof(V));
+-  input.read((char*)s.j.data(),4);
+-  input.read((char*)s.w.data(),16);
+-  if(len2(test-pts[i].p)>1.e-8f)throw runtime_error("Rebuild the skin graph for this geometry");
+-  if(*max_element(s.j.begin(),s.j.end())>=jointCount)throw runtime_error("Invalid muscle index");
++ size_t N=pts.size()-header[2],base=header[2];
++ vector<V> at(N); vector<Skin> sk(N);
++ for(size_t i=0;i<N;i++){ input.read((char*)&at[i],sizeof(V)); input.read((char*)sk[i].j.data(),4); input.read((char*)sk[i].w.data(),16); }
++ map<array<int,3>,vector<int>> grid; const float g=.5f;
++ auto key=[&](V p){return array<int,3>{int(floor(p.x/g)),int(floor(p.y/g)),int(floor(p.z/g))};};
++ for(size_t i=0;i<N;i++)grid[key(at[i])].push_back(int(i));
++ size_t moved=0; float worst=0;
++ for(size_t i=0;i<N;i++){
++  V p=pts[base+i].p; size_t best=i; float d=len2(at[i]-p);
++  if(d>1.e-8f){ moved++; auto k=key(p); for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)for(int z=-1;z<2;z++){auto f=grid.find({k[0]+x,k[1]+y,k[2]+z}); if(f!=grid.end())for(int j:f->second){float e=len2(at[j]-p); if(e<d){d=e;best=size_t(j);}}} }
++  worst=max(worst,d); pts[base+i].skin=sk[best];
++  if(*max_element(sk[best].j.begin(),sk[best].j.end())>=jointCount)throw runtime_error("Invalid muscle index");
+  }
++ fprintf(stderr,"weights: %zu of %zu matched by position, worst %.5f cm\n",moved,N,sqrt(worst));
+  if(!input)throw runtime_error("Incomplete weights file");
+ }
+ 

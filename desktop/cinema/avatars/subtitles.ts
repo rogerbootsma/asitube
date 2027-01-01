@@ -39,6 +39,7 @@ export const reactions = {
     'Stay behind me.',
     'Stay low. I hear trouble.',
     'That was my cue to pounce.',
+    'Hush. Let the tails listen.',
   ],
   affection: [
     'smile',
@@ -46,6 +47,7 @@ export const reactions = {
     'That took courage to say.',
     'That deserves a tail wag.',
     'I might be purring.',
+    'Even my tails are blushing.',
   ],
   mystery: [
     'think',
@@ -53,6 +55,7 @@ export const reactions = {
     'Something does not add up.',
     'I am picking up a trail.',
     'There is a twist coming.',
+    'I know a trick when I smell one.',
   ],
   success: [
     'nod',
@@ -60,6 +63,7 @@ export const reactions = {
     'They earned that.',
     'Mission accomplished!',
     'Nicely played.',
+    'Clever. Almost fox clever.',
   ],
   funny: [
     'laugh',
@@ -67,6 +71,7 @@ export const reactions = {
     'That got me.',
     'Now that is a good trick.',
     'I was not expecting that.',
+    'All nine tails are laughing.',
   ],
   sadness: [
     'think',
@@ -74,6 +79,7 @@ export const reactions = {
     'Some goodbyes are hard.',
     'I would sit beside them.',
     'That one hurt.',
+    'Come closer. I have tails to spare.',
   ],
 } as const
 const events = new Map<string, (typeof reactions)[keyof typeof reactions]>(

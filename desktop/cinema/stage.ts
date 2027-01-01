@@ -17,6 +17,7 @@ export type Frame = {
   hop?: number
   mouth?: number
   loadCabinCast?: typeof import('./classicAssets').loadCabinCast
+  loadFox?: () => Promise<import('../fox/cadillac').CadillacFox>
   actorReady?: (name: string, ok: boolean) => void
   watching?: boolean
   flybys?: boolean
@@ -300,6 +301,7 @@ export function disposeStage({ scene, cancel }: Stage) {
   const resources = new Set<{ dispose: () => void }>()
   scene.traverse((obj) => {
     obj.userData.releasePassengers?.()
+    obj.userData.releaseFox?.()
     if (obj instanceof T.Scene) obj.userData.disposed = true
     if (obj instanceof T.Mesh || obj instanceof T.Points || obj instanceof T.Line) {
       resources.add(obj.geometry)

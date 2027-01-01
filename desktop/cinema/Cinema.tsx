@@ -14,6 +14,7 @@ import { Targets, advance } from './Targets'
 import { RoomSettings, moods } from './RoomSettings'
 import { Dock } from './Dock'
 import { loadCabinCast } from './classicAssets'
+import { loadFox } from './foxAssets'
 import { initialRide, privateRide, CabinLights, RimSwitch, SeatMenu } from './CabinMenu'
 import { interiorColors, useCadillacAppearance } from './CadillacAppearance'
 import { defaultLens, useView } from './view'
@@ -512,7 +513,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
           ride: privateRide ? current.ride : undefined,
           appearance: current.appearance,
           actor: current.companions.actor,
-          actorReady: current.companions.actorReady, loadCabinCast,
+          actorReady: current.companions.actorReady, loadCabinCast, loadFox,
           frog: current.companions.frog,
           hop: current.companions.hop,
           mouth,

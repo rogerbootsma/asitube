@@ -4,7 +4,11 @@ export const names = {
   gorilla: 'Silverback gorilla',
   dog: 'German shepherd',
   tiger: 'Siberian tiger',
+  fox: 'White nine-tailed fox',
 }
+// She needs a seat with room for nine tails. The other venues keep the first four.
+const { fox: _, ...others } = names
+export const roomNames: Record<string, string> = others
 export type Animal = keyof typeof names
 export const isAnimal = (s: string): s is Animal => Object.hasOwn(names, s)
 export type Line = {
@@ -12,7 +16,7 @@ export type Line = {
   duration_ms: number
   reaction: Cue['reaction']
   text: string
-} & Record<Animal, string>
+} & Partial<Record<Animal, string>>
 
 // A small class-conditional unigram language model. Estimate P(token | intent)
 // from example utterances. No history, film audio, account or network is needed.
@@ -98,31 +102,36 @@ const replies = {
     'Good to have you aboard.',
     'Welcome aboard, partner!',
     'Evening. Best seat in the house.',
+    'Ah, company. Mind the tails.',
   ],
   funny: [
     'Why did I take the banana? It had a peel.',
     'I tried stand-up. The ceiling disagreed.',
     'I parked by a tree. Business trip.',
     'I lost my stripes. Now I feel plain.',
+    'Nine tails, one seat belt.',
   ],
   feeling: [
     'Curious. Possibly too curious.',
     'Calm. I checked the brakes.',
     'Alert! Both ears on duty.',
     'Purring on the inside.',
+    'Serene. All nine of me.',
   ],
-  thanks: ['Any time, troublemaker.', 'Any time, friend.', 'Happy to help!', 'My pleasure.'],
+  thanks: ['Any time, troublemaker.', 'Any time, friend.', 'Happy to help!', 'My pleasure.', 'The pleasure is mine. And theirs.'],
   opinion: [
     'I like the surprises.',
     'I like a good mystery.',
     'I am tracking every clue.',
     'The timing is impeccable.',
+    'I have seen older tricks. Few so pretty.',
   ],
   unknown: [
     'Try asking about this scene.',
     'Ask me about the film or my name.',
     'I missed that. Try asking for a recap.',
     'That one is outside my script.',
+    'Even I do not know that one.',
   ],
 }
 export const facts = [
