@@ -23,6 +23,8 @@ export type TailSetup = {
   full?: number            // 1 is the whole plume, less is slimmer
   lean?: number            // turns the whole fan sideways, radians
   fields?: Field[]         // solid things: seats, doors, the free view of the film
+  rest?: number            // 0 is the fan, 1 is all tails at rest along `drape`
+  drape?: ((place: number, layer: number) => V3[]) | null // points a resting tail lies on, place -1 to 1 across the fan
 }
 export type Play = { kind: 'nudge' | 'twine' | 'stroke' | 'chase' | 'ripple' | 'curl'; a: number; b: number; start: number; time: number; seed: number; met?: boolean; answer?: boolean }
 
@@ -40,7 +42,7 @@ export function createTails(random: () => number = Math.random) {
     a: (i - 4) / 4, layer: i % 2, p: range(0, 6.28), q: range(0, 6.28), w: range(.52, .74), v: range(.36, .55), curl: range(.72, 1.12), reach: range(.94, 1.04),
   }))
   const radius = Array.from({ length: NODES }, (_, k) => plume(k / SEG))
-  let setup: Required<TailSetup> = { length: 104, spread: 1.5, tilt: .5, rise: 0, lead: [0, 0, -1], sag: .16, hook: 2.1, full: 1, lean: 0, fields: [] }
+  let setup: Required<TailSetup> = { length: 104, spread: 1.5, tilt: .5, rise: 0, lead: [0, 0, -1], sag: .16, hook: 2.1, full: 1, lean: 0, fields: [], rest: 0, drape: null }
   let seg = setup.length / SEG, round = 0, clock = 0, spare = 0, next = .8, ready = false, ripple = -9, rippleSide = 1
   const P = (i: number, k: number): V3 => { const o = (i * NODES + k) * 3; return [x[o], x[o + 1], x[o + 2]] }
   const roots: V3[] = own.map(() => [0, 0, 0])
@@ -77,6 +79,24 @@ export function createTails(random: () => number = Math.random) {
     d[1] -= setup.sag * s * s * (1 + Math.abs(Math.sin(a)))
     return unit(d)
   }
+  // At rest a tail lies along a line, over a backrest for example, and hangs on from its end.
+  // They settle one after the other, the outer ones first, and rise again in the same way.
+  const settled = (i: number) => { const late = .50 * (1 - Math.abs(own[i].a)) + .13 * own[i].layer; return ease(0, 1, setup.rest * 1.63 - late) }
+  function lie(i: number, t: number, lively: number) {
+    const w = settled(i)
+    if (w <= 0 || !setup.drape) return
+    const o = own[i], line = [roots[i], ...setup.drape(o.a, o.layer)], step = seg * o.reach
+    let n = 0, used = 0, p = line[0]
+    for (let k = 1; k < NODES; k++) {
+      let left = step
+      while (n < line.length - 2 && len(sub(line[n + 1], line[n])) - used < left) { left -= len(sub(line[n + 1], line[n])) - used; n++; used = 0 }
+      used += left
+      p = add(line[n], unit(sub(line[n + 1], line[n])), used)
+      // Breath and road move a hanging tail a little, its tip the most.
+      const s = k / SEG, sway = lively * ease(.5, 1, s) * (2.4 * Math.sin(o.v * t + o.p - 2 * s) + 1.1 * Math.sin(o.w * 1.9 * t + o.q)), q = (i * NODES + k) * 3
+      goal[q] += (p[0] + sway - goal[q]) * w; goal[q + 1] += (p[1] - goal[q + 1]) * w; goal[q + 2] += (p[2] + .3 * sway - goal[q + 2]) * w
+    }
+  }
   function plan(t: number, lively: number, hand?: { at: V3; reach: number } | null) {
     for (let i = 0; i < TAILS; i++) {
       let p = roots[i]
@@ -91,6 +111,7 @@ export function createTails(random: () => number = Math.random) {
         p = add(p, d, seg * own[i].reach)
       }
     }
+    if (setup.rest > 0) for (let i = 0; i < TAILS; i++) lie(i, t, lively)
     for (const play of plays) {
       const age = t - play.start, w = ease(0, .22, age / play.time) * (1 - ease(.74, 1, age / play.time))
       if (w <= 0) continue
@@ -137,7 +158,7 @@ export function createTails(random: () => number = Math.random) {
       } else if (play.kind === 'curl') {
         const q = G(a, 9), ax = unit(sub(G(a, 9), G(a, 7))), side = unit(cross(ax, [Math.sin(seed * 20), .2, Math.cos(seed * 20)]))
         let d = ax, p = q
-        for (let k = 10; k < NODES; k++) { const c = Math.cos(.36), s = Math.sin(.36), up = cross(side, d); d = unit([d[0] * c + up[0] * s, d[1] * c + up[1] * s, d[2] * c + up[2] * s]); p = add(p, d, seg); pull(a, k, p, w * .85) }
+        for (let k = 10; k < NODES; k++) { const c = Math.cos(.36), s = Math.sin(.36), up = cross(side, d); d = unit([d[0] * c + up[0] * s, d[1] * c + up[1] * s, d[2] * c + up[2] * s]); p = add(p, d, seg); pull(a, k, p, w * (setup.rest > .4 ? .35 * ease(.55, 1, k / SEG) : .85)) }
       }
     }
     if (hand) for (let i = 0; i < TAILS; i++) {
@@ -233,6 +254,12 @@ export function createTails(random: () => number = Math.random) {
     }
     if (t < next || energy <= 0) return
     next = t + range(.7, 2.1) / Math.max(.25, energy)
+    // At rest only a tip stirs now and then.
+    if (setup.rest > .4) {
+      next = t + range(5, 12)
+      if (!plays.length) plays.push({ kind: 'curl', a: Math.floor(random() * TAILS), b: -1, start: t, time: range(2.4, 4), seed: random() })
+      return
+    }
     if (plays.length > 4) return
     const busy = new Set(plays.flatMap(p => [p.a, p.b])), idle = own.map((_, i) => i).filter(i => !busy.has(i))
     if (!idle.length) return

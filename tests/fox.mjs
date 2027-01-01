@@ -59,8 +59,23 @@ for(let i=0;i<400;i++)car.update(frame({t:time+=1/30,watching:true}),1)
 let blocked=0
 for(let i=0;i<300;i++){car.update(frame({t:time+=1/30,watching:true}),1);for(let n=0;n<TAILS;n++)for(let k=6;k<NODES;k++){const p=car.fox.tails.node(n,k),x=-.414-p[0]*.0118,y=.565+p[1]*.0118,z=.045-p[2]*.0118,d=1.265-z;if(d>.15&&Math.abs(x)<.42*d&&Math.abs(y-1.195-.15*d)<.25*d)blocked++}}
 assert(blocked<300*TAILS*14*.002,'tails in front of the film '+blocked)
+// A film that runs: her tails sink calmly, hang behind the seat and stay out of the way. A short pause changes nothing, a long one wakes them.
+const at={1:[-.414,.565,.045],2:[.414,.565,.085],3:[-.43,.565,.95],4:[.43,.565,.95]}
+for(const seat of [1,2,3,4]){
+  const spot=(n,k)=>{const p=car.fox.tails.node(n,k),a=at[seat];return [a[0]-p[0]*.0118,a[1]+p[1]*.0118,a[2]-p[2]*.0118]},back=seat<3?0:.87
+  const run=(seconds,o,each=()=>{})=>{for(let i=0;i<seconds*60;i++){car.update(frame({t:time+=1/60,...o}),seat);each()}}
+  const hanging=()=>Array.from({length:TAILS},(_,n)=>spot(n,NODES-1)).filter(p=>p[1]<.9&&p[2]>.32+back).length
+  run(8,{watching:true});assert(hanging()<3,'up until the film starts')
+  let a,b;const jerks=[]
+  run(11,{watching:true,playing:true},()=>{const tip=Array.from({length:TAILS},(_,n)=>car.fox.tails.node(n,NODES-1));if(a)tip.forEach((p,i)=>jerks.push(Math.hypot(...p.map((v,c)=>v-2*b[i][c]+a[i][c]))*3600));a=b;b=tip})
+  jerks.sort((x,y)=>x-y);assert(jerks[Math.floor(jerks.length*.99)]<4000,'they sink calmly '+jerks[Math.floor(jerks.length*.99)])
+  assert.equal(hanging(),7,'seven tails hang behind seat '+seat)
+  run(6,{watching:true,playing:true},()=>{for(let n=0;n<TAILS;n++)for(let k=3;k<NODES;k++){const p=spot(n,k);assert(p.every(Number.isFinite)&&p[1]>.2&&p[1]<1.3&&Math.abs(p[0])<.86,'a tail left the car '+p)}})
+  run(6,{watching:true});assert.equal(hanging(),7,'a short pause changes nothing')
+  run(14,{watching:true});assert(hanging()<3,'after a long pause they are up again')
+}
 car.update(frame({reduced:true,t:0}),1);car.draw(gl,I,I,{})
 await new Promise(r=>setTimeout(r,300));assert.deepEqual(asked,['fox.bin','fox-coat.bin'])
 car.dispose();assert.equal(made.size,0,'graphics memory is released')
 for(const l of [{},{dim:1,screenL:[1,1,1],screenR:[1,1,1]},{solar:[0,0,1],solarColor:[2,2,2]}])assert(Object.values(cabinLight(l)).flat().every(Number.isFinite))
-console.log('Fox: files, poses, words, ten minutes of tails, four seats, film view and clean-up passed')
+console.log('Fox: files, poses, words, ten minutes of tails, four seats, film view, tails at rest and clean-up passed')

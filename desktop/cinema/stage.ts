@@ -20,6 +20,8 @@ export type Frame = {
   loadFox?: () => Promise<import('../fox/cadillac').CadillacFox>
   actorReady?: (name: string, ok: boolean) => void
   watching?: boolean
+  /** The film runs now: not waiting, not paused. */
+  playing?: boolean
   flybys?: boolean
   screenTint?: number
   screenZones?: Float32Array | null

@@ -24,9 +24,26 @@ const solids = (p: V3) => Math.min(
 type Seat = { at: V3; lean: number; spread: number; rise: number; length: number; tilt: number; back: number; out: number; pose: 'drive' | 'sit' }
 const seats: Record<number, Seat> = {
   1: { at: [-.414, .565, .045], lean: .52, spread: 1.0, rise: .45, length: 92, tilt: .50, back: .10, out: .14, pose: 'drive' },
-  2: { at: [.414, .565, .03], lean: -.52, spread: 1.0, rise: .45, length: 92, tilt: .50, back: .10, out: -.14, pose: 'sit' },
+  // Far enough back to keep her ears clear of the sun visor.
+  2: { at: [.414, .565, .085], lean: -.52, spread: 1.0, rise: .45, length: 92, tilt: .50, back: .10, out: -.14, pose: 'sit' },
   3: { at: [-.43, .565, .95], lean: 1.0, spread: .82, rise: .42, length: 84, tilt: .80, back: .22, out: .62, pose: 'sit' },
   4: { at: [.43, .565, .95], lean: -1.0, spread: .82, rise: .42, length: 84, tilt: .80, back: .22, out: -.62, pose: 'sit' },
+}
+// Where her tails rest during a film: up along the backrest, over its top, down behind it.
+// place: -1 to 1 across the seat. Every second tail lies on top of the others.
+const drape = (seat: Seat) => (place: number, layer: number): V3[] => {
+  const x = seat.at[0], out = Math.sign(x), front = seat.at[2] < .5, up = front ? 0 : .87, low = front ? 0 : -.05, over = layer * .05, far = place * out
+  // The two on the inside stay beside her and hang from the edge of the cushion. Over the seat they would hide the road and the mirror.
+  if (far < -.6) {
+    const k = x - out * (far < -.9 ? .25 : .17), z = front ? 0 : .88, rise = far < -.9 ? 0 : .06
+    return [[k, .66 + rise, .02 + z], [k - out * .02, .635 + rise, -.16 + z], [k, .63 + rise, -.34 + z], [k + out * .03, .53 + rise, -.46 + z], [k + out * .06, .37 + rise, -.48 + z], [k + out * .16, .32 + rise, -.49 + z], [k + out * .40, .32 + rise, -.49 + z]]
+  }
+  // The outer ones slide over the shoulder of the seat and hang lower. Below it every tail goes its own way.
+  const side = ease(.7, 1, far), own = Math.sin(place * 11 + 1), y = low - .09 * side, a = x + out * (.075 + .235 * far)
+  return [
+    [x + place * .17, .93 + y, .175 + up], [x + (a - x) * .8, 1.09 + y + over * .5, .255 + up], [a, 1.137 + y + over, .345 + up],
+    [a, 1.08 + y + over * .5, .470 + up + over], [a + .015 * own, .88 + low, .470 + up + over], [a + .05 * own, .64 + low, .425 + up + over], [a + .09 * own, .50 + low, .47 + up + over],
+  ]
 }
 // A line over cushion and backrest, for her shadow: [height, depth].
 const frontSeat: [number, number][] = [[.50, -.43], [.57, -.40], [.57, .14], [.60, .17], [.80, .205], [1.05, .245], [1.09, .28], [1.09, .38]]
@@ -54,7 +71,7 @@ export async function cadillacFox(load: Loader, random: () => number = Math.rand
   const data: FoxData = await readFox(await load('fox.bin'))
   let mirror: ReturnType<typeof createMirror> | undefined, contact: ReturnType<typeof createContact> | undefined
   let fox: Fox | undefined, gl: WebGL2RenderingContext | undefined, gone = false, detail: Uint8Array[] | undefined, asked = false
-  let place = 1, settled = 0, last = -1, film = 0, near = 0, look = 0, glance = 0, start = -10, bend = 0, gust = 0, hello = 0, flare = 0
+  let place = 1, settled = 0, last = -1, film = 0, rest = 0, quiet = 0, near = 0, look = 0, glance = 0, start = -10, bend = 0, gust = 0, hello = 0, flare = 0
   const life = animalLife(random), matrix = new Float32Array(16)
   let again: (() => void) | undefined
   // Pictures that come too slowly cost her some hair, never the film its flow.
@@ -74,6 +91,7 @@ export async function cadillacFox(load: Loader, random: () => number = Math.rand
     fox!.setTailLength(seat.length)
     fox!.tails.configure({
       rise: seat.rise, lead: [seat.out, 1, -seat.back], tilt: seat.tilt, sag: .12, hook: 1.9,
+      drape: (place, layer) => drape(seat)(place, layer).map(p => toFox(p, seat.at)),
       fields: [
         p => solids(toCar(p, seat.at)) / SIZE,
         // Leave room for the visitor's own head and shoulders.
@@ -83,7 +101,9 @@ export async function cadillacFox(load: Loader, random: () => number = Math.rand
           if (state.film < .05) return 99
           const c = toCar(p, seat.at), e = state.eye, d = e[2] - c[2]
           if (d < .12) return 99
-          return Math.max(Math.abs(c[0] - e[0]) - .50 * d * state.film, Math.abs(c[1] - e[1] - .13 * d) - .33 * d) * .88 / SIZE
+          // At rest: what lies on the front seats hides no more than the seats themselves.
+          const low = c[2] > .2 && rest > .25 ? e[1] + .03 * d - c[1] - .5 * (1 - rest) : -9
+          return Math.max(Math.abs(c[0] - e[0]) - .50 * d * state.film, Math.abs(c[1] - e[1] - .13 * d) - .33 * d, low) * .88 / SIZE
         },
         // Seen from behind, an invisible pane keeps them from coming to the back seat.
         p => state.near < .05 ? 99 : (.60 + .5 * (1 - state.near) - toCar(p, seat.at)[2]) / SIZE,
@@ -121,6 +141,11 @@ export async function cadillacFox(load: Loader, random: () => number = Math.rand
       state.beside = view.z > .5 && where > 2 ? 1 : 0
       near = settled ? near + (behind - near) * (1 - Math.exp(-dt * 2)) : behind; state.near = near
       film += ((f.watching ? 1 : 0) - film) * (1 - Math.exp(-dt * 2.2)); state.film = film
+      // The film starts: her tails sink down one after the other. A short pause does not disturb them. After a longer one,
+      // or when the film is over, they rise again.
+      quiet = f.watching && f.playing ? 9 : f.watching ? Math.max(0, quiet - dt) : 0
+      const calmed = quiet > 0 ? 1 : 0
+      rest = f.reduced || !settled ? calmed : calmed > rest ? Math.min(1, rest + dt / 8) : Math.max(0, rest - dt / 5)
       state.next = where === 1 ? f.passenger || !!ride?.guests[0] || ride?.seat === 2 : where === 2 ? ride?.seat !== 1 : where === 3 ? !!ride?.guests[2] || ride?.seat === 4 || ride?.seat === 0 : !!ride?.guests[1] || ride?.seat === 3 || ride?.seat === 0
       if (!fox) return
       if (moved) { set(seat); settled = 1 }
@@ -163,16 +188,19 @@ export async function cadillacFox(load: Loader, random: () => number = Math.rand
       const turnRate = (f.bend - bend) / Math.max(dt, .004); bend = f.bend
       flare *= Math.exp(-dt * .9)
       const side = Math.sign(seat.lean) || 1
-      fox.setTailLength(seat.length * (1 - .13 * near))
+      // Loose tails stretch: that lets them hang down behind the seat.
+      fox.setTailLength(seat.length * (1 - .13 * near * (1 - rest)) * (1 + .30 * rest))
       fox.tails.configure({ lean: seat.lean + side * (.12 * near + film * (where <= 2 ? .34 : .2)), spread: seat.spread * (1 - .10 * near - .28 * film + .16 * flare),
-        tilt: seat.tilt - .2 * flare - .34 * near, full: 1 - .24 * near - .06 * film - .16 * state.beside })
-      if (flare > .99) fox.tails.startRipple()
+        tilt: seat.tilt - .2 * flare - .34 * near, full: 1 - .24 * near * (1 - .3 * rest) - .06 * film - .16 * state.beside * (1 - rest) - .15 * rest })
+      fox.tails.configure({ rest })
+      if (flare > .99 && rest < .1) fox.tails.startRipple()
       const calmAir = f.reduced ? 0 : 1
-      fox.wind[0] = .10 * gust * calmAir; fox.wind[1] = .02; fox.wind[2] = -.22 * calmAir * (1 + .5 * gust)
+      const air = calmAir * (1 - .75 * rest)
+      fox.wind[0] = .10 * gust * air; fox.wind[1] = .02; fox.wind[2] = -.22 * air * (1 + .5 * gust)
       state.face = toCar(fox.rig.point('Skull', [0, 37, 38]), seat.at)
       fox.update(f.reduced ? 1 / 60 : Math.min(dt, .05), {
         energy, lively: f.reduced ? 0 : 1, heading: seat.pose === 'drive' ? [0, .6, -1] : [0, .5, -1],
-        force: [(f.bend * 900 + Math.max(-4, Math.min(4, turnRate)) * 500) * calmAir, 260 * gust * calmAir, (-900 - 500 * gust) * calmAir * (1 - .5 * near)],
+        force: [(f.bend * 900 + Math.max(-4, Math.min(4, turnRate)) * 500) * air, 260 * gust * air - 500 * rest, (-900 - 500 * gust) * air * (1 - .5 * near)],
       })
       const r = fox.rig, W = r.where
       contact!.feel([

@@ -19,3 +19,5 @@ Her eyes: `darts(t)` gives the small jumps of a living gaze, `mood.squint` lower
 Solid things are functions that give the distance in centimetres: `fox.tails.configure({ fields: [p => p[1]] })` is a floor.
 
 Test: `node tests/fox.mjs`. Body and pose adapted from London Fox by Peter Gostev, MIT, see `NOTICE.txt`.
+
+At rest: `fox.tails.configure({ rest, drape })`. `drape(place, layer)` gives the points a tail lies on, `rest` runs from 0 to 1. In the car this follows `Frame.playing`: seven tails sink over the backrest, two curl up beside her. A pause of up to nine seconds does not wake them.

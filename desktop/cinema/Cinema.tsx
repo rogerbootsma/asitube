@@ -518,6 +518,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
           hop: current.companions.hop,
           mouth,
           watching: watching || carFilm,
+          playing: carFilm && playing,
           flybys: current.flybys && !suppressed,
           screenTint: carFilm ? current.tint : undefined,
           screenZones: carFilm ? zones : null,
