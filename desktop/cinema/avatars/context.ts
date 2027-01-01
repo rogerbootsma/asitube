@@ -1,5 +1,5 @@
 import type { Cue, CueSheet } from '../../../contracts/types'
-import { answer, facts, infer, type Animal, type Line } from './dialogue'
+import { answer, facts, infer, type Speaker, type Line } from './dialogue'
 import { memoryMs, music, pastOnly, react, reactions } from './subtitles'
 
 // Only the private harness registers its synthetic fixture. A matching title, key or
@@ -21,13 +21,13 @@ export function gapEnd(sheet: CueSheet, cue: Cue) {
   return item ? [5000, 10000, 15000, 20000][item.index] : undefined
 }
 
-export function spokenLine(sheet: CueSheet | null, cue: Cue, actor: Animal) {
+export function spokenLine(sheet: CueSheet | null, cue: Cue, actor: Speaker) {
   const item = sheet && demos.get(sheet)?.get(cue)
-  return item?.line[actor] ?? react(cue.text, actor)
+  return (actor === 'produce' ? undefined : item?.line[actor]) ?? react(cue.text, actor)
 }
 
 export function replyTo(sheet: CueSheet | null, key: string | null, ms: number | null,
-  question: string, who: Animal) {
+  question: string, who: Speaker) {
   const events = pastOnly(sheet, key, ms)
   const latest = events.at(-1)
   const demo = sheet && key === 'yt:DEMO0000001' && demos.get(sheet)

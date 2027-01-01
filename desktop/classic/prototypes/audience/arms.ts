@@ -55,7 +55,7 @@ const a = new Vector3(), b = new Vector3(), c = new Vector3(), d = new Vector3()
 const Z = new Vector3(0, 0, 1)
 const UP: V3 = [0, 1, 0]
 
-export type Table = { popcorn: boolean; drink: boolean }
+export type Table = { popcorn: boolean; drink: boolean; lap?: boolean } // lap: no armrests, so the hands rest on the belly
 export class Limbs {
   readonly hands = [new Hand(), new Hand()] // left, right
   act: { id: Act; at: number; bites: number; bite: number; seed: number; to: Limbs | null } | null = null
@@ -70,11 +70,13 @@ export class Limbs {
   private readonly rnd: () => number
   // The guest's place in the room, taken from the table of poses.
   readonly seat = new Vector3(); scale = 1; private readonly head = new Quaternion(); private readonly way = new Quaternion(); private readonly body = [0, 1, 0, 0]; private readonly H: Vector3
+  // Something both hands hold on to, like a steering wheel: palm, fingers and back of the hand in the room, per side.
+  grasp: ((side: number) => { at: V3; fingers: V3; back: V3 }) | null = null
   readonly fling: { from: Vector3; speed: Vector3; life: number; size: number }[] = []
   private readonly front: number; private readonly look: number
   constructor(readonly guest: Guest, readonly member: Member, readonly place: V3, readonly table: Table, seed: number) {
     let s = (seed * 2654435761) | 0; this.rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) | 0; return (s >>> 0) / 4294967296 }; for (let i = 0; i < 4; i++) this.rnd()
-    this.next = 1 + this.rnd() * 9; this.fill = 0.72 + 0.28 * this.rnd(); this.H = new Vector3(...(member.head as V3)); this.look = this.rnd()
+    this.next = 1 + this.rnd() * 9; this.fill = 0.72 + 0.28 * this.rnd(); this.H = new Vector3(...(member.head as V3)); this.look = this.table.lap ? 0 : this.rnd()
     this.front = this.hull(0, member.arms.mouth[1] - 0.12)
   }
   // How far the body reaches at an angle (0 = front, positive = the hand's own side) and height.
@@ -163,6 +165,12 @@ export class Limbs {
     const top = tub.high / this.scale, ty = Math.max(0.02, mouth[1] - 0.055 - top), tx = -0.135 - 0.03 * this.look, tz = this.hull(-0.3, ty + top * 0.6) * 0.98 + tub.top / this.scale + 0.012, T = this.tubAim
     if (has.popcorn) { T[0] = tx; T[1] = ty + 0.004 * Math.sin(now * 1.7); T[2] = tz; T[3] = 0; T[4] = 0 } else rest(R, -1)
     this.gestures(dt, now, mouth, eye)
+    // A driver keeps both hands on the wheel, whatever he feels.
+    if (this.grasp) for (const [h, side] of [[L, 1], [R, -1]] as const) {
+      const hold = this.grasp(side), far = (v: V3) => { a.fromArray(v).applyQuaternion(qt.copy(this.way).conjugate()).applyQuaternion(qt.copy(this.head).conjugate()); return [a.x * side, a.y, a.z] as V3 }
+      this.inward(b.fromArray(hold.at))
+      h.set([b.x * side, b.y, b.z], far(hold.fingers), far(hold.back), 1.25, 0.5, 'palm', 5, 1)
+    }
     // Meals
     if (k) {
       let f = now - k.at; const Tn = this.tubNow, over: V3 = [Tn[0] + 0.012, Tn[1] + top, Tn[2]], down: V3 = [-0.80, -0.55, -0.16], out: V3 = [-0.35, 0.75, 0.55]

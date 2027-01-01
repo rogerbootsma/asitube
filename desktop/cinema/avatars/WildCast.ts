@@ -187,9 +187,10 @@ export function wildCast(scene: T.Scene, driver: T.Group, robot: T.Group, wheel?
   return (f: Frame) => {
     const ride = seated ? f.ride : undefined
     const riders = ride ? ride.guests.map((name, i) => ride.seat === i + 2 || isProduce(name) ? '' : name) : []
-    const choices = f.viewer ? [ride?.seat === 1 ? '' : f.actor, f.frog ? 'frog' : '', ...riders] : []
+    const produced = !!f.actor && isProduce(f.actor)
+    const choices = f.viewer ? [ride?.seat === 1 || produced ? '' : f.actor, f.frog ? 'frog' : '', ...riders] : []
     for (const name of choices) {
-      if (!name || name === 'robot' || name === 'fox' || actors.has(name)) continue
+      if (!name || name === 'robot' || name === 'fox' || name === 'cat' || actors.has(name)) continue
       actors.set(name, null)
       decode(name)
         .then((actor) => {

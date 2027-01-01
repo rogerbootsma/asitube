@@ -1,11 +1,18 @@
 import * as T from 'three'
 import type { Frame } from '../stage'
-import type { CadillacFox, CabinLight } from '../../fox/cadillac'
+import type { CabinLight } from '../../fox/cadillac'
 
-// One white fox for the whole car. Her own module, model and hair load when she
-// is first chosen, and she draws herself between the seats and the glass.
-export function foxRider(body: T.Scene, wheel?: T.Group) {
-  let rider: CadillacFox | undefined, pending = false, failed = false, gone = false, seat = 0
+type Rider = {
+  update(f: Frame, seat: number, steer: (turn: number) => void): void
+  draw(gl: WebGL2RenderingContext, view: number[], projection: number[], light: CabinLight, glow?: [number, number, number]): void
+  dispose(): void
+}
+// The white fox and the four-tailed cat: one of each for the whole car. Their own module, model and hair
+// load when they are first chosen, and they draw themselves between the seats and the glass.
+export const foxRider = (body: T.Scene, wheel?: T.Group) => ownRider(body, 'fox', f => f.loadFox, 'releaseFox', wheel)
+export const catRider = (body: T.Scene) => ownRider(body, 'cat', f => f.loadCat, 'releaseCat')
+function ownRider(body: T.Scene, who: 'fox' | 'cat', source: (f: Frame) => (() => Promise<Rider>) | undefined, release: string, wheel?: T.Group) {
+  let rider: Rider | undefined, pending = false, failed = false, gone = false, seat = 0
   let marker: T.Mesh | undefined, tries = 0
   function draw(gl: WebGL2RenderingContext, view: number[], projection: number[], light: CabinLight) {
     if (!rider || !seat) return
@@ -20,14 +27,15 @@ export function foxRider(body: T.Scene, wheel?: T.Group) {
   }
   return (f: Frame) => {
     const r = f.ride
-    seat = !f.viewer ? 0 : f.actor === 'fox' && r?.seat !== 1 ? 1 : r ? r.guests.findIndex((id, i) => id === 'fox' && r.seat !== i + 2) + 2 : 0
-    if (seat === 1 && f.actor !== 'fox') seat = 0
+    seat = !f.viewer ? 0 : f.actor === who && r?.seat !== 1 ? 1 : r ? r.guests.findIndex((id, i) => id === who && r.seat !== i + 2) + 2 : 0
+    if (seat === 1 && f.actor !== who) seat = 0
     if (marker) marker.visible = !!seat
     if (!seat) { failed = false; return }
     if (!rider) {
-      if (pending || failed || !f.loadFox) return
+      const load = source(f)
+      if (pending || failed || !load) return
       pending = true
-      f.loadFox().then(next => {
+      load().then(next => {
         pending = false
         if (gone) return next.dispose()
         rider = next
@@ -36,16 +44,17 @@ export function foxRider(body: T.Scene, wheel?: T.Group) {
         marker.userData.drawPassengers = draw
         marker.renderOrder = 2
         body.add(marker)
-        body.userData.releaseFox = () => { gone = true; rider?.dispose(); rider = undefined }
-        f.actorReady?.('fox', true)
+        body.userData[release] = () => { gone = true; rider?.dispose(); rider = undefined }
+        f.actorReady?.(who, true)
       }).catch(error => {
         pending = false
         failed = ++tries > 1
-        console.warn('White fox unavailable', error)
-        f.actorReady?.('fox', false)
+        console.warn(who + ' unavailable', error)
+        f.actorReady?.(who, false)
       })
       return
     }
+    f.peek = body.userData.peek
     rider.update(f, seat, turn => { if (wheel && seat === 1) wheel.rotation.z = turn })
   }
 }

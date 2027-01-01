@@ -9,7 +9,7 @@ import {Script} from 'node:vm';
 import {execFileSync} from 'node:child_process';
 const stationFiles=['station-core.js','station.js','station-guests.js']
 // Standalone lazy modules, required exports and limits in gzip bytes.
-const sceneModules={'seat-animals.js':['makeAnimal',17000],'people.js':['makePerson',60000],'fox.js':['cadillacFox',30000],'ocean.js':['mountOcean',150000],'island.js':['island',60000],'skies.js':['skies',90000],'night.js':['night',20000],'sound.js':['sound',8000]}
+const sceneModules={'seat-animals.js':['makeAnimal',17000],'people.js':['makePerson',60000],'fox.js':['cadillacFox',30000],'cat.js':['cadillacCat',33000],'ocean.js':['mountOcean',150000],'island.js':['island',60000],'skies.js':['skies',90000],'night.js':['night',20000],'sound.js':['sound',8000]}
 // One shape file per body, fetched when the first person with that body comes in.
 const peopleFiles=['01','02','03','04','05','06','07','08'].map(code=>'people/'+code+'.json')
 // The white fox: body with the first hairs, and the finer coat that follows.
@@ -70,7 +70,7 @@ for(const [name,sha] of Object.entries(brand)){
 const manifest=JSON.parse(await readFile(resolve(root,'site.webmanifest'),'utf8'));
 if(manifest.start_url!=='/'||manifest.name!=='ASITube'||manifest.icons.length!==2||[192,512].some(n=>!manifest.icons.some(i=>i.src==='/art/asitube/icon-'+n+'.png'&&i.sizes===n+'x'+n&&i.type==='image/png')))throw Error('Check ASITube app icons');
 const allow=new Set([
-  ...classicFiles,...stationFiles,...Object.keys(brand),'site.webmanifest','cadillac-upholstery.js','seat-animals.js','people.js',...peopleFiles,'fox.js',...foxFiles,'cabin-samples.webp',
+  ...classicFiles,...stationFiles,...Object.keys(brand),'site.webmanifest','cadillac-upholstery.js','seat-animals.js','people.js',...peopleFiles,'fox.js',...foxFiles,'cat.js','cat/cat.bin','cabin-samples.webp',
   ...photos,
   ...'boot.js scene.js ocean.js island.js skies.js night.js sound.js flow.js flow.css featured.json react-license.txt 404.html about.html app.js cinema.css cinema.js CNAME contact.js identity.html index.html legal.html mark.svg player.css player.html player.js privacy.html robots.txt sitemap.xml style.css three-license.txt world.js'.split(' '),
   ...'asitube-logo.svg asitube-mark-transparent.png asitube-mark.svg social-card-1200x630.png social-card.svg video-watermark-150.png youtube-avatar-800.png youtube-avatar.svg youtube-banner-2560x1440.png youtube-banner-mobile-preview.png youtube-banner.svg'.split(' ').map(name=>'brand/'+name),
@@ -154,6 +154,11 @@ const foxParts=await Promise.all(['fox.js',...foxFiles].map(name=>readFile('dist
 if(!flow.includes(createHash('sha256').update(Buffer.concat(foxParts)).digest('hex').slice(0,16))||!flow.includes('/fox.js')||
   foxParts.slice(1).some(b=>b[0]!==0x1f||b[1]!==0x8b||b.length>4e6)||!foxParts[0].includes('Copyright (c) 2026 Peter Gostev'))throw Error('Stale or oversized fox')
 console.log('White fox',foxParts.map(b=>b.length).join(' + '),'bytes, loaded only when invited')
+// The four-tailed cat of the opening crew: every visitor with a wide screen gets her, so she has to stay small.
+const catParts=[await readFile('dist/cat.js'),await readFile('dist/cat/cat.bin')]
+if(!flow.includes(createHash('sha256').update(Buffer.concat(catParts)).digest('hex').slice(0,16))||!flow.includes('/cat.js')||
+  catParts[1][0]!==0x1f||catParts[1][1]!==0x8b||catParts[1].length>1.3e6||!catParts[0].includes('MakeHuman (CC0)'))throw Error('Stale or oversized cat')
+console.log('Four-tailed cat',catParts.map(b=>b.length).join(' + '),'bytes, loaded after the page')
 for(const name of peopleFiles){
   const buf=await readFile('dist/'+name)
   const body=JSON.parse(buf)

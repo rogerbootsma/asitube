@@ -1,5 +1,5 @@
 import type { CueSheet, Cue } from '../../../contracts/types'
-import { infer, names, type Animal } from './dialogue'
+import { infer, row, type Speaker } from './dialogue'
 export function readSrt(text: string) {
   const stamp = (t: string) => {
     const m = /^(\d{2,3}):([0-5]\d):([0-5]\d)[,.](\d{3})$/.exec(t)
@@ -40,6 +40,7 @@ export const reactions = {
     'Stay low. I hear trouble.',
     'That was my cue to pounce.',
     'Hush. Let the tails listen.',
+    'I have a bad feeling in my roots.',
   ],
   affection: [
     'smile',
@@ -48,6 +49,7 @@ export const reactions = {
     'That deserves a tail wag.',
     'I might be purring.',
     'Even my tails are blushing.',
+    'My heart is pure mush.',
   ],
   mystery: [
     'think',
@@ -56,6 +58,7 @@ export const reactions = {
     'I am picking up a trail.',
     'There is a twist coming.',
     'I know a trick when I smell one.',
+    'I am keeping an eye on that one.',
   ],
   success: [
     'nod',
@@ -64,6 +67,7 @@ export const reactions = {
     'Mission accomplished!',
     'Nicely played.',
     'Clever. Almost fox clever.',
+    'The pick of the crop!',
   ],
   funny: [
     'laugh',
@@ -72,6 +76,7 @@ export const reactions = {
     'Now that is a good trick.',
     'I was not expecting that.',
     'All nine tails are laughing.',
+    'I nearly split my skin.',
   ],
   sadness: [
     'think',
@@ -80,14 +85,15 @@ export const reactions = {
     'I would sit beside them.',
     'That one hurt.',
     'Come closer. I have tails to spare.',
+    'And nobody is even cutting onions.',
   ],
 } as const
 const events = new Map<string, (typeof reactions)[keyof typeof reactions]>(
   Object.values(reactions).map((row) => [row[1], row]),
 )
-export function react(text: string, who: Animal) {
-  const row = events.get(text)
-  return row ? row[1 + Object.keys(names).indexOf(who)] : text
+export function react(text: string, who: Speaker) {
+  const event = events.get(text)
+  return event ? event[1 + row(who)] : text
 }
 export const memoryMs = 45000
 export function pastOnly(sheet: CueSheet | null, key: string | null, ms: number | null): Cue[] {

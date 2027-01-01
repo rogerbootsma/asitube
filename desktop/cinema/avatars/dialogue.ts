@@ -1,4 +1,5 @@
 import type { Cue } from '../../../contracts/types'
+import { isProduce } from '../produce'
 export const names = {
   monkey: 'Golden snub-nosed monkey',
   gorilla: 'Silverback gorilla',
@@ -11,6 +12,10 @@ const { fox: _, ...others } = names
 export const roomNames: Record<string, string> = others
 export type Animal = keyof typeof names
 export const isAnimal = (s: string): s is Animal => Object.hasOwn(names, s)
+// Fruit and vegetables can drive too. They share one set of lines, after the five animals.
+export type Speaker = Animal | 'produce'
+export const speaker = (id: string): Speaker | null => isAnimal(id) ? id : isProduce(id) ? 'produce' : null
+export const row = (who: Speaker) => who === 'produce' ? Object.keys(names).length : Object.keys(names).indexOf(who)
 export type Line = {
   at_ms: number
   duration_ms: number
@@ -103,6 +108,7 @@ const replies = {
     'Welcome aboard, partner!',
     'Evening. Best seat in the house.',
     'Ah, company. Mind the tails.',
+    'Hello from the produce aisle!',
   ],
   funny: [
     'Why did I take the banana? It had a peel.',
@@ -110,6 +116,7 @@ const replies = {
     'I parked by a tree. Business trip.',
     'I lost my stripes. Now I feel plain.',
     'Nine tails, one seat belt.',
+    'I left the kitchen. Too many cooks.',
   ],
   feeling: [
     'Curious. Possibly too curious.',
@@ -117,14 +124,16 @@ const replies = {
     'Alert! Both ears on duty.',
     'Purring on the inside.',
     'Serene. All nine of me.',
+    'Fresh. Ask me again in a week.',
   ],
-  thanks: ['Any time, troublemaker.', 'Any time, friend.', 'Happy to help!', 'My pleasure.', 'The pleasure is mine. And theirs.'],
+  thanks: ['Any time, troublemaker.', 'Any time, friend.', 'Happy to help!', 'My pleasure.', 'The pleasure is mine. And theirs.', 'Any time, sprout.'],
   opinion: [
     'I like the surprises.',
     'I like a good mystery.',
     'I am tracking every clue.',
     'The timing is impeccable.',
     'I have seen older tricks. Few so pretty.',
+    'A juicy plot. I approve.',
   ],
   unknown: [
     'Try asking about this scene.',
@@ -132,6 +141,7 @@ const replies = {
     'I missed that. Try asking for a recap.',
     'That one is outside my script.',
     'Even I do not know that one.',
+    'That went over my head. I have no neck.',
   ],
 }
 export const facts = [
@@ -140,19 +150,19 @@ export const facts = [
   'We still do not know who drives the sun.',
   'The tree frog has the keys!',
 ]
-export function answer(who: Animal, question: string, comment = '') {
+export function answer(who: Speaker, question: string, comment = '') {
   const label = infer(question)
-  if (label === 'name') return 'I am your ' + names[who].toLowerCase() + ' chauffeur.'
+  if (label === 'name') return who === 'produce' ? 'I am your chauffeur. Freshly picked.' : 'I am your ' + names[who].toLowerCase() + ' chauffeur.'
   if (['bell', 'destination', 'sun', 'keys'].includes(label)) return 'We have not seen that yet.'
   if (label === 'recap') return comment || 'I need a subtitle first.'
   if (label === 'opinion' && comment) return comment
-  const pick = Object.keys(names).indexOf(who)
+  const pick = row(who)
   return replies[label as keyof typeof replies]?.[pick] ?? replies.unknown[pick]
 }
-export function phrases(who: Animal) {
+export function phrases(who: Speaker) {
   return [
     ...new Set([
-      ...Object.values(replies).map((v) => v[Object.keys(names).indexOf(who)]),
+      ...Object.values(replies).map((v) => v[row(who)]),
       ...facts,
       'We have not seen that yet.',
       'I need a subtitle first.',

@@ -1,3 +1,4 @@
+import { isProduce } from './produce'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CueSheet } from '../../contracts/types'
 import { YouTubeComment, type DrawerState } from './YouTubeComment'
@@ -44,7 +45,7 @@ export function WatchBar({ animal, film, title, signoffVenue, compact, ask, clos
   const mic = useRef<Recognition | null>(null)
   const [listening, listen] = useState(false)
   const revision = useRef(0)
-  const name = animal && animal[0].toUpperCase() + animal.slice(1)
+  const name = animal && (isProduce(animal) ? 'driver' : animal[0].toUpperCase() + animal.slice(1))
   const [drawer, setDrawer] = useState<DrawerState>('closed')
   const commenting = drawer === 'open'
   const commentButton = useRef<HTMLButtonElement>(null)

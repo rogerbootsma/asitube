@@ -19,7 +19,7 @@ export async function buildClassic(){
     }}]
   })
   for(const name of Object.keys(result.metafile.inputs)){
-    if(!/^(desktop\/classic\/|node_modules\/three\/)/.test(name)||/tips\.ts|\.private\./.test(name))throw Error(name)
+    if(name!=="desktop/fox/mirror.ts"&&!/^(desktop\/classic\/|node_modules\/three\/)/.test(name)||/tips\.ts|\.private\./.test(name))throw Error(name)
   }
   const modules=Object.fromEntries(result.outputFiles.map(f=>[basename(f.path),f.text]))
   if(result.outputFiles.length!==3||classicFiles.some(n=>!modules[n]))throw Error('Expected Classic entries and one shared chunk')

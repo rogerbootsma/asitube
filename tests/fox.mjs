@@ -18,7 +18,7 @@ const rig=createRig(data.bones)
 for(const posture of ['sit','stand','drive'])for(const yaw of [-1.7,0,1.7]){rig.pose({...calm(posture),yaw,pitch:.3,blink:1,jaw:1});assert(rig.matrices.every(Number.isFinite))}
 // Words: one line of her own everywhere, and only the Cadillac offers her
 assert.equal(Object.keys(names).at(-1),'fox');assert(!('fox' in roomNames))
-for(const row of Object.values(reactions)){assert.equal(row.length,6);assert.equal(react(row[1],'fox'),row[5]);assert.equal(react(row[1],'tiger'),row[4])}
+for(const row of Object.values(reactions)){assert.equal(row.length,7);assert.equal(react(row[1],'fox'),row[5]);assert.equal(react(row[1],'tiger'),row[4])}
 for(const q of ['hello','tell me a joke','how are you feeling','thanks','your name','zzz'])assert(answer('fox',q).length>5)
 assert.match(answer('tiger','hello'),/Evening/)
 // Tails

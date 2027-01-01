@@ -15,6 +15,8 @@ import { RoomSettings, moods } from './RoomSettings'
 import { Dock } from './Dock'
 import { loadCabinCast } from './classicAssets'
 import { loadFox } from './foxAssets'
+import { loadCat } from './catAssets'
+import { settle, untouched } from './crew'
 import { initialRide, privateRide, CabinLights, RimSwitch, SeatMenu } from './CabinMenu'
 import { interiorColors, useCadillacAppearance } from './CadillacAppearance'
 import { defaultLens, useView } from './view'
@@ -26,6 +28,7 @@ import { edgeGradient, sampleThumbnail } from './thumbnailGlow'
 import { lightBeat } from './avatars/subtitles'
 import { defaultHalo, haloRanges, readHalo, type HaloSettings } from './frameGlow'
 import {read,save,seatNames} from './Seats'
+import { isAnimal } from './avatars/dialogue'
 import { loadClassic, Ocean, SeaCast, seaGuests, validCrew, rememberSea, rememberFloats, rememberScene, SeaPlace, type Catalogue, type FriendsState, type SeaChoices, type SeaNow, type SeaScene } from './Ocean'
 import './cinema.css'
 
@@ -163,12 +166,12 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
   }
   const view = useView(privateRide, privateRide && connected && venue === 'desert')
   const [ride,setRide]=useState(()=>{
-    const {seat,guests}=read('cadillac',initialRide,v=>Number.isInteger(v.seat)&&v.seat>=0&&v.seat<=4
+    const {seat,guests}=settle(read('cadillac',initialRide,v=>Number.isInteger(v.seat)&&v.seat>=0&&v.seat<=4
       &&Array.isArray(v.guests)&&v.guests.length===3&&v.guests.every(id=>id===''||typeof id==='string'&&id!=='frog'&&id!=='robot'&&Object.hasOwn(seatNames,id))
-      &&new Set(v.guests.filter(Boolean)).size===v.guests.filter(Boolean).length)
+      &&new Set(v.guests.filter(Boolean)).size===v.guests.filter(Boolean).length))
     return {...initialRide,seat,guests}
   })
-  useEffect(()=>save('cadillac',{seat:ride.seat,guests:ride.guests}),[ride.seat,ride.guests])
+  useEffect(()=>save('cadillac',{v:2,seat:ride.seat,guests:ride.guests}),[ride.seat,ride.guests])
   const change = (patch: Partial<typeof ride>) => setRide(prev => ({ ...prev, ...patch }))
   const driving = privateRide && ride.seat === 1
   const raised = ocean ? seaRaised : desert && view.raised && !!props.gathered && !view.compact
@@ -257,7 +260,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
     () => props.currentTimeMs(),
     driving, privateRide ? ride.guests : undefined,
   )
-  const animals = crew ?? seaGuests(companions.actor, ride.guests, companions.frog)
+  const animals = crew ?? (untouched(companions.actor, ride.guests) ? seaGuests('', [], companions.frog) : seaGuests(companions.actor, ride.guests, companions.frog))
   const [aim, setAim] = useState(0)
   const [genre, setGenre] = useState('')
   const films = props.featured.films
@@ -513,7 +516,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
           ride: privateRide ? current.ride : undefined,
           appearance: current.appearance,
           actor: current.companions.actor,
-          actorReady: current.companions.actorReady, loadCabinCast, loadFox,
+          actorReady: current.companions.actorReady, loadCabinCast, loadFox, loadCat,
           frog: current.companions.frog,
           hop: current.companions.hop,
           mouth,
@@ -764,7 +767,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                 props.cueSheet?.video_key === props.initialVideoKey && (
                   <>
                     {dashboard && companions.actor !== 'robot'
-                      ? <strong>{companions.actor[0].toUpperCase() + companions.actor.slice(1)} · </strong>
+                      ? <strong>{isAnimal(companions.actor) ? companions.actor[0].toUpperCase() + companions.actor.slice(1) : seatNames[companions.actor]} · </strong>
                       : 'Co-Viewer · ' + caption.cue.reaction + ' — '}
                     {companions.line(caption.cue)}
                   </>

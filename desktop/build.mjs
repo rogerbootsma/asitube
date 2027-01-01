@@ -28,12 +28,24 @@ const vixen=await build({entryPoints:['desktop/fox/cadillac.ts'],bundle:true,for
     contents:(await readFile(path,'utf8')).replaceAll('\r\n','\n').replace(/`(?:[^`\\]|\\.)*`/g,s=>s.replace(/^[ \t]*\/\/[^\n]*\n/gm,'').replace(/[ \t]+\/\/ [^\n`$]*$/gm,'').replace(/\n[ \t]+/g,'\n'))}))}}],
   footer:{js:'/*'+await readFile('desktop/fox/NOTICE.txt','utf8')+'*/'}})
 for(const name of Object.keys(vixen.metafile.inputs))
-  if(!/^desktop\/fox\/(cadillac|fox|rig|tails|shaders|mirror|contact)\.ts$/.test(name)&&!['desktop/cinema/avatars/life.ts','desktop/cinema/places.ts'].includes(name))throw Error(name)
+  if(!/^desktop\/fox\/(cadillac|cabin|fox|rig|tails|shaders|mirror|contact)\.ts$/.test(name)&&!['desktop/cinema/avatars/life.ts','desktop/cinema/places.ts'].includes(name))throw Error(name)
 const foxCode=vixen.outputFiles[0].contents,foxParts=[foxCode]
 await mkdir('dist/fox',{recursive:true})
 for(const name of ['fox.bin','fox-coat.bin']){const part=await readFile('desktop/fox/model/'+name);foxParts.push(part);await writeFile('dist/fox/'+name,part)}
 await writeFile('dist/fox.js',foxCode)
 console.log('fox.js',foxCode.length,gzipSync(foxCode,{level:9}).length)
+// The four-tailed cat: one module and one model file. She rides along in the opening crew.
+const kitten=await build({entryPoints:['desktop/cat/cadillac.ts'],bundle:true,format:'esm',target:'es2022',minify:true,write:false,metafile:true,
+  plugins:[{name:'cat-shaders',setup(c){c.onLoad({filter:/cat[\\/]shaders\.ts$/},async({path})=>({loader:'ts',
+    contents:(await readFile(path,'utf8')).replaceAll('\r\n','\n').replace(/`(?:[^`\\]|\\.)*`/g,s=>s.replace(/^[ \t]*\/\/[^\n]*\n/gm,'').replace(/[ \t]+\/\/ [^\n`$]*$/gm,'').replace(/\n[ \t]+/g,'\n'))}))}}],
+  footer:{js:'/* Body base: MakeHuman (CC0) */'}})
+for(const name of Object.keys(kitten.metafile.inputs))
+  if(!/^desktop\/cat\/(cadillac|cat|rig|tails|mane|math|shaders|life)\.ts$/.test(name)&&!['desktop/fox/cabin.ts','desktop/fox/contact.ts','desktop/fox/rig.ts','desktop/cinema/places.ts'].includes(name))throw Error(name)
+const catCode=kitten.outputFiles[0].contents,catModel=await readFile('desktop/cat/model/cat.bin')
+await mkdir('dist/cat',{recursive:true})
+await writeFile('dist/cat/cat.bin',catModel)
+await writeFile('dist/cat.js',catCode)
+console.log('cat.js',catCode.length,gzipSync(catCode,{level:9}).length)
 // The low-poly people: one module for the first invitation and one small file per body.
 const bodies=['01','02','03','04','05','06','07','08']
 const folks=await build({entryPoints:['desktop/cinema/seatPeople.ts'],bundle:true,format:'esm',target:'es2022',minify:true,write:false,metafile:true,
@@ -58,12 +70,13 @@ const options={bundle:true,format:'iife',jsx:'automatic',minify:true,target:'es2
 options.define.__SEAT_ANIMALS__=JSON.stringify(sha(animalCode).slice(0,16))
 options.define.__SEAT_PEOPLE__=JSON.stringify(sha(Buffer.concat(peopleParts)).slice(0,16))
 options.define.__FOX_VERSION__=JSON.stringify(sha(Buffer.concat(foxParts)).slice(0,16))
+options.define.__CAT_VERSION__=JSON.stringify(sha(Buffer.concat([catCode,catModel])).slice(0,16))
 options.define.__UPHOLSTERY_VERSION__=JSON.stringify(sha(materialBytes).slice(0,16))
 for(const [file,entry] of [['scene','cinema/renderer.ts'],['flow','entry.tsx']]){
   const result=await build({tsconfigRaw:{},...options,entryPoints:['desktop/'+entry],outfile:'dist/'+file+'.js',globalName:file==='scene'?'ASIScene':undefined})
   for(const path of Object.keys(result.metafile.inputs)){
     if(path.startsWith('desktop/cinema/upholstery/'))throw Error('Eager upholstery dependency '+path)
-    if(/^desktop\/(classic|station|fox)\//.test(path)||(file==='flow'&&/^node_modules\/three\//.test(path)))throw Error('Eager scene dependency '+path)
+    if(/^desktop\/(classic|station|fox|cat)\//.test(path)||(file==='flow'&&/^node_modules\/three\//.test(path)))throw Error('Eager scene dependency '+path)
     if(!/^(desktop\/|src\/(art\.js|catalog\.json|playbackMenus\.ts|cabinLayers\.ts|playlists\.ts)$|node_modules\/(three|react|react-dom|scheduler)\/)/.test(path)||/\.private\.|localCabin|localCast\/|^private\//.test(path))throw Error(path)
   }
   for(const output of result.outputFiles){

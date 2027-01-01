@@ -4,7 +4,9 @@ import { enabled, audioClips } from './localCast'
 import { gapEnd, replyTo, spokenLine } from './context'
 import { readClips, speechPose, type Clip } from './speechPose'
 import { imported, quietSince } from './subtitles'
-import { isAnimal, names } from './dialogue'
+import { isAnimal, names, speaker } from './dialogue'
+import { isProduce, produce } from '../produce'
+import { opening } from '../crew'
 
 type Turn = { audio: HTMLAudioElement; clip: Clip; deadline?: number; after?: number }
 function useLocalCompanions(
@@ -24,9 +26,10 @@ function useLocalCompanions(
     if (!enabled) return 'robot'
     try {
       const id = sessionStorage.getItem('asi.actor')
-      if (id && (id === 'robot' || isAnimal(id))) return id
+      if (id && (id === 'robot' || isAnimal(id) || isProduce(id))) return id
     } catch {}
-    return 'tiger'
+    // Somebody chose him as a passenger earlier.
+    return [opening.driver, 'tiger', 'dog', 'monkey', 'gorilla'].find(id => !guests?.includes(id))!
   })
   const [frog, show] = useState(preview)
   const [hop, jump] = useState(0)
@@ -54,7 +57,7 @@ function useLocalCompanions(
   const playhead = useRef<{ ms: number | null; cue: Cue | null; playing: boolean }>({
     ms: null, cue: null, playing: false,
   })
-  const animal = active && !driving && isAnimal(actor) ? actor : null
+  const animal = active && !driving ? speaker(actor) : null
   function line(cue: Cue) {
     return animal ? spokenLine(sheet, cue, animal) : cue.text
   }
@@ -98,7 +101,7 @@ function useLocalCompanions(
       if(deadline!=null&&ms!=null&&ms+text.length*72>deadline)return
       const u=new SpeechSynthesisUtterance(text)
       u.voice=voice
-      u.pitch={tiger:.88,monkey:1.15,dog:1,gorilla:.72,fox:1.1}[animal]
+      u.pitch={tiger:.88,monkey:1.15,dog:1,gorilla:.72,fox:1.1,produce:1.28}[animal]
       u.volume=.65
       u.onend=u.onerror=()=>{if(voiceLine.current===u)voiceLine.current=null}
       voiceLine.current=u
@@ -111,7 +114,7 @@ function useLocalCompanions(
       warn('No local recording for this line. Captions only.')
       return
     }
-    const rate = { monkey: 1.13, gorilla: 0.82, dog: 1.02, tiger: 0.93, fox: 1.06 }[animal]
+    const rate = { monkey: 1.13, gorilla: 0.82, dog: 1.02, tiger: 0.93, fox: 1.06, produce: 1.1 }[animal]
     if (deadline != null && (ms == null || ms + clip.duration / rate > deadline)) return
     warn('')
     const audio = new Audio('data:audio/mpeg;base64,' + clip.data)
@@ -207,6 +210,11 @@ function useLocalCompanions(
               {n}
             </option>
           ))}
+          <optgroup label="Fruit & veg">
+            {Object.entries(produce).map(([v, n]) => (
+              <option key={v} value={v} disabled={guests?.includes(v)}>{n}</option>
+            ))}
+          </optgroup>
         </select>
       </label>
       <button type="button" aria-pressed={frog} onClick={() => show(!frog)}>
@@ -283,14 +291,14 @@ function useLocalCompanions(
       {animal && <small>Local dialogue · Last 45 seconds, greetings and jokes</small>}
       {animal && reply && (
         <strong aria-live="polite">
-          {names[animal]} · {reply}
+          {animal === 'produce' ? produce[actor] : names[animal]} · {reply}
         </strong>
       )}
       <span aria-live="polite">
         {problem ||
-          ((animal && loaded[animal] === false) || (frog && loaded.frog === false)
+          ((animal && loaded[actor] === false) || (frog && loaded.frog === false)
             ? 'Character unavailable.'
-            : (animal && !loaded[animal]) || (frog && !loaded.frog)
+            : (animal && !loaded[actor]) || (frog && !loaded.frog)
               ? 'Preparing character…'
               : '')}
       </span>
@@ -305,9 +313,9 @@ function useLocalCompanions(
     controls,
     response: animal && response?.session === session ? response.text : '',
     pending:
-      active && ((animal && !loaded[animal]) || (frog && !loaded.frog))
+      active && ((animal && !loaded[actor]) || (frog && !loaded.frog))
         ? problem ||
-          ((animal && loaded[animal] === false) || loaded.frog === false
+          ((animal && loaded[actor] === false) || loaded.frog === false
             ? 'Character unavailable.'
             : 'Preparing character…')
         : '',
