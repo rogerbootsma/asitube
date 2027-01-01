@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {later,pattern} from './later'
 import {image} from '../files'
 const globalDeck='clouds.avif'
 const regimeMap='regimes.avif'
@@ -42,7 +43,7 @@ export async function loadDeck(deck:{value:T.Texture},regimes:{value:T.Texture})
 // G open cells: rings of cloud around clear centres, behind cold fronts.
 // B rows: cloud streets and mountain-wave ripples, breaking up in patches.
 // A towers: scattered thunderstorm heads with cauliflower lobes.
-export function formationTile(){
+const formations=pattern('formations',()=>{
   const side=512,mask=side-1,area=side*side,data=new Uint8ClampedArray(area*4)
   let seed=90823
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -109,20 +110,22 @@ export function formationTile(){
     data[i*4+2]=127.5+127.5*Math.sin(phase)*step(.28,.66,patch[i])
     data[i*4+3]=255*tower[i]
   }
-  const t=new T.DataTexture(new Uint8Array(data.buffer),side,side)
+  return new Uint8Array(data.buffer)
+})
+export function formationTile(){
+  const t=later(formations,512,512)
   t.wrapS=t.wrapT=T.RepeatWrapping
   t.minFilter=T.LinearMipmapLinearFilter
   t.magFilter=T.LinearFilter
   t.anisotropy=4
   t.generateMipmaps=true
-  t.needsUpdate=true
   return t
 }
 
 // One wrapping tile replaces every multi-octave noise loop in the old shader.
 // R soft fractal noise, G overlapping cumulus domes, B ridges, A second noise.
 // The mip chain filters fine octaves with distance, so nothing shimmers.
-export function detailTile(){
+const details=pattern('details',()=>{
   const side=512,mask=side-1,area=side*side
   let seed=53971
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -171,13 +174,15 @@ export function detailTile(){
     const gain=255*.17/Math.sqrt(square/area-mean*mean)
     for(let i=0;i<area;i++)data[i*4+c]=Math.max(0,Math.min(255,127.5+(field[i]-mean)*gain))
   })
-  const t=new T.DataTexture(data,side,side)
+  return data
+})
+export function detailTile(){
+  const t=later(details,512,512)
   t.wrapS=t.wrapT=T.RepeatWrapping
   t.minFilter=T.LinearMipmapLinearFilter
   t.magFilter=T.LinearFilter
   t.anisotropy=4
   t.generateMipmaps=true
-  t.needsUpdate=true
   return t
 }
 

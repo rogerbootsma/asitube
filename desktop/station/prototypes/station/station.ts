@@ -14,6 +14,8 @@ import {cinemaSeats,front,places,screen,seats as initialSeats,zoneAt} from './pl
 
 export {setSource} from '../files'
 import {release} from './release'
+import {livesIn} from '../asinema/later'
+livesIn(import.meta.url)
 type View='sit'|'walk'|'place'|'outside'|'back'|'tour'
 type Options={lite?:boolean; onError?:(error:unknown)=>void; onGuestError?:()=>void; onToggle?:()=>void; onReturnToFlow?:()=>void; onFirst?:()=>void; onView?:(kind:View,seat:number)=>void}
 const clamp=T.MathUtils.clamp
@@ -25,7 +27,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.05,400)
   const events=new AbortController(), {signal}=events
   const seats=initialSeats.slice(),allSeats=seats
-  const {createModel,shells,preparePatterns}=modelKit()
+  const {createModel,shells,patterns,patterned}=modelKit()
   let disposed=false,running=false,reduce=false,playing=false,raf=0,cleanup=()=>{}
   const saved:unknown[]=[scene]
   const check=()=>signal.throwIfAborted()
@@ -78,13 +80,12 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   const painter=new Painter(light.film,screen,light.beat as T.IUniform<number>);painter.longest=22;painter.steady=true;painter.cover=earth.space.cover
 
   const shaderScene=keep(shells())
-  const patterns=setTimeout(()=>{if(!disposed)keep(preparePatterns())},30)
+  keep(patterns)
   const early=painter.prepare(renderer,shaderScene,camera)
-  cleanup=()=>{clearTimeout(patterns);film.dispose()}
   keep(painter)
   const [model]=await Promise.all([
     fetchModel().then(raw=>{check();return createModel(light,raw,4096)}).then(keep),
-    earth.jobs,early
+    earth.jobs,early,patterned,painter.ready(renderer)
   ])
   check()
   if(!earth.ready)throw Error('Earth preparation failed')
@@ -291,6 +292,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
 
   let level=0,last=0,frames=0,rest=0,resting=false,w=0,h=0,facing='',slack=0,load=0,lampsNow=-1,hush=0,jumped=true
   // held: for how many pictures the view has stood still. busyNow: something besides the Earth moved in the last one.
+  let calmAt=-1,spotted=0
   let held=0,heldPose='',busyNow=true,cards=false,idle_=0
   const shone=new Float32Array(6)
   // Has the light changed enough to show since the station was last drawn?
@@ -431,7 +433,10 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
       const part=alive&&!due?guests!.part:null
       if(due||part){model.first(askedFirst=depthFirst());model.pick(camera,lines_,zone,part)}
       wholeBefore=whole_;whole_=due
-      painter.draw(renderer,scene,camera,picture??blank,due,jumped,doors||wings!==model.wings,part)
+      // Nobody moves but the guests: the station behind them is renewed some twenty times a second, for their shadows.
+      const anew=due||t-calmAt>46,layers=alive&&!moving&&held>20&&!jumped&&!painter.waiting?{fresh:anew,only(what:'station'|'guests'|'all'){guests!.root.visible=what!=='station';const n=guests!.spots.length;model.bare(what==='guests',camera,guests!.spots,anew||n!==spotted);if(what==='guests')spotted=n}}:null
+      if(layers?.fresh)calmAt=t
+      painter.draw(renderer,scene,camera,picture??blank,due,jumped,doors||wings!==model.wings,part,layers)
       cards=flights.draw(renderer,camera,zone===0)
       if(guests)guests.root.visible=false
     }
@@ -551,7 +556,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   const flights=windowFlow(canvas,painter,signal)
   const observer=new ResizeObserver(redraw);observer.observe(canvas)
   cleanup=()=>{
-    clearTimeout(patterns);observer.disconnect();flights.dispose()
+    observer.disconnect();flights.dispose()
     canvas.onpointermove=canvas.onpointerdown=canvas.onlostpointercapture=canvas.onpointerleave=canvas.ondblclick=null
     reset();restore?.();player=null
     if(query)gl.deleteQuery(query)
@@ -564,7 +569,13 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   model.shown.screen=false;model.refresh()
   painter.uniforms.screenAt.value.z=1e6
   go('back',undefined,true)
-  await painter.prepare(renderer,scene,camera)
+  // Only what the station itself is drawn with. The Earth has made its own shaders ready (earth.jobs): here it would be built
+  // once more, as a map that this flight never shows, and that is the largest shader of all. Nothing is ever drawn with the
+  // colours of the stand-ins either.
+  scene.remove(earth.space,model.proxy)
+  const last_=painter.prepare(renderer,scene,camera)
+  scene.add(earth.space,model.proxy)
+  await last_
   check()
   return {film,view,go,center,playback(){framing.playback();redraw()},turnBy,press,zoom,goTo,invite,redraw,player:setPlayer,
     start(){last=0;redraw()},stop:reset,

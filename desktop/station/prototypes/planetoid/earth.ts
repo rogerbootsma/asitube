@@ -62,7 +62,7 @@ export function createEarth(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Pers
   }
   // lean: only what the flight round the Earth needs. The close-up of the Alps, 4 MB and a lot of memory on the card, stays away.
   const zoom=()=>lean?Promise.all([loadTempests().then(t=>{space.sky.uniforms.tempests.value=t}),loadVeils().then(t=>{space.sky.uniforms.veilmap.value=t})]).then(()=>{earth.close.value=1}):space.zoom(renderer)
-  const jobs=Promise.all([space.geography.select('med',dressed),space.prepare(renderer,camera,'lap').then(()=>{state.built=true;mark('Earth shaders')}),zoom().then(()=>{state.near=true;mark('maps near')}),space.circle(renderer).then(ok=>{state.band=ok;place();mark('maps round')})]).then(redraw)
+  const jobs=Promise.all([space.patterns,space.geography.select('med',dressed),space.prepare(renderer,camera,'lap').then(()=>{state.built=true;mark('Earth shaders')}),zoom().then(()=>{state.near=true;mark('maps near')}),space.circle(renderer).then(ok=>{state.band=ok;place();mark('maps round')})]).then(redraw)
   if(space.geography.ready())dressed()
   return {
     space,uniforms:earth,state,light,flare,dimmer,jobs,shine,place,

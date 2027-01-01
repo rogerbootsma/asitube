@@ -7,6 +7,7 @@ import {Limbs,holder,type Act} from '../audience/arms'
 import {openPack,openShape,picture,type Member,type Script,type Shape} from '../audience/cast'
 import {createProps} from '../audience/props'
 import {POSE,RIG,skinMaterial} from '../audience/skin'
+import type {Place} from './model'
 import {base} from './light'
 import {boxes,screen,seats} from './plan'
 import sacks from './sacks.json'
@@ -329,14 +330,18 @@ void main(){vec3 V=normalize(cameraPosition-world),N=normalize(shape);if(dot(N,V
     spot(0);way(11);for(const a of [24,32])for(let k=0;k<4;k++){spot(a+k);way(a+4+k)}for(const a of [40,42]){spot(a);way(a+1)}
     const c=(station.guestAt.value as T.Vector4[])[i];c.set(poses[o],g.at.y+.33,poses[o+2],m.size[0]*g.scale*.47)
   }
-  // loose: until when popcorn is in the air.
-  let busy=false,loose=-1
+  let busy=false
+  // Popcorn in the air: the box it flies through, and until when.
+  const flights:{way:T.Box3;until:number}[]=[]
   // Popcorn in the air. props.ts works out where it lands in the classic cinema; here it lands on a sack or on the step below.
   function fly(from:T.Vector3,speed:T.Vector3,life:number,size:number){
-    props.throw(from,speed,life,size,clock);loose=clock+1.8
+    props.throw(from,speed,life,size,clock)
     const born=fates.getAttribute('born') as T.InstancedBufferAttribute,fate=fates.getAttribute('fate') as T.InstancedBufferAttribute,b=born.array as Float32Array
     const land=(y:number)=>{const t=(speed.y+Math.sqrt(Math.max(0,speed.y*speed.y+19.62*Math.max(0,from.y-y))))/9.81*1.02;return w.set(from.x+speed.x*t,y,from.z+speed.z*t)}
     let low=ground(from.z);for(let n=0;n<4;n++){const l=land(low);let h=ground(l.z);for(const p of spots){if(Math.abs(p.floor-h)>.1)continue;v.copy(l).sub(p.middle).applyQuaternion(q.copy(p.q).invert());h=Math.max(h,p.floor+heightAt(p.k,v.x,-v.z))}low=h}
+    // It falls, hops once and lies still, as in props.ts.
+    const end=Math.min(low,from.y)+.011,hit=(speed.y+Math.sqrt(speed.y*speed.y+19.62*Math.max(0,from.y-end)))/9.81,hop=2*.28*(9.81*hit-speed.y)/9.81,far=hit+.35*hop
+    flights.push({way:new T.Box3().setFromPoints([from,w.set(from.x+speed.x*far,end,from.z+speed.z*far),v.set(from.x,from.y+Math.max(0,speed.y)**2/19.62,from.z)]).expandByScalar(.03),until:clock+Math.min(life,hit+hop)+.1})
     for(let a=90*4;a<b.length;a+=4)if(Math.abs(b[a]-from.x)<1e-5&&Math.abs(b[a+1]-from.y)<1e-5&&Math.abs(b[a+3]-clock)<1e-3){(fate.array as Float32Array)[a+1]=Math.min(low,from.y)+.011;fate.needsUpdate=true}
   }
   // The steps of the cinema: where the second and the third floor begin.
@@ -371,24 +376,31 @@ void main(){vec3 V=normalize(cameraPosition-world),N=normalize(shape);if(dot(N,V
   const about=new T.Sphere(new T.Vector3(),1.15)
   // part: the part of the picture they are in, from 0 to 1. Your own body may be anywhere in it.
   const part={x0:1,y0:1,x1:0,y1:0}
+  // Where each of them is in the picture, and how far away at most.
+  const spots_:Place[]=[]
   function company(camera:T.PerspectiveCamera,sitting:number){
-    let some=false;part.x0=part.y0=1;part.x1=part.y1=0
+    let some=false;spots_.length=0;part.x0=part.y0=1;part.x1=part.y1=0
+    // A box in the room, as it lies in the picture.
+    const box=(x0:number,y0:number,z0:number,x1:number,y1:number,z1:number)=>{
+      const b={x0:1,y0:1,x1:0,y1:0,far:0};some=true;spots_.push(b)
+      for(let k=0;k<8;k++){
+        v.set(k&1?x1:x0,k&2?y1:y0,k&4?z1:z0);b.far=Math.max(b.far,camera.position.distanceTo(v));v.applyMatrix4(camera.matrixWorldInverse)
+        if(v.z>-.12){b.x0=b.y0=0;b.x1=b.y1=1;b.far=Math.max(b.far,4);break}
+        v.applyMatrix4(camera.projectionMatrix);const x=v.x*.5+.5,y=v.y*.5+.5
+        b.x0=Math.min(b.x0,x);b.x1=Math.max(b.x1,x);b.y0=Math.min(b.y0,y);b.y1=Math.max(b.y1,y)
+      }
+      part.x0=Math.min(part.x0,b.x0);part.x1=Math.max(part.x1,b.x1);part.y0=Math.min(part.y0,b.y0);part.y1=Math.max(part.y1,b.y1)
+    }
     PLACES.forEach((p,i)=>{
       if(!house[i]&&!(plan_&&Object.hasOwn(plan_.seats,p.seat)&&plan_.seats[p.seat]))return
       about.center.copy(p.at);about.center.y+=.4;if(!cone.intersectsSphere(about))return
-      some=true
-      // A box around them: arms, drink and what falls out of the tub. Friends from elsewhere may be taller.
+      // Arms, drink and what falls out of the tub lie within. Friends from elsewhere may be taller.
       const tall=house[i]?.92:1.5,wide=house[i]?.7:.98
-      for(let k=0;k<8;k++){
-        v.set(p.at.x+(k&1?wide:-wide),p.at.y+(k&2?tall:-.35),p.at.z+(k&4?wide:-wide)).applyMatrix4(camera.matrixWorldInverse)
-        if(v.z>-.12){part.x0=part.y0=0;part.x1=part.y1=1;return}
-        v.applyMatrix4(camera.projectionMatrix);const x=v.x*.5+.5,y=v.y*.5+.5
-        part.x0=Math.min(part.x0,x);part.x1=Math.max(part.x1,x);part.y0=Math.min(part.y0,y);part.y1=Math.max(part.y1,y)
-      }
+      box(p.at.x-wide,p.at.y-.35,p.at.z-wide,p.at.x+wide,p.at.y+tall,p.at.z+wide)
     })
-    if(plan_?.you&&sitting>=0){about.center.copy(seats[sitting].at);about.center.y+=.6;if(cone.intersectsSphere(about)){some=true;part.x0=part.y0=0;part.x1=part.y1=1}}
-    // Popcorn in the air may come down anywhere.
-    if(clock<loose){part.x0=part.y0=0;part.x1=part.y1=1}
+    // Popcorn in the air: its whole way down.
+    for(let i=flights.length;i--;){const f=flights[i];if(clock>f.until){flights.splice(i,1);continue}if(cone.intersectsBox(f.way))box(f.way.min.x,f.way.min.y,f.way.min.z,f.way.max.x,f.way.max.y,f.way.max.z)}
+    if(plan_?.you&&sitting>=0){about.center.copy(seats[sitting].at);about.center.y+=.6;if(cone.intersectsSphere(about)){some=true;spots_.push({x0:0,y0:0,x1:1,y1:1,far:4});part.x0=part.y0=0;part.x1=part.y1=1}}
     part.x0=Math.max(0,part.x0-.004);part.y0=Math.max(0,part.y0-.004);part.x1=Math.min(1,part.x1+.004);part.y1=Math.min(1,part.y1+.004)
     return some&&part.x1>part.x0&&part.y1>part.y0
   }
@@ -423,6 +435,8 @@ void main(){vec3 V=normalize(cameraPosition-world),N=normalize(shape);if(dot(N,V
     })
     for(const g of groups.values()){g.mesh.visible=g.count>0;g.mesh.geometry.instanceCount=g.count;g.mesh.material.uniformsNeedUpdate=true}
     props.end(clock,true);propShades.forEach((m,i)=>{m.visible=(props.root.children[i] as T.Mesh).visible})
+    // They leave a mark of themselves, for the glass in front of them (painter.ts).
+    root.traverse(o=>{const m=(o as T.Mesh).material as T.Material|undefined;if(m&&!Array.isArray(m)&&!m.stencilWrite&&m.depthWrite&&!m.transparent){m.stencilWrite=true;m.stencilRef=1;m.stencilZPass=T.ReplaceStencilOp}})
     near=company(camera,sitting);busy=settings.lively&&dt>0&&near
     // Nobody in the picture: they live on, but nothing has to be drawn for it.
     if(!near&&!due)return
@@ -451,9 +465,10 @@ void main(){vec3 V=normalize(cameraPosition-world),N=normalize(shape);if(dot(N,V
       peek.geometry.dispose();peek.material.dispose();page.geometry.dispose();page.material.dispose()
     },
     part,seating,root,house:house as readonly (Readonly<Seated>|null)[],settings,emotions,cast,places:PLACES,cue,show,update,run,
+    spots:spots_ as readonly Place[],
     get on(){return stood},get busy(){return busy&&stood},get loading(){return mid==='busy'||[...asked.values()].includes('busy')||slots.some(s=>!s.ready)},
     // For the painter: prepare the shaders in the background.
-    sample(){const s=new T.Scene();s.add(groups.get('0/2')!.mesh.clone(),stands.mesh.clone(),...props.root.children.map(m=>m.clone()));s.add(page.clone(),...shadeScene.children.slice(0,6).map(m=>m.clone()));for(const c of s.children)c.visible=true;return s},
+    sample(){const s=new T.Scene();s.add(groups.get('0/2')!.mesh.clone(),stands.mesh.clone(),...props.root.children.map(m=>m.clone()));s.add(page.clone(),peek.clone(),...shadeScene.children.slice(0,6).map(m=>m.clone()));for(const c of s.children)c.visible=true;return s},
     taken:(seat:number)=>{const i=PLACES.findIndex(p=>p.seat===seat);return i>=0&&(!!house[i]||friends.has(seat))},
     poke(seat:number){const s=house[PLACES.findIndex(p=>p.seat===seat)];if(!s)return;s.guest.feel('poke');s.guest.watched=1},
     tell(seat:number,id:Emotion,k=1){house[PLACES.findIndex(p=>p.seat===seat)]?.guest.feel(id,k)},

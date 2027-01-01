@@ -62,7 +62,8 @@ export async function loadBand(gl:T.WebGLRenderer){
     }
     const t=new T.Texture(picture);t.flipY=false
     t.minFilter=t.magFilter=T.LinearFilter;t.generateMipmaps=false;t.wrapS=T.RepeatWrapping;t.needsUpdate=true
-    return {t,w:picture.width,h:picture.height}
+    // Up to 80 MB a piece: given back at once, not when the browser gets round to it.
+    return {t,w:picture.width,h:picture.height,close:()=>{t.dispose();img.close()}}
   }
   const [day,height,cover,night,water]=await Promise.all([bandDay,bandHigh,bandCover,bandNight,bandWater].map(open))
   const camera=new T.Camera(),scene=new T.Scene(),geometry=new T.BufferGeometry()
@@ -90,7 +91,7 @@ export async function loadBand(gl:T.WebGLRenderer){
   // Ice came along in the lower half of the cover picture.
   const land=pass(cover.w,cover.h/2,T.RGBAFormat,T.UnsignedByteType,{k:{value:cover.t}},`uniform sampler2D k;void main(){float y=clamp(st.y,.001,.999)*.5;color=vec4(texture(k,vec2(st.x,y+.5)).rgb,texture(k,vec2(st.x,y)).r);}`)
   const lights=pass(night.w,night.h,T.RedFormat,T.UnsignedByteType,{n:{value:night.t}},`uniform sampler2D n;void main(){color=vec4(max(0.,texture(n,st).r*1.02-.02));}`)
-  for(const x of [day,height,cover,night,water])x.t.dispose()
+  for(const x of [day,height,cover,night,water])x.close()
   geometry.dispose()
   return {high,ground,land,lights,streams:streamMap(gl,new TextDecoder().decode(await file('rivers.txt')))}
 }

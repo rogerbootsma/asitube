@@ -1,11 +1,12 @@
 import * as T from 'three'
+import {later,pattern} from '../later'
 
 // Astronaut photographs show one long ribbon, not scattered patches: a few
 // bright strands running side by side inside a soft glow, folding back on
 // itself in places. The tile stores that ribbon. It spans a quarter of the
 // auroral oval by 1,100 km across it.
 // R strands, G rays along them, B the glow around them, A slow brightening.
-export function curtainTile(){
+const curtain=pattern('curtain',()=>{
   const wide=1024,tall=512,area=wide*tall,data=new Uint8ClampedArray(area*4)
   let seed=41077
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -56,14 +57,16 @@ export function curtainTile(){
     data[i*4+2]=255*(.80*near*near*near+.20*near)
     data[i*4+3]=255*Math.max(0,Math.min(1,.55+1.1*slow[i]))
   }
-  const t=new T.DataTexture(new Uint8Array(data.buffer),wide,tall)
+  return new Uint8Array(data.buffer)
+})
+export function curtainTile(){
+  const t=later(curtain,1024,512)
   t.wrapS=T.RepeatWrapping
   t.minFilter=T.LinearMipmapLinearFilter
   t.magFilter=T.LinearFilter
   // Long stretched footprints are the point here: see the note on steps.
   t.anisotropy=16
   t.generateMipmaps=true
-  t.needsUpdate=true
   return t
 }
 

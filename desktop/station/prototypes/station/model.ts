@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {file,image} from '../files'
 const globePicture='globe.jpg'
+import {fill,later,pattern} from '../asinema/later'
 import {Sunshade} from '../planetoid/sunshade'
 import {fragment,furFragment,furVertex,glassFragment,shadowVertex,vertex} from './skins'
 import {corners as unpack} from './corners'
@@ -29,7 +30,7 @@ export async function fetchModel(){
     new Response(new Blob([await file(n)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()))
 }
 // The film, the Earth's glow and the grain of oak and wool, as four grey pictures in one that repeats.
-function grain(){
+const grain=pattern('grain',()=>{
   const N=1024,out=new Uint8Array(N*N*4),noise=(cells:number,seed:number,cy=cells)=>{
     let s=seed*7919+13;const r=()=>{s=Math.imul(s^s>>>15,2246822519)+0x9e3779b9|0;s^=s>>>13;return (s>>>0)/4294967296}
     const gx=new Float32Array(cells*cy),gy=new Float32Array(cells*cy);for(let i=0;i<gx.length;i++){const a=r()*6.28318;gx[i]=Math.cos(a);gy[i]=Math.sin(a)}
@@ -46,11 +47,10 @@ for(let k=0;k<side*side;k++){const cx=(k%side+1.1*r())*N/side,cy=(Math.floor(k/s
     out[i]=clamp(wool[y*N+x]*1.27);out[i+1]=clamp(.5+.62*(w1(x,y)+w2(x,y)))
     let f=0,a=.62;for(const o of oct){f+=o(x,y)*a;a*=.60}out[i+2]=clamp(.5+f*.95);out[i+3]=clamp(.5+.75*br(x,y)+.35*br2(x,y))
   }
-  const t=new T.DataTexture(out,N,N);t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=8;t.needsUpdate=true
-  return t
-}
+  return out
+})
 // Leather, after the one in the Cadillac: small plates in two sizes with fine folds between them. Slope in RG, height in B.
-function hideGrain(){
+const hideGrain=pattern('hide',()=>{
   const N=512,h=new Float32Array(N*N),hash=(x:number,y:number,n:number)=>{let s=Math.imul(x*374761393+y*668265263+n*1442695041|0,1274126177);s=Math.imul(s^s>>>13,1103515245);return ((s^s>>>16)>>>0)/4294967296}
   for(const [cells,amount,seed,edge] of [[30,.74,1,.26],[67,.26,2,.22]] as const){
     const px=new Float32Array(cells*cells),py=new Float32Array(cells*cells),tall=new Float32Array(cells*cells);for(let j=0;j<cells;j++)for(let i=0;i<cells;i++){const k=j*cells+i;px[k]=.5+(hash(i,j,seed)-.5)*.92;py[k]=.5+(hash(i,j,seed+9)-.5)*.92;tall[k]=.82+.18*hash(i,j,seed+5)}
@@ -63,18 +63,23 @@ function hideGrain(){
   }
   const out=new Uint8Array(N*N*4),c=(v:number)=>Math.max(0,Math.min(255,v*255)),at=(x:number,y:number)=>h[(y&N-1)*N+(x&N-1)]
   for(let y=0,i=0;y<N;y++)for(let x=0;x<N;x++,i+=4){out[i]=c(.5+.9*(at(x-1,y)-at(x+1,y)));out[i+1]=c(.5+.9*(at(x,y-1)-at(x,y+1)));out[i+2]=c(at(x,y));out[i+3]=255}
-  const t=new T.DataTexture(out,N,N);t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=8;t.needsUpdate=true
+  return out
+})
+const tile=(name:string,N:number)=>{
+  const t=later(name,N,N);t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=8
   return t
 }
 type Entry={ids:number[];x:number;y:number;z:number;r:number;one:number;zone:number;part:number;bit:number;piece:number}
-type Set_={geometry:T.InstancedBufferGeometry;id:T.InstancedBufferAttribute;mesh:T.Mesh;first?:T.Mesh}
+// What was picked of a shape, from near to far; and for bare(): how much of it can stand in front of a guest.
+type Pieces={n:number;starts:Int32Array;counts:Int32Array}
+type Chosen={list?:[number,Entry][];some?:Pieces;whole?:Pieces;near?:number}
+export type Place={x0:number;y0:number;x1:number;y1:number;far:number}
+type Set_={geometry:T.InstancedBufferGeometry;id:T.InstancedBufferAttribute;mesh:T.Mesh;first?:T.Mesh}&Chosen
 // One copy of a large shape, drawn as a list of pieces: three.js draws the first, the rest follow in one go.
-type Cut={mesh:T.Mesh;first?:T.Mesh;geometry:T.InstancedBufferGeometry;starts:Int32Array;counts:Int32Array;ones:Int32Array;n:number;entries:Entry[]}
+type Cut={mesh:T.Mesh;first?:T.Mesh;geometry:T.InstancedBufferGeometry;starts:Int32Array;counts:Int32Array;ones:Int32Array;n:number;entries:Entry[]}&Chosen
 type Group={entries:Entry[];sets:Set_[];cuts:Cut[];from:number[][];shade?:{level:number;set?:Set_;cuts:Cut[]}[];glass:boolean;screw:boolean;shape:Part;care:number}
-// The two patterns take a moment to work out: that is done while the files are still on their way.
 export function modelKit(){
-let patterns:{tile:T.Texture;hide:T.Texture}|undefined
-const preparePatterns=()=>patterns??={tile:grain(),hide:hideGrain()}
+const patterns={tile:tile(grain,1024),hide:tile(hideGrain,512)},patterned=fill()
 // The two large shaders are there before the model is, so that the graphics driver can work on them while the files come in.
 const uniforms:Record<string,T.IUniform>={}
 const define=(s:string)=>s.replaceAll('LAMPS','1.0000')
@@ -115,16 +120,22 @@ async function createModel(shared:Record<string,T.IUniform>,raw:ArrayBuffer[],sh
   // Where each shape lies in its own box, and how fine its grain is.
   const sizes=new Float32Array(head.parts.length*8);head.parts.forEach((p,i)=>sizes.set([p.lo[0],p.lo[1],p.lo[2],p.size,p.us],i*8))
   const shapes=new T.DataTexture(sizes,head.parts.length*2,1,T.RGBAFormat,T.FloatType);shapes.needsUpdate=true
-  Object.assign(uniforms,{...shared,baked:{value:table(A)},bakedLamps:{value:table(B)},lampMax:{value:head.lampmax},tile:{value:preparePatterns().tile},hide:{value:preparePatterns().hide},globe:{value:picture},copies:{value:copies},shapes:{value:shapes},look:{value:look},probing:{value:0},finer:{value:new T.Vector2(1,0)},expose:{value:1},night:{value:0},debug:{value:0},sunNear:{value:nearShade.target.depthTexture},sunFar:{value:farShade.target.depthTexture},nearMatrix:{value:nearShade.matrix},farMatrix:{value:farShade.matrix},shadowTexel:{value:new T.Vector2(1/shadowSize,1/shadowSize)},shadowReach:{value:new T.Vector2(...reach)},pixelSize:{value:.001},boxAt:{value:vecs(boxNumbers.at)},boxLo:{value:vecs(boxNumbers.lo)},boxHi:{value:vecs(boxNumbers.hi)},lampGain:{value:[...boxNumbers.lamps]},crowd:{value:0},crowdShade:{value:nearShade.target.depthTexture},crowdMatrix:{value:new T.Matrix4()},guestN:{value:0},guestAt:{value:Array.from({length:23},()=>new T.Vector4())}})
+  Object.assign(uniforms,{...shared,baked:{value:table(A)},bakedLamps:{value:table(B)},lampMax:{value:head.lampmax},tile:{value:patterns.tile},hide:{value:patterns.hide},globe:{value:picture},copies:{value:copies},shapes:{value:shapes},look:{value:look},probing:{value:0},finer:{value:new T.Vector2(1,0)},expose:{value:1},night:{value:0},debug:{value:0},sunNear:{value:nearShade.target.depthTexture},sunFar:{value:farShade.target.depthTexture},nearMatrix:{value:nearShade.matrix},farMatrix:{value:farShade.matrix},shadowTexel:{value:new T.Vector2(1/shadowSize,1/shadowSize)},shadowReach:{value:new T.Vector2(...reach)},pixelSize:{value:.001},boxAt:{value:vecs(boxNumbers.at)},boxLo:{value:vecs(boxNumbers.lo)},boxHi:{value:vecs(boxNumbers.hi)},lampGain:{value:[...boxNumbers.lamps]},crowd:{value:0},crowdShade:{value:nearShade.target.depthTexture},crowdMatrix:{value:new T.Matrix4()},guestN:{value:0},guestAt:{value:Array.from({length:23},()=>new T.Vector4())}})
   probes.forEach((p,i)=>uniforms['room'+i]={value:p.texture})
   const darkMat=new T.RawShaderMaterial({name:'shadow',glslVersion:T.GLSL3,colorWrite:false,side:T.DoubleSide,vertexShader:shadowVertex,fragmentShader:'precision highp float;void main(){}',uniforms})
   const still=<M extends T.Object3D>(m:M)=>{m.frustumCulled=false;m.matrixAutoUpdate=false;return m}
   const solid=new T.Group(),glass=new T.Group(),groups:Group[]=[]
+  // Which list of pieces belongs to a mesh.
+  const heavy=new Map<T.Object3D,Cut>()
   const mesh=(g:T.InstancedBufferGeometry,m:T.RawShaderMaterial,p:Part)=>{const o=still(new T.Mesh(g,m));o.name=p.name;return o}
   type Moving={id:number;rest:T.Matrix4;door?:number;wing?:{what:string;k:number;side:string}}
   const moving:Moving[]=[];let at=0,triangles=0,bits=0
-  const skins:{mesh:T.Mesh;entry:Entry;part:T.Vector2}[]=[],furIds:number[]=[],offsets=new Int32Array(512);let many:WEBGL_multi_draw|null|undefined
-  head.parts.forEach((p,gi)=>{
+  const skins:{mesh:T.Mesh<T.BufferGeometry,T.RawShaderMaterial>;entry:Entry;part:T.Vector2}[]=[],furIds:number[]=[],offsets=new Int32Array(512);let many:WEBGL_multi_draw|null|undefined
+  // Unpacking takes half a second or more. In between the page gets its turn, so that nothing on it stands still.
+  let since=performance.now()
+  const breathe=()=>new Promise<void>(done=>{const c=new MessageChannel();c.port1.onmessage=()=>{c.port1.close();since=performance.now();done()};c.port2.postMessage(0)})
+  for(const [gi,p] of head.parts.entries()){
+    if(performance.now()-since>10)await breathe()
     const skin=cut(p.skin),none=cut(p.none),spots=order(p.spot,p.n),spot=new Uint32Array(p.n),clear=p.kind==='glass',skins=head.mats.map(m=>names.indexOf(m))
     for(let i=0;i<p.n;i++)spot[i]=(skins[skin[i]]<<24|(none[i>>3]>>(7-(i&7))&1?0xffffff:spots[i]))>>>0
     const pos=new T.BufferAttribute(planes(p.pos,p.n,3,p.f),3,true),oct=new T.BufferAttribute(planes(p.nor,p.n,2),2),uv=new T.BufferAttribute(planes(p.uv,p.n,2),2),sp=new T.BufferAttribute(spot,1);sp.gpuType=T.IntType
@@ -142,6 +153,7 @@ async function createModel(shared:Record<string,T.IUniform>,raw:ArrayBuffer[],sh
         if(many){for(let i=1;i<c.n;i++)offsets[i-1]=c.starts[i]*wide;many.multiDrawElementsInstancedWEBGL(gl.TRIANGLES,c.counts,1,kind_,offsets,0,c.ones,0,c.n-1)}
         else for(let i=1;i<c.n;i++)gl.drawElementsInstanced(gl.TRIANGLES,c.counts[i],kind_,c.starts[i]*wide,1)
       }
+      heavy.set(c.mesh,c)
       if(full){c.first=mesh(g,firstMat,p);c.first.visible=false;c.first.onAfterRender=c.mesh.onAfterRender}
       return c
     }
@@ -177,7 +189,8 @@ async function createModel(shared:Record<string,T.IUniform>,raw:ArrayBuffer[],sh
       ;[nearShade,farShade].forEach((q,i)=>{const w=g.shade![i];if(w.set)q.scene.add(w.set.mesh);for(const c of w.cuts)q.scene.add(c.mesh)})
     }
     groups.push(g)
-  })
+  }
+  await breathe()
   // ---- things that move: doors that open by themselves, wings that fold
   const M=new T.Matrix4(),R=new T.Matrix4(),doors=Object.entries(head.doors).map(([k,[m,open,slide]])=>{const hinge=new T.Matrix4().fromArray(m).transpose();return {k:Number(k),hinge,back:hinge.clone().invert(),open,slide:!!slide,now:slide?1:0,want:0,at:new T.Vector3().setFromMatrixPosition(hinge)}})
   const wing=Object.fromEntries(Object.entries(head.wings).map(([k,m])=>[k,new T.Matrix4().fromArray(m).transpose()]))
@@ -230,6 +243,7 @@ async function createModel(shared:Record<string,T.IUniform>,raw:ArrayBuffer[],sh
   const pg=new T.BufferGeometry();pg.setAttribute('position',new T.BufferAttribute(new Float32Array(cut(head.proxy.pos).slice().buffer),3));pg.addGroup(0,head.proxy.fixed,0);pg.addGroup(head.proxy.fixed,head.proxy.n-head.proxy.fixed,1);const plain=()=>new T.MeshBasicMaterial({color:0,side:T.DoubleSide}),guest=plain(),proxy=still(new T.Mesh(pg,[plain(),guest]))
   // ---- choosing what to draw
   const shown={ship:true,screen:false,small:true,fine:true,all:false},pickFrustum=new T.Frustum(),pv=new T.Matrix4(),lastView=new Float32Array(17)
+  let picked:(Set_|Cut)[]=[]
   let stale=true,count=0,lastZone=-1,tall=1080
   // care: walls, floors and ceilings carry the soft light of the room on their corners, and glass lives from its curves: these stay whole much longer.
   const LOD=1250
@@ -249,13 +263,50 @@ async function createModel(shared:Record<string,T.IUniform>,raw:ArrayBuffer[],sh
   // Shapes with many small triangles hide little and cost much: these are not drawn twice.
   let depthFirst=true;const pays=new Set<T.Mesh>()
   function first(on:boolean){if(on!==depthFirst){depthFirst=on;for(const m of pays)m.visible=on}}
+  // on: of everything solid only how far away it is, and glass only in front of somebody (painter.ts, guests.ts).
+  glassMat.stencilFunc=T.EqualStencilFunc;glassMat.stencilRef=1;glassMat.stencilWriteMask=0
+  // before: where in the picture the guests are, and how far away at most. Only what may hide one of them is drawn.
+  const spot=new T.Vector4(),sight=new T.Matrix4()
+  function bare(on:boolean,camera?:T.PerspectiveCamera,before:readonly Place[]=[],again=false){
+    if(on&&camera)sight.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    const tall=(camera?.projectionMatrix.elements[5]??1)*.5,wide=(camera?.projectionMatrix.elements[0]??1)*.5
+    const matters=(d:number,e:Entry)=>{
+      spot.set(e.x,e.y,e.z,1).applyMatrix4(sight);if(spot.w<e.r*1.5)return true
+      const x=spot.x/spot.w*.5+.5,y=spot.y/spot.w*.5+.5,h=e.r*tall/(spot.w-e.r),w=e.r*wide/(spot.w-e.r)
+      return before.some(b=>d<b.far&&x+w>b.x0&&x-w<b.x1&&y+h>b.y0&&y-h<b.y1)
+    }
+    for(const q of picked)if(q.first){
+      const l=q.list!
+      if('n' in q){
+        if(on){
+          if(!q.some||again){
+            q.starts[0]=q.geometry.drawRange.start;q.whole={n:q.n,starts:q.starts,counts:q.counts}
+            const keep:number[]=[];l.forEach(([d,e],i)=>{if(matters(d,e))keep.push(i)})
+            q.some={n:keep.length,starts:Int32Array.from(keep,i=>q.starts[i]),counts:Int32Array.from(keep,i=>q.counts[i])}
+          }
+          Object.assign(q,q.some)
+        }else if(q.whole)Object.assign(q,q.whole)
+        if(q.n&&q.whole)q.geometry.setDrawRange(q.starts[0],q.counts[0])
+        q.first.visible=q.n>0
+      }else{
+        // Copies are one list for the card: up to the last one that matters.
+        if(on&&(q.near===undefined||again)){q.near=0;let n=0;for(const [d,e] of l){n+=e.ids.length;if(matters(d,e))q.near=n}}
+        q.geometry.instanceCount=on?q.near!:l.reduce((n,x)=>n+x[1].ids.length,0)
+        q.first.visible=q.geometry.instanceCount>0
+      }
+      q.mesh.visible=!on;if(!on)q.first.visible=depthFirst&&pays.has(q.first)
+    }
+    for(const s of skins){s.mesh.material.colorWrite=!on;s.mesh.renderOrder=on?-1:900}
+    // Here it has to be exact: nothing is drawn on top of it that could be just as far away.
+    firstMat.polygonOffset=!on;glassMat.stencilWrite=on
+  }
   function choose(eye:T.Vector3,frustum:T.Frustum|null,pixels:number,zone:number,limit=1e9){
     // pixels: how many of them one metre takes up, one metre away
     // plain: the same for the choice of plainer shapes; on a very fine screen these may come a little sooner.
     count=0;const plain=pixels*Math.min(1,(shown.fine?2200:LOD)/tall),planes=frustum?.planes,mask=sees[zone],ranked:[number,Set_|Cut][]=[],row=seenFrom(eye)
     const worth=(q:Set_|Cut,wide:number,tri:number)=>{const m=q.first;if(!m)return;if(frustum&&q.mesh.visible&&wide*pixels*pixels>=tri)pays.add(m);else pays.delete(m);m.visible=depthFirst&&pays.has(m)}
     for(const g of groups){
-      const lv=g.shape.lv,care=g.care,lists:[number,number[]][][]=lv.map(()=>[]),area:number[]=lv.map(()=>0)
+      const lv=g.shape.lv,care=g.care,lists:[number,Entry][][]=lv.map(()=>[]),area:number[]=lv.map(()=>0)
       const test=(e:Entry)=>{
         if(!mask[e.zone]||!exists(e.zone)||row&&!(row[e.bit>>3]>>(e.bit&7)&1))return -1
         const dx=e.x-eye.x,dy=e.y-eye.y,dz=e.z-eye.z,d=Math.max(.05,Math.sqrt(dx*dx+dy*dy+dz*dz)-e.r)
@@ -268,14 +319,15 @@ async function createModel(shared:Record<string,T.IUniform>,raw:ArrayBuffer[],sh
         for(const c of g.cuts){
           const l:[number,Entry][]=[];let wide=0,tri=0;for(const e of c.entries){const d=test(e);if(d>=0){l.push([d,e]);wide+=Math.min(1,e.r/d)**2}}
           l.sort((a,b)=>a[0]-b[0]);c.n=l.length;c.mesh.visible=c.n>0;if(!c.n){worth(c,0,1);continue}
-          l.forEach(([d,e],i)=>{const q=level(d),n=g.shape.cn[q][e.piece];if(i)c.starts[i]=g.from[q][e.piece];else c.geometry.setDrawRange(g.from[q][e.piece],n);c.counts[i]=n;tri+=n/3});count+=tri
+          l.forEach(([d,e],i)=>{const q=level(d),n=g.shape.cn[q][e.piece];if(i)c.starts[i]=g.from[q][e.piece];else c.geometry.setDrawRange(g.from[q][e.piece],n);c.counts[i]=n;tri+=n/3});count+=tri;c.list=l;c.some=c.whole=undefined
           worth(c,wide,tri);ranked.push([l[0][0],c])
         }
-        if(!g.cuts.length)for(const e of g.entries){const d=test(e);if(d>=0){const k=level(d);lists[k].push([d,e.ids]);area[k]+=e.ids.length*Math.min(1,e.one/d)**2}}
+        if(!g.cuts.length)for(const e of g.entries){const d=test(e);if(d>=0){const k=level(d);lists[k].push([d,e]);area[k]+=e.ids.length*Math.min(1,e.one/d)**2}}
       }else for(const c of g.cuts){c.n=0;c.mesh.visible=false;worth(c,0,1)}
-      g.sets.forEach((s,k)=>{const l=lists[k];l.sort((a,b)=>a[0]-b[0]);const o:number[]=[];for(const q of l)for(const i of q[1])o.push(i);fill(s,o);const tri=o.length*s.geometry.drawRange.count/3;count+=tri;if(!g.glass)worth(s,area[k],tri);if(!g.glass&&l.length)ranked.push([l[0][0]+k*.005,s])})
+      g.sets.forEach((s,k)=>{const l=lists[k];l.sort((a,b)=>a[0]-b[0]);const o:number[]=[];for(const q of l)for(const i of q[1].ids)o.push(i);fill(s,o);s.list=l;s.near=undefined;const tri=o.length*s.geometry.drawRange.count/3;count+=tri;if(!g.glass)worth(s,area[k],tri);if(!g.glass&&l.length)ranked.push([l[0][0]+k*.005,s])})
     }
     ranked.sort((a,b)=>a[0]-b[0]);ranked.forEach(([,q],i)=>{q.mesh.renderOrder=i;if(q.first)q.first.renderOrder=i-1e4})
+    if(frustum)picked=ranked.map(r=>r[1])
     fur.visible=mask[0]&&shown.small&&Math.hypot(eye.x,eye.y-2,eye.z-4)<16
     // Hairs thinner than a point of the picture: fewer of them, as much wider. The last ones in the list grow thin before they go.
     if(fur.visible)for(const s of skins){const e=s.entry,d=Math.max(.05,Math.hypot(e.x-eye.x,e.y-eye.y,e.z-eye.z)-e.r);s.mesh.visible=!(row&&!(row[e.bit>>3]>>(e.bit&7)&1))&&!planes?.some(p=>p.normal.x*e.x+p.normal.y*e.y+p.normal.z*e.z+p.constant<-e.r);s.part.x=Math.min(1,Math.max(.12,.0014*pixels/d));s.mesh.geometry.setDrawRange(0,Math.ceil(head.fur.n*s.part.x)*24);if(s.mesh.visible)count+=head.fur.n*s.part.x*8}
@@ -292,7 +344,8 @@ async function createModel(shared:Record<string,T.IUniform>,raw:ArrayBuffer[],sh
     lastView[16]=height;lastZone=zone;stale=false;tall=height;pickFrustum.setFromProjectionMatrix(pv);choose(camera.position,pickFrustum,height/(2*Math.tan(camera.fov*Math.PI/360)),zone)
   }
   // ---- shadows: what stands in the light of the dome you are in, and of the whole station
-  let shadeZone=-1,shadeKey='',shaded=false
+  let shadeZone=-1,shadeKey='',shaded=false,spare:T.WebGLRenderTarget|undefined
+  const load=(o:T.Object3D)=>{const g=(o as T.Mesh).geometry as T.InstancedBufferGeometry,c=heavy.get(o);let n=g.drawRange.count*g.instanceCount;if(c)for(let i=1;i<c.n;i++)n+=c.counts[i];return n}
   // The same question that Sunshade.draw asks itself. The wide map has points of 16 mm, so it can wait twice as long.
   const due=(s:Sunshade,sun:T.Vector3)=>{const l=(s as unknown as {last:T.Vector3}).last;return !(l.angleTo(sun)<(s===farShade?.0018:.0009)&&l.lengthSq())}
   // Only what lies in the column of light that falls on the map.
@@ -315,10 +368,21 @@ async function createModel(shared:Record<string,T.IUniform>,raw:ArrayBuffer[],sh
   function shadows(gl:T.WebGLRenderer,sun:T.Vector3,zone:number){
     const k=zone===7?-2:zone===0||zone===5?0:zone===3||zone===1?2:1,key=String(shown.ship)+shown.screen
     if(k!==-2&&k!==shadeZone||key!==shadeKey){if(k!==-2)shadeZone=k;else if(shadeZone<0)shadeZone=0;shadeKey=key;(nearShade as unknown as {middle:T.Vector3}).middle.copy(middles[shadeZone]);nearShade.again();farShade.again()}
-    // One map in a picture, never both: the other one follows in the next.
-    const a=due(nearShade,sun);if(a){cast(0,sun,middles[shadeZone],reach[0]);nearShade.draw(gl,sun)}
-    const b=(!a||!shaded)&&due(farShade,sun);if(b){cast(1,sun,middles[2],reach[1]);farShade.draw(gl,sun)}
-    shaded=true;return a||b
+    // At once after a jump; otherwise the sun creeps on, and one map at a time follows it in steps.
+    const now=(s:Sunshade)=>{const l=(s as unknown as {last:T.Vector3}).last;return !l.lengthSq()||l.angleTo(sun)>.01}
+    const a=now(nearShade);if(a){nearShade.stop();cast(0,sun,middles[shadeZone],reach[0]);nearShade.draw(gl,sun)}
+    const b=(!a||!shaded)&&now(farShade);if(b){farShade.stop();cast(1,sun,middles[2],reach[1]);farShade.draw(gl,sun)}
+    shaded=true
+    let done=false
+    if(!a&&!b){
+      if(!nearShade.busy&&!farShade.busy){
+        if(due(nearShade,sun)){cast(0,sun,middles[shadeZone],reach[0]);nearShade.begin(sun,load,5)}
+        else if(due(farShade,sun)){cast(1,sun,middles[2],reach[1]);farShade.begin(sun,load,8)}
+      }
+      const s=nearShade.busy?nearShade:farShade.busy?farShade:null
+      if(s){const old=s.step(gl,spare??=Sunshade.map(shadowSize));if(old){spare=old;done=true;uniforms.sunNear.value=nearShade.target.depthTexture;uniforms.sunFar.value=farShade.target.depthTexture}}
+    }
+    return a||b||done
   }
   // ---- what shiny things see
   const eye=new T.CubeCamera(.05,60,probes[0]),inside=new T.Scene();inside.background=null
@@ -346,9 +410,9 @@ async function createModel(shared:Record<string,T.IUniform>,raw:ArrayBuffer[],sh
   copies.needsUpdate=true
   // Every chair by name: where it stands and which way it looks (Blender's +Y).
   const chairs=(name:string)=>head.parts.filter(p=>p.name===name&&p.inst).slice(0,1).flatMap(p=>p.inst!.map(l=>({at:new T.Vector3(l[3] as number,l[7] as number,l[11] as number),ahead:new T.Vector3(l[1] as number,l[5] as number,l[9] as number).normalize()})))
-  return {targets:[nearShade,farShade,probes,blankCube],solidMat,define,solid,glass,proxy,chairs,uniforms,triangles,floor,shown,pick,first,shadows,look:look_,foldWings,openDoors,zoneAt,doors,groups,sees:(zone:number)=>sees[zone][0],
+  return {targets:[nearShade,farShade,probes,blankCube],get spare(){return spare},solidMat,define,solid,glass,proxy,chairs,uniforms,triangles,floor,shown,pick,first,bare,shadows,look:look_,foldWings,openDoors,zoneAt,doors,groups,sees:(zone:number)=>sees[zone][0],
     get count(){return count},get wings(){return wingOpen},again(){nearShade.again();farShade.again()},refresh(){guest.visible=shown.ship;stale=true;shadeKey='x'}}
 }
 let fur:T.Group
-return {shells,preparePatterns,createModel}
+return {shells,patterns,patterned,createModel}
 }

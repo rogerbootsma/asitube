@@ -151,7 +151,7 @@ export class Steady{
   // The finished picture, for cabin.ts to lay behind the windows.
   get picture(){return this.kept[0].texture}
   prepare(gl:T.WebGLRenderer,camera:T.Camera,planet:T.ShaderMaterial){
-    const before=gl.getRenderTarget(),scene=new T.Scene(),m=new T.Mesh(this.box.geometry,planet);m.frustumCulled=false;scene.add(m)
+    const before=gl.getRenderTarget(),scene=new T.Scene(),m=new T.Mesh(this.box.geometry,planet),bare=new T.BufferGeometry();m.frustumCulled=false;bare.setAttribute('position',this.box.geometry.getAttribute('position'));scene.add(m,new T.Mesh(bare,this.outline))
     gl.setRenderTarget(this.now);const jobs:Promise<unknown>[]=[gl.compileAsync(scene,camera).then(()=>clock_.note('ground'))]
     gl.setRenderTarget(this.kept[0]);jobs.push(gl.compileAsync(this.flat,this.camera))
     gl.setRenderTarget(before)

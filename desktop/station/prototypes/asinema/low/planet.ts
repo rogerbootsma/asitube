@@ -4,6 +4,7 @@ import {atmospheric,sunlight} from '../atmosphere'
 import {geographicMaps} from '../earthAtlas'
 import {coordinates} from '../land'
 import {auroraField,curtainTile} from './aurora'
+import {fill} from '../later'
 import {terrainField} from '../terrain'
 import {cityField,lampTile} from './cities'
 import {closeField} from './closeup'
@@ -460,6 +461,7 @@ export function planet(noise:T.Texture){
   const uniforms={close:{value:0},ocean:{value:0},lap:{value:0},lane:{value:0},bearing:{value:0},rise3d:{value:1.35},high:empty(),groundmap:empty(),landmap:empty(),
     patchAt:{value:new T.Vector4(alps.lon*rad,alps.lat*rad,alps.halfX,alps.halfY)},...geography.uniforms,deck,regimes,detail:{value:detailTile()},curtain:{value:curtainTile()},lampmap:{value:lampTile()},tone:{value:new T.Vector3(.45,0,0)},aurora:{value:new T.Vector2(.6,0)},winter:{value:0},forms:{value:formationTile()},front:{value:new T.Vector2()},storm:{value:new T.Vector4()},transmittance:{value:sunlight()},lamps:{value:1},sun:{value:new T.Vector3()},windTravel:{value:new T.Vector2()},solar:{value:0},origin:{value:new T.Vector2()},elevation:{value:elevation},R:{value:1.165},lattice:{value:noise},dimmer:{value:1},opacity:{value:1},
     coast:{value:null as T.Texture|null},region:{value:new T.Vector2(.228,.549)}}
+  const patterns=fill()
   // Ground, clouds, air and sky resolve in one opaque draw. The cabin is
   // drawn first, so hidden pixels are rejected before this shader runs.
   const vertexShader=`
@@ -505,5 +507,5 @@ export function planet(noise:T.Texture){
     band.high.value=t.high;band.groundmap.value=t.ground;band.landmap.value=t.land;band.lights.value=t.lights;band.streams.value=t.streams
     return true
   })
-  return Object.assign(mesh,{geography,zoom,circle,sky,steady,cover,prepare,dress,warm,fallback:()=>{uniforms.coast.value??=coastline()}})
+  return Object.assign(mesh,{geography,zoom,circle,sky,steady,cover,patterns,prepare,dress,warm,fallback:()=>{uniforms.coast.value??=coastline()}})
 }

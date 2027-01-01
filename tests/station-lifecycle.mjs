@@ -8,14 +8,14 @@ const entry=readFileSync(folder+'/station.ts','utf8').replace('new T.WebGLRender
 const standins={
   './model':`import * as T from 'three'
     export function fetchModel(){return Promise.resolve([])}
-    export function modelKit(){return {shells:()=>new T.Scene(),preparePatterns:()=>({}),createModel:()=>({
+    export function modelKit(){return {shells:()=>new T.Scene(),patterns:{},patterned:undefined,createModel:()=>({
       solid:new T.Group(),glass:new T.Group(),proxy:new T.Group(),chairs:()=>[],again(){},refresh(){},pick(){},first(on){globalThis.early=on},shadows(){},look(){},
       shown:globalThis.rig={},wings:1,openDoors(){},uniforms:{finer:{value:new T.Vector2()},lampGain:{value:[]},night:{},expose:{},pixelSize:{}}
     })}}`,
   '../planetoid/earth':`import * as T from 'three'
-    export const createEarth=()=>({space:{sky:{most:525000},steady:{},cover:{set(corners){globalThis.hole=corners}}},state:{},light:{sunTone:{value:new T.Color()},sunWay:{value:new T.Vector3()},earthTone:{value:new T.Color()}},
+    export const createEarth=()=>({space:Object.assign(new T.Group(),{sky:{most:525000},steady:{},cover:{set(corners){globalThis.hole=corners}}}),state:{},light:{sunTone:{value:new T.Color()},sunWay:{value:new T.Vector3()},earthTone:{value:new T.Color()}},
     dimmer:{},jobs:Promise.resolve(),ready:true,jump(){},place(){},setFlare(){},after(){},advance(){},draw(){},prepareLater(){}})`,
-  './painter':'export class Painter {constructor(){globalThis.brush=this}crowd={};waiting=false;scale=1;uniforms={dimmer:{},screenAt:{value:{}}};draw(...a){globalThis.painted.push(a[4])} async prepare(){}}',
+  './painter':'export class Painter {constructor(){globalThis.brush=this}crowd={};waiting=false;scale=1;uniforms={dimmer:{},screenAt:{value:{}}};draw(...a){globalThis.painted.push(a[4])} async prepare(){} async ready(){}}',
   '../classic/film':"export const createFilm=()=>({film:'none',show(k){this.film=k},update(){},dispose(){}})",
   './guests':'import * as T from "three";export async function createGuests(){return {root:new T.Group(),settings:{},show(){},sample(){},dispose(){},onFailure(){},retry(){}}}'
 }

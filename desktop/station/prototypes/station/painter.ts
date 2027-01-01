@@ -54,7 +54,7 @@ void main(){
 const flowMain=`
 precision highp float;precision highp int;
 uniform sampler2D once,before;uniform highp sampler2D depth;
-uniform mat4 now,then_;uniform vec2 size,shake;uniform float share,scale,crowd;uniform bool moving;
+uniform mat4 now,then_;uniform vec2 size,shake;uniform float share,scale,crowd;uniform bool moving,held;
 // The small guests carry a mark in the fourth channel (241 of 255, nothing else has that). In the mean it becomes 1.5: solid, and
 // somebody who moves. Around them the picture is renewed faster, also when you sit still, so that a quick glance stays sharp.
 vec4 one(ivec2 q){vec4 c=texelFetch(once,q,0);if(crowd>.5&&abs(c.a-.94510)<.003)c.a=1.5;return c;}
@@ -65,6 +65,8 @@ void main(){
     for(int i=0;i<9&&!alive;i++)alive=one(clamp(m+ivec2(i%3-1,i/3-1),ivec2(0),e)).a>1.2;
     fresh=alive||was;if(fresh){moving=true;share=max(share,.24);}
   }
+  // The station behind them was not drawn this time: its mean stays what it is.
+  if(held&&!fresh){gl_FragColor=texelFetch(before,ivec2(gl_FragCoord.xy),0);return;}
   if(scale<1.){
     // Drawn with fewer points than the picture has. Every frame they fall on other spots; each spot
     // counts for the pixel it hits, so the mean still fills in the whole fine picture.
@@ -100,6 +102,9 @@ void main(){vec2 uv=gl_FragCoord.xy/size;vec3 s=vec3(0.);float w[6]=float[6](.10
   gl_FragColor=vec4(s,1.);}`
 // A part of the picture, from 0 to 1.
 export type Part={x0:number;y0:number;x1:number;y1:number}
+// While you sit still only the guests move. Then the station is drawn now and then, without them, and kept (fresh). In between it
+// only says how far away it is, which costs little, and they are drawn in front of the kept picture, or behind a chair.
+export type Layers={fresh:boolean;only(what:'station'|'guests'|'all'):void}
 // Draw only there, and a few points around it.
 function crop(t:T.WebGLRenderTarget,p:Part,rim:number){
   const x=Math.max(0,Math.floor(p.x0*t.width)-rim),y=Math.max(0,Math.floor(p.y0*t.height)-rim)
@@ -107,7 +112,12 @@ function crop(t:T.WebGLRenderTarget,p:Part,rim:number){
 }
 export class Painter{
   private piece=new T.Box2()
-  private once=new T.WebGLRenderTarget(4,4,{samples:4,generateMipmaps:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthTexture:new T.DepthTexture(4,4,T.UnsignedIntType)})
+  private once=new T.WebGLRenderTarget(4,4,{samples:4,generateMipmaps:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter,stencilBuffer:true,resolveStencilBuffer:false,depthTexture:new T.DepthTexture(4,4,T.UnsignedInt248Type,undefined,undefined,undefined,undefined,undefined,undefined,T.DepthStencilFormat)})
+  // The station without its guests, and which part of it is there.
+  private calm?:T.WebGLRenderTarget
+  private kept:Part|null=null
+  private slow=0
+  private under:T.Mesh<T.BufferGeometry,T.ShaderMaterial>
   private means=[0,1].map(()=>new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,depthBuffer:false,generateMipmaps:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter}))
   private small=[0,1].map(i=>new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,depthBuffer:false,generateMipmaps:i===0,minFilter:i===0?T.LinearMipmapLinearFilter:T.LinearFilter,magFilter:T.LinearFilter}))
   private turn=0
@@ -142,7 +152,9 @@ export class Painter{
     const plain={depthTest:false,depthWrite:false}
     this.lay=new T.ShaderMaterial({vertexShader:flat,fragmentShader:layMain,...plain,blending:T.NoBlending,uniforms:this.uniforms})
     const p=this.once
-    this.keep=new T.ShaderMaterial({vertexShader:flat,fragmentShader:flowMain,...plain,blending:T.NoBlending,uniforms:{once:{value:p.texture},depth:{value:p.depthTexture},before:{value:null},now:{value:new T.Matrix4()},then_:{value:this.then_},size:{value:new T.Vector2()},shake:{value:new T.Vector2()},scale:{value:1},share:{value:1},moving:{value:false},crowd:this.crowd}})
+    this.keep=new T.ShaderMaterial({vertexShader:flat,fragmentShader:flowMain,...plain,blending:T.NoBlending,uniforms:{once:{value:p.texture},depth:{value:p.depthTexture},before:{value:null},now:{value:new T.Matrix4()},then_:{value:this.then_},size:{value:new T.Vector2()},shake:{value:new T.Vector2()},scale:{value:1},share:{value:1},moving:{value:false},held:{value:false},crowd:this.crowd}})
+    this.under=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({vertexShader:flat,fragmentShader:'uniform sampler2D calm;void main(){gl_FragColor=texelFetch(calm,ivec2(gl_FragCoord.xy),0);}',...plain,blending:T.NoBlending,uniforms:{calm:{value:null}}}))
+    this.under.frustumCulled=false;this.under.matrixAutoUpdate=false;this.under.renderOrder=-2e9
     this.halos=[pickMain,wideMain].map(f=>new T.ShaderMaterial({vertexShader:flat,fragmentShader:f,...plain,blending:T.NoBlending,uniforms:{from:{value:null},size:{value:new T.Vector2()}}}))
     this.uniforms.halo.value=this.small[1].texture
     this.page=new T.Mesh(new T.PlaneGeometry(2,2),this.lay);this.page.frustumCulled=false;this.flat.add(this.page);this.plain=this.page.geometry
@@ -151,6 +163,14 @@ export class Painter{
     const before=gl.getRenderTarget();gl.setRenderTarget(this.once)
     const job=gl.compileAsync(scene,camera);gl.setRenderTarget(before)
     return job
+  }
+  // Its own small shaders, so that they need not be built in the first picture.
+  ready(gl:T.WebGLRenderer){
+    const before=gl.getRenderTarget(),jobs=([[this.lay,null],[this.keep,this.means[0]],[this.halos[0],this.small[0]],[this.halos[1],this.small[1]]] as const).map(([m,target])=>{
+      const s=new T.Scene(),o=new T.Mesh(this.plain,m);o.frustumCulled=false;s.add(o);gl.setRenderTarget(target);return gl.compileAsync(s,this.camera)
+    })
+    gl.setRenderTarget(before)
+    return Promise.all(jobs)
   }
   get span(){return Math.round(this.longest/(this.scale*this.scale))}
   get settled(){return this.count>=this.span}
@@ -165,7 +185,7 @@ export class Painter{
       return pixel[3]<204
     }catch{return false}
   }
-  draw(gl:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,earth:T.Texture,busy:boolean,again=false,loose=false,part:Part|null=null){
+  draw(gl:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,earth:T.Texture,busy:boolean,again=false,loose=false,part:Part|null=null,layers:Layers|null=null){
     const size=gl.getDrawingBufferSize(this.uniforms.size.value),u=this.uniforms
     const w=Math.ceil(size.x*this.scale),h=Math.ceil(size.y*this.scale)
     if(this.once.width!==w||this.once.height!==h){const n=w*h>6e6?2:4;if(n!==this.once.samples){this.once.samples=n;this.once.dispose()}this.once.setSize(w,h)}
@@ -183,14 +203,30 @@ export class Painter{
     this.view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);u.back.value.copy(this.view).invert();u.eye.value.setFromMatrixPosition(camera.matrixWorld)
     const bit=!busy&&!moved&&this.count>=this.span?part:null
     if(this.count<this.span||busy||bit){
+      const area=bit??{x0:0,y0:0,x1:1,y1:1},o=this.kept
+      // layered: the guests in front of the kept station. fresh: and it has to be drawn anew first.
+      const layered=!!layers&&!moved,fresh=layered&&(layers.fresh||!o||!bit||o.x0>area.x0||o.y0>area.y0||o.x1<area.x1||o.y1<area.y1)
       const k=bit?this.count:++this.count,beat=++this.beats,P=camera.projectionMatrix,x=P.elements[8],y=P.elements[9]
       const halton=(i:number,b:number)=>{let f=1,r=0;while(i){f/=b;r+=f*(i%b);i=Math.floor(i/b)}return r}
-      const shake=this.keep.uniforms.shake.value as T.Vector2;shake.set(0,0);if(k>1){const i=beat%128+1;shake.set(halton(i,2)-.5,halton(i,3)-.5);P.elements[8]+=shake.x*2/w;P.elements[9]+=shake.y*2/h}
+      const shake=this.keep.uniforms.shake.value as T.Vector2;shake.set(0,0);if(k>1){const i=(fresh?++this.slow:beat)%128+1;shake.set(halton(i,2)-.5,halton(i,3)-.5);P.elements[8]+=shake.x*2/w;P.elements[9]+=shake.y*2/h}
       this.beat.value=(beat*.61803)%1
       if(bit)crop(this.once,bit,3)
-      gl.setClearColor(0,0);gl.setRenderTarget(this.once);gl.clear();if(hid)scene.add(this.cover!.lid);gl.render(scene,camera);if(hid)scene.remove(this.cover!.lid)
+      gl.setClearColor(0,0);gl.setRenderTarget(this.once);if(hid)scene.add(this.cover!.lid)
+      if(layered){
+        if(fresh){
+          layers.only('station');gl.clear();gl.render(scene,camera)
+          const c=this.calm??=new T.WebGLRenderTarget(4,4,{depthBuffer:false,generateMipmaps:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter});if(c.width!==w||c.height!==h)c.setSize(w,h)
+          gl.initRenderTarget(c)
+          const s=this.once.scissor;if(bit){this.piece.min.set(s.x,s.y);this.piece.max.set(s.x+s.z,s.y+s.w)}else{this.piece.min.set(0,0);this.piece.max.set(w,h)}
+          gl.copyTextureToTexture(this.once.texture,c.texture,this.piece,this.piece.min);this.kept={...area}
+          gl.setRenderTarget(this.once)
+        }
+        this.under.material.uniforms.calm.value=this.calm!.texture;scene.add(this.under);layers.only('guests')
+        gl.clear();gl.render(scene,camera);scene.remove(this.under);layers.only('all')
+      }else{this.kept=null;gl.clear();gl.render(scene,camera)}
+      if(hid)scene.remove(this.cover!.lid)
       P.elements[8]=x;P.elements[9]=y
-      const f=this.keep.uniforms,to=this.means[this.turn^1];if(bit)crop(to,bit,0);f.before.value=this.means[this.turn].texture;f.now.value.copy(u.back.value);f.size.value.copy(size);f.share.value=moved?Math.max(.1,1/k):1/Math.min(k,this.span);f.moving.value=moved;f.scale.value=u.scale.value=w===size.x?1:w/size.x
+      const f=this.keep.uniforms,to=this.means[this.turn^1];if(bit)crop(to,bit,0);f.before.value=this.means[this.turn].texture;f.now.value.copy(u.back.value);f.size.value.copy(size);f.share.value=moved?Math.max(.1,1/k):1/Math.min(k,this.span);f.moving.value=moved;f.held.value=layered&&!fresh;if(layered&&fresh&&bit)f.share.value=Math.max(f.share.value as number,.09);f.scale.value=u.scale.value=w===size.x?1:w/size.x
       this.page.material=this.keep;gl.setRenderTarget(to);gl.render(this.flat,this.camera);this.then_.copy(this.view)
       if(bit){
         // Both means must stay the same outside this part, so it is copied back instead of taking turns.

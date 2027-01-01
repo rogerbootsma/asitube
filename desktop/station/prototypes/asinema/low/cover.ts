@@ -51,5 +51,10 @@ export class Cover{
   // Old pictures of what is hidden must not come back later: mark them as never seen.
   wipe(gl:T.WebGLRenderer){if(this.on&&this.wipes>0)gl.render(this.blank,this.camera)}
   done(){if(this.on&&this.wipes>0)this.wipes--}
-  prepare(gl:T.WebGLRenderer){return Promise.all([this.front,this.blank].map(s=>gl.compileAsync(s,this.camera)))}
+  prepare(gl:T.WebGLRenderer){
+    // A shader for a target differs from one for the canvas.
+    const before=gl.getRenderTarget(),target=new T.WebGLRenderTarget(1,1);gl.setRenderTarget(target)
+    const jobs=[this.front,this.blank].map(s=>gl.compileAsync(s,this.camera));gl.setRenderTarget(before);target.dispose()
+    return Promise.all(jobs)
+  }
 }

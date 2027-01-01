@@ -15,7 +15,9 @@ assert(flow.includes('/station.js?v='+version),'Stale station program')
 for(const f of Object.values(JSON.parse(manifest).files))assert(flow.includes(f.hash)&&flow.includes(f.path),'Stale '+f.path)
 const modules=sources.map((source,i)=>{
   const statics=i===0?0:1
-  assert.equal((source.match(/\bimport\b/g)||[]).length,statics+(i===1?1:0))
+  // import.meta.url, once: the visit starts its second thread from its own module, see asinema/later.ts.
+  assert.equal((source.match(/\bimport\.meta\b/g)||[]).length,i===1?1:0);assert.equal((source.match(/\bimport\.meta\.url\b/g)||[]).length,i===1?1:0)
+  assert.equal((source.match(/\bimport\b(?!\.meta)/g)||[]).length,statics+(i===1?1:0))
   assert.equal((source.match(/\bimport\s*\{/g)||[]).length,statics)
   if(i===1)assert(source.includes('import("./station-guests.js?v='+version+'")'))
   return new SourceTextModule(source,{identifier:names[i]})

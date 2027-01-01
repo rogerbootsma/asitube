@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {later,pattern} from '../later'
 
 // Streets, lamps and highways that the satellite map is too coarse to hold.
 // Grey stands for rank, not brightness: the shader lights everything whose
@@ -6,7 +7,7 @@ import * as T from 'three'
 // only its few strongest points, a city centre fills in completely.
 // R streets and lamps, G roads between towns, B lamp colour by neighbourhood,
 // A the street grid used for American and Australian cities.
-export function lampTile(){
+const lampnet=pattern('lamps',()=>{
   const side=1024,mask=side-1,data=new Uint8Array(side*side*4)
   let seed=70921
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -64,13 +65,15 @@ export function lampTile(){
     }
   }
   scatter(26000,.45,1.5,.12,1,1.7,3)
-  const t=new T.DataTexture(data,side,side)
+  return data
+})
+export function lampTile(){
+  const t=later(lampnet,1024,1024)
   t.wrapS=t.wrapT=T.RepeatWrapping
   t.minFilter=T.LinearMipmapLinearFilter
   t.magFilter=T.LinearFilter
   t.anisotropy=8
   t.generateMipmaps=true
-  t.needsUpdate=true
   return t
 }
 
