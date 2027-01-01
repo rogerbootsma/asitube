@@ -70,3 +70,13 @@ Tall hair can be cut off at the bottom of the film in rows D–F. Dresses can in
 Open /station/ or /?station on a WebGL2 desktop. Use View to change seats, walk or explore the other areas. The player stays attached during a venue change. The station loads on demand. The default venue remains Cadillac in Space. Lite mode does not load the 3D station.
 
 In /cadillac/ enable Co-Viewer under Driver and choose View. Front right, Rear left and Rear right offer 27 named companions from the shared cast. Random fruit or vegetable draws again on each selection and skips occupants. Selecting an existing guest swaps seats. To see the rear passengers, choose Front left · driver and Look back. The character module and model packs are requested only when needed.
+
+### Release of 1 January 2027
+
+Contains the website fixes of 29 December 2026 and two speed rounds for the Orbital Station. No Cloudflare change: all three manifests are the same as in `7bdeab8`. The rollback base is `7bdeab895a`, see `git log`. To roll back, publish a new commit on main with the tree of that commit, through the same workflow.
+
+- `pages.mjs` gives every film and venue page its own title, description, picture and address.
+- `check-films.mjs` reports films that YouTube refuses to embed or that were renamed.
+- The station draws its depth first, leaves out what a playing film hides, keeps the room behind its guests as a layer, and makes its shadow maps in steps. `tests/station-lifecycle.mjs` covers the rules for what is drawn and the quality control.
+- Patterns for the station are made in a worker that is started from `station.js` itself (`asinema/later.ts`). It falls back to the page's own thread.
+- `tests/station.mjs fixtures`, `matrix` and `comments` are outdated. They fail in the same way on the version before this release.
