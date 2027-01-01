@@ -13,7 +13,7 @@ const standins={
       shown:globalThis.rig={},wings:1,openDoors(){},uniforms:{finer:{value:new T.Vector2()},lampGain:{value:[]},night:{},expose:{},pixelSize:{}}
     })}}`,
   '../planetoid/earth':`import * as T from 'three'
-    export const createEarth=()=>({space:Object.assign(new T.Group(),{sky:{most:525000},steady:{},cover:{set(corners){globalThis.hole=corners}}}),state:{},light:{sunTone:{value:new T.Color()},sunWay:{value:new T.Vector3()},earthTone:{value:new T.Color()}},
+    export const createEarth=()=>({space:Object.assign(new T.Group(),{sky:{most:525000},steady:globalThis.ground={},cover:{set(corners){globalThis.hole=corners}}}),state:{},light:{sunTone:{value:new T.Color()},sunWay:{value:new T.Vector3()},earthTone:{value:new T.Color()}},
     dimmer:{},jobs:Promise.resolve(),ready:true,jump(){},place(){},setFlare(){},after(){},advance(){},draw(){},prepareLater(){}})`,
   './painter':'export class Painter {constructor(){globalThis.brush=this}crowd={};waiting=false;scale=1;uniforms={dimmer:{},screenAt:{value:{}}};draw(...a){globalThis.painted.push(a[4])} async prepare(){} async ready(){}}',
   '../classic/film':"export const createFilm=()=>({film:'none',show(k){this.film=k},update(){},dispose(){}})",
@@ -141,13 +141,13 @@ for(let i=0;i<20;i++){
 console.log('PASS 20 visits with mocked renderer, start/stop, corner, return, observers, event handlers, animation queue and context release')
 // The quality control and the choice to lay down the depth first, on cards of which the speed is made up.
 // whole, still: how long the card takes for a picture with and without the whole station in it, in ms.
-async function card(timer,whole,still){
+async function card(timer,whole,still,[wide,high]=[1366,768],hz=60,name=''){
   let ms=0,now=1e4;const ext={TIME_ELAPSED_EXT:1,GPU_DISJOINT_EXT:2}
-  const gl={QUERY_RESULT:3,QUERY_RESULT_AVAILABLE:4,getExtension:n=>timer&&n.startsWith('EXT_disjoint')?ext:null,createQuery:()=>({}),deleteQuery(){},beginQuery(){},endQuery(){ms=cost()},getQueryParameter:(q,k)=>k===4||ms*1e6,getParameter:k=>k===2?false:''}
-  const cost=()=>(painted.at(-1)?whole:still)({early,scale:brush.scale})
-  const canvas=Object.assign(new EventTarget(),{style:{},clientWidth:1366,clientHeight:768,width:1366,height:768,getContext:()=>gl})
+  const gl={QUERY_RESULT:3,QUERY_RESULT_AVAILABLE:4,getExtension:n=>timer&&n.startsWith('EXT_disjoint')?ext:null,createQuery:()=>({}),deleteQuery(){},beginQuery(){},endQuery(){ms=cost()},getQueryParameter:(q,k)=>k===4||ms*1e6,getParameter:k=>k===2?false:name}
+  const cost=()=>(painted.at(-1)?whole:still)({early,scale:brush.scale,ground:Math.min(ground.most??4.6e6,(ground.share??1)*(brush.scale??1)**2*wide*high)/1e6,all:(brush.scale??1)**2*wide*high/1e6})
+  const canvas=Object.assign(new EventTarget(),{style:{},clientWidth:wide,clientHeight:high,width:wide,height:high,getContext:()=>gl})
   const scene=createStation(canvas,{onError:e=>{throw e}});await scene.ready;scene.start()
-  const run=(n,moving)=>{for(let k=0;k<n;k++){if(moving)scene.look(k&32?.004:-.004,0);scene.redraw();const [key,fn]=queue.entries().next().value;queue.delete(key);fn(now);now+=Math.max(1,Math.ceil(cost()/16.67))*16.67}}
+  const run=(n,moving)=>{for(let k=0;k<n;k++){if(moving)scene.look(k&32?.004:-.004,0);scene.redraw();const [key,fn]=queue.entries().next().value;queue.delete(key);fn(now);const beat=1000/hz;const took=cost();assert(Number.isFinite(took));now+=Math.max(1,Math.ceil(took/beat))*beat}}
   return {run,scene}
 }
 for(const better of [true,false]){
@@ -162,4 +162,17 @@ for(const timer of [true,false]){
   // A hiccup, on a card that is fast enough: back to the best picture, also when nobody moves.
   let slow=true;const c=await card(true,()=>slow?60:5,()=>slow?60:3);c.run(200,true);assert(brush.scale<1);slow=false;c.run(300,true);c.run(5000,false);assert.equal(brush.scale,1);c.scene.dispose()
 }
-console.log('PASS Quality control: depth first, still views, hiccups')
+// Cards of different strength, which take as long as there are points to draw: k ms for a million of them. Once found, the step stays.
+for(const [wide,high] of [[1920,1080],[3840,2160]])for(const k of [.5,1,2,4,8,16])for(const hz of [60,144]){
+  let last;const c=await card(true,q=>(last={...q,ms:k*(q.ground+.45*q.all)}).ms,()=>k*.3,[wide,high],hz);c.run(3000,true)
+  const seen=new Set();for(let i=0;i<40;i++){c.run(50,true);seen.add(last.ground.toFixed(2)+' '+last.all.toFixed(2))}
+  const full=Math.min(4.6,wide*high/1e6)
+  if(process.env.SHOW)console.log(wide+'x'+high,hz+' Hz, '+k+' ms a million:',(k*(full+.45*wide*high/1e6)).toFixed(0)+' ms at full quality ->',last.ms.toFixed(1)+' ms, ground '+last.ground.toFixed(2)+'M, station '+last.all.toFixed(2)+'M, steps seen',seen.size)
+  assert(Number.isFinite(last.ms));assert(seen.size<3,'The quality keeps going up and down')
+  if(k*(full+.45*wide*high/1e6)<9)assert.equal(last.ground,full,'A fast card keeps everything')
+  c.scene.dispose()
+}
+for(const [name,most] of [['ANGLE (Intel, Intel(R) UHD Graphics 770 Direct3D11)',1920*1080],['ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics)',4.6e6],['ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11)',1920*1080],['ANGLE (AMD, AMD Radeon RX 7800 XT)',4.6e6],['ANGLE (NVIDIA, NVIDIA GeForce RTX 4090)',4.6e6]]){
+  const c=await card(true,()=>5,()=>2,[3840,2160],60,name);c.run(5,true);assert.equal(ground.most,most,name);c.scene.dispose()
+}
+console.log('PASS Quality control: depth first, still views, hiccups, cards of every strength')

@@ -288,7 +288,12 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   // ---- drawing ----------------------------------------------------------
   // On a slower card the clouds first get fewer rays. Then fewer points are drawn each frame, and the painter joins
   // those of many frames into a picture as fine as the screen. Only at the very end the picture itself gets smaller.
-  const steps=[[1,1,1],[.72,1,1],[.5,1,1],[.5,.82,1],[.42,.67,1],[.36,.5,1],[.33,.5,.75],[.3,.5,.5]] as const
+  // The first three are parts of the screen: cloud rays and ground, points of the station, points of the picture. The last two are
+  // the most points for the ground and for the whole station with its glass, whatever the screen: a part of 4K is still a lot.
+  // So step 2 draws the Earth in Full HD and step 4 everything, reflections too. A film is a page of its own and always stays sharp.
+  const HD=1920*1080
+  const steps=[[1,1,1,4.6e6,1/0],[.72,1,1,3.1e6,1/0],[.5,1,1,HD,1/0],[.5,.82,1,1.5e6,4e6],[.42,.67,1,1.2e6,HD],[.36,.5,1,1e6,1.4e6],[.33,.5,.75,1e6,1.4e6],[.3,.5,.5,1e6,1.4e6]] as const
+  const finer=()=>Math.min(steps[level][1],Math.sqrt(steps[level][4]/(canvas.width*canvas.height)))
 
   let level=0,last=0,frames=0,rest=0,resting=false,w=0,h=0,facing='',slack=0,load=0,lampsNow=-1,hush=0,jumped=true
   // held: for how many pictures the view has stood still. busyNow: something besides the Earth moved in the last one.
@@ -309,6 +314,11 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   // Is it faster to lay down the depth of the station first (model.ts)? The picture is the same either way, so the card itself
   // may tell: some pictures with, some without, once for every room and quality. Cards that sort this out by themselves go without.
   const about=gl.getExtension('WEBGL_debug_renderer_info'),sorts=/apple|mali|adreno|powervr|videocore/i.test(String(gl.getParameter(about?about.UNMASKED_RENDERER_WEBGL:gl.RENDERER)))
+  // Graphics built into the processor start with the Earth in Full HD, and may climb from there.
+  const small=/intel(?!.*\barc\b)|radeon(\(tm\))? (vega \S+ )?graphics|mali|adreno|powervr|videocore|llvmpipe|basic render/i.test(String(gl.getParameter(about?about.UNMASKED_RENDERER_WEBGL:gl.RENDERER)))
+  if(small)level=2
+  // hotAt: the finest step that kept the card too busy.
+  let hotAt=-1
   const trials=new Map<number,{with_:number[];without:number[];best?:boolean}>()
   let askedFirst=true,askedTrial=-1
   const trialOf=()=>level*16+zone
@@ -330,11 +340,14 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     const m=[...paces].sort((a,b)=>a-b)[paces.length>>1],idle=load>0&&load<m*550;if(paces.length<60&&(m<.036||idle))return
     // A view that stands still costs little. That says nothing about looking around, so the quality only goes up on what whole
     // pictures cost. Where nobody can tell, it goes up slowly, and never to where looking around has failed before.
-    const real=full*2>paces.length,sure=real||heavy>0,light_=real||heavy>0&&heavy<9||!heavy&&level-1>failed;paces.length=full=0
-    slack=m<.0185||(idle&&load<m*330)?light_?Math.max(sure?1:0,slack+(sure?1:.34)):Math.max(0,slack):m>.025&&!idle?Math.min(-1,slack-1):0
+    const real=full*2>paces.length,sure=real||heavy>0,light_=heavy?heavy<9&&(level-1>hotAt||heavy<5.5):real||level-1>failed;paces.length=full=0
+    // Nothing stutters yet, but whole pictures keep the card busy for more than 70% of the time: it gets less to do before it does.
+    const hot=real&&heavy>9&&heavy>m*700
+    slack=hot&&m<=.025?Math.min(-1,slack-1):m<.0185||(idle&&load<m*330)?light_?Math.max(sure?1:0,slack+(sure?1:.34)):Math.max(0,slack):m>.025&&!idle?Math.min(-1,slack-1):0
     const last=steps.length-1,want=m>.036&&!idle?Math.min(last,level+(m>.09?4:m>.055?3:2)):slack<=-2?Math.min(last,level+1):slack>=6?Math.max(0,level-1):level
     if(want>level&&real)failed=Math.max(failed,level)
-    if(want!==level){if(steps[want][2]!==steps[level][2])w=0;level=want;slack=0}
+    if(want>level&&hot)hotAt=Math.max(hotAt,level)
+    if(want!==level){if(steps[want][2]!==steps[level][2])w=0;level=want;slack=heavy=0}
   }
 
   let zone=0,wings=1,alive=false
@@ -376,7 +389,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     }
     if(w!==canvas.clientWidth||h!==canvas.clientHeight){
       const fresh=w>0;w=canvas.clientWidth;h=canvas.clientHeight
-      if(fresh)failed=-1
+      if(fresh)failed=hotAt=-1
       renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(8400000/(w*h)))*steps[level][2]);renderer.setSize(w,h,false);jumped=true
     }
     // Extend the frustum through the menu margins. Both the wall and the
@@ -411,7 +424,7 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     const flying=earth.state.speed>0
     const moving=!still&&(dolly||trip<1||keys.size>0||gliding()||gait.lengthSq()>0||(free&&steer.lengthSq()>0)||view.kind==='tour'||turning||doors||wings!==model.wings||veil>0||(view.kind==='walk'&&Math.abs(floor-feet.y)>.001)||Math.abs(goal-hush)>.004||Math.abs(lit-lampsNow)>.004),live=moving||!still&&flying
     busyNow=moving
-    if(model.shown.fine!==level<2){model.shown.fine=level<2;model.refresh()}const lines_=canvas.height*Math.sqrt(steps[level][1]);model.uniforms.pixelSize.value=2*Math.tan(camera.fov*Math.PI/360)/canvas.height;zone=zoneAt(camera.position);model.uniforms.expose.value=zone===7?.66+1.05*dark:1
+    if(model.shown.fine!==level<2){model.shown.fine=level<2;model.refresh()}const lines_=canvas.height*Math.sqrt(finer());model.uniforms.pixelSize.value=2*Math.tan(camera.fov*Math.PI/360)/canvas.height;zone=zoneAt(camera.position);model.uniforms.expose.value=zone===7?.66+1.05*dark:1
     gain[7]=.2+.75*dark;model.uniforms.night.value=Math.sqrt(dark)*(zone===7||zone===1?1:.6)
     // ---- the picture
     if(timer&&asked&&gl.getQueryParameter(query!,gl.QUERY_RESULT_AVAILABLE)){if(!gl.getParameter(timer.GPU_DISJOINT_EXT)){const ms=gl.getQueryParameter(query!,gl.QUERY_RESULT)/1e6;load=load?load*.95+ms*.05:ms;if(askedWhole){heavy=heavy?heavy*.9+ms*.1:ms;tried(ms)}}asked=false}
@@ -421,10 +434,10 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     // to rest every point is there again. Walking does not count: the Earth is too far away to move by that. Nor do the clouds: they would show it.
     const brisk=!elapsed||trip<1?0:T.MathUtils.smoothstep(2*Math.acos(Math.min(1,Math.abs(turned.dot(camera.quaternion))))/elapsed,.2,.7)
     turned.copy(camera.quaternion);swift+=(brisk-swift)*(1-Math.exp(-dt*(brisk>swift?8:25)))
-    earth.space.sky.share=earth.space.steady.share=steps[level][0];earth.space.steady.ease=1-.45*swift
+    earth.space.sky.share=earth.space.steady.share=steps[level][0];earth.space.steady.most=steps[level][3];earth.space.steady.ease=1-.45*swift
     model.solid.visible=model.glass.visible=false;model.proxy.visible=true;if(guests)guests.root.visible=false
     // The Earth asks how large the picture is: tell it how many points there are to draw.
-    painter.scale=steps[level][1];(model.uniforms.finer.value as T.Vector2).set(painter.scale,Math.log2(painter.scale));const real=renderer.getDrawingBufferSize;if(painter.scale<1)renderer.getDrawingBufferSize=to=>real.call(renderer,to).multiplyScalar(painter.scale).ceil()
+    painter.scale=finer();(model.uniforms.finer.value as T.Vector2).set(painter.scale,Math.log2(painter.scale));const real=renderer.getDrawingBufferSize;if(painter.scale<1)renderer.getDrawingBufferSize=to=>real.call(renderer,to).multiplyScalar(painter.scale).ceil()
     hide()
     const calm=!live&&again,picture=earth.draw([model.solid,model.glass],live||calm,elapsed,calm?1/(rest+1):0,!live&&!calm)
     renderer.getDrawingBufferSize=real
