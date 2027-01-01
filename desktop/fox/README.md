@@ -14,6 +14,8 @@ Plain WebGL2, no libraries. Loads only when someone invites her.
 
 Use elsewhere: `const fox = createFox(gl, await readFox(buffer))`, then per picture `fox.mood = …; fox.update(seconds, {…}); fox.draw(view, projection, model, lamp, light, [width, height])`. She is measured in centimetres, looks to +Z, and `model` puts her into the scene.
 
+Her eyes: `darts(t)` gives the small jumps of a living gaze, `mood.squint` lowers the lids (.1 is her calm look), a slow `mood.blink` is her friendly greeting, `look.pupil` opens the pupils.
+
 Solid things are functions that give the distance in centimetres: `fox.tails.configure({ fields: [p => p[1]] })` is a floor.
 
 Test: `node tests/fox.mjs`. Body and pose adapted from London Fox by Peter Gostev, MIT, see `NOTICE.txt`.

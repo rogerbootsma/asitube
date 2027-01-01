@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import {readFile,mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
 await mkdir('qa',{recursive:true})
-await build({stdin:{contents:`export * from './desktop/fox/tails';export {createRig,calm} from './desktop/fox/rig';export {readFox,readCoat} from './desktop/fox/fox'
+await build({stdin:{contents:`export * from './desktop/fox/tails';export {createRig,calm,darts} from './desktop/fox/rig';export {readFox,readCoat} from './desktop/fox/fox'
 export {names,roomNames,answer,phrases} from './desktop/cinema/avatars/dialogue';export {react,reactions} from './desktop/cinema/avatars/subtitles';export {cadillacFox,cabinLight} from './desktop/fox/cadillac'`,resolveDir:process.cwd()},bundle:true,format:'esm',outfile:'qa/check-fox.mjs',logLevel:'error'})
-const {createTails,roots,NODES,TAILS,createRig,calm,readFox,readCoat,names,roomNames,answer,react,reactions,cadillacFox,cabinLight}=await import('../qa/check-fox.mjs')
+const {createTails,roots,NODES,TAILS,createRig,calm,darts,readFox,readCoat,names,roomNames,answer,react,reactions,cadillacFox,cabinLight}=await import('../qa/check-fox.mjs')
 const file=async n=>{const b=await readFile('dist/fox/'+n);return b.buffer.slice(b.byteOffset,b.byteOffset+b.length)}
 // Files
 const data=await readFox(await file('fox.bin')),extra=await readCoat(await file('fox-coat.bin'),data.head.coat)
@@ -49,6 +49,11 @@ for(const seat of [1,2,3,4])for(let i=0;i<240;i++){
   car.draw(gl,I,I,{dim:.5,screenL:[.4,.3,.2],screenR:[.2,.3,.4],solar:[0,1,0],solarColor:[1,.8,.6],cabin:[0,0,1]})
   for(let n=0;n<TAILS;n++)assert(car.fox.tails.node(n,NODES-1).every(Number.isFinite))
 }
+// Her eyes: small jumps with rest in between, and a slow blink for whoever she turns to
+let moving=0,last=darts(0);for(let t=0;t<120;t+=.01){const d=darts(t);assert(Math.abs(d[0])<=.05&&Math.abs(d[1])<=.025);if(Math.hypot(d[0]-last[0],d[1]-last[1])>1e-6)moving++;last=d}
+assert(moving>200&&moving<12000*.12,'eyes should rest between jumps '+moving)
+let lids=[];for(let i=0;i<90;i++){car.update(frame({t:time+=1/30,glance:9}),1);lids.push(car.fox.mood.blink)}
+assert(lids.filter(v=>v>.85).length>=3,'a friendly blink with every glance');assert(lids.slice(70).some(v=>v<.05),'and open eyes after it')
 // With a film on, no tail tip hangs in front of the screen
 for(let i=0;i<400;i++)car.update(frame({t:time+=1/30,watching:true}),1)
 let blocked=0

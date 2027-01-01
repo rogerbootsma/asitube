@@ -28,11 +28,11 @@ vec3 furLight(vec3 p,vec3 N,vec3 T,vec3 albedo,float open,float deep){
   vec3 V=normalize(-p),H=normalize(V+keyDir);
   float nl=dot(N,keyDir),through=exp(-.22*max(0.,deep-.5)),wrap=pow(smoothstep(-.52,1.,nl),1.35);
   // White fur passes light from hair to hair: shadows stay soft and cool.
-  float lit=wrap*mix(.28,1.,through);
+  float lit=wrap*mix(.40,1.,through);
   vec3 c=albedo*keyColor*lit*.60*mix(vec3(.40,.385,.48),vec3(1.),open)*mix(vec3(.94,.92,1.10),vec3(1.),lit);
   vec3 dome=mix(groundColor,skyColor,.5+.5*dot(N,upDir));
   // Deep in the coat the light turns to lavender.
-  c+=albedo*dome*mix(vec3(.215,.20,.285),vec3(1.),open*open);
+  c+=albedo*dome*mix(vec3(.285,.27,.365),vec3(1.),open*open);
   // What bounces inside the coat comes out warmer.
   c+=albedo*albedo*vec3(1.0,.975,.985)*(keyColor*.085*(.4+.6*through)+.10*dome)*open;
   float th=dot(normalize(T-N*.09),H),t2=dot(normalize(T+N*.16),H);
@@ -123,7 +123,7 @@ void main(){
   vec3 n=unpack(normal),d=normalize(dir)*len,b=bow*len,r=root*grid;
   // Tufts: neighbours lean the same way and share light and shade.
   vec3 tuft=vec3(noise(r*.62),noise(r*.62+31.),noise(r*.62+67.))-.5;
-  float furry=smoothstep(1.7,4.2,len),lock=noise(r*1.15+11.);
+  float furry=whisker?0.:smoothstep(1.7,4.2,len),lock=noise(r*1.15+11.);
   tuft-=n*dot(tuft,n);
   d+=tuft*len*.34*furry;b+=tuft*len*.16*furry;
   vec3 across=normalize(cross(d,n)+1e-5);
@@ -140,7 +140,7 @@ void main(){
   vec3 D=q*d,B=q*b,G=q*n;
   // Long hair hangs, whatever pose she is in, but never into her skin.
   float hang=whisker?0.:smoothstep(1.4,5.4,len)*.82;
-  D.y-=len*hang;D-=G*min(0.,dot(D,G)-.10*len*(1.-info.y));D*=len/max(length(D),.01);
+  D.y-=len*hang;if(!whisker)D-=G*min(0.,dot(D,G)-.10*len*(1.-info.y));D*=len/max(length(D),.01);
   // Loose tips follow moving air a little.
   float loose=min(1.,len*.28);
   vec3 air=wind*(.55+.45*sin(time*2.3+r.x*.34+r.z*.22+seed*1.7))*loose*len*.16;
@@ -149,11 +149,13 @@ void main(){
   vec3 eye=(mv*vec4(at,1.)).xyz,T=normalize(mat3(mv)*to),Nn=normalize(mat3(mv)*G);
   float streak=noise(r*vec3(2.1,2.1,1.3)+5.)*.6+noise(r*vec3(5.3,5.3,2.6)+9.)*.4;
   vec3 N=normalize(Nn+T*mix(.5,.34,furry));
-  float open=info.x*mix(mix(.84,.34,furry),1.,smoothstep(0.,.9,t+.22*(1.-loose)))*mix(1.,.62+.55*lock,furry*.8);
+  float open=info.x*mix(mix(.84,.50,furry),1.,smoothstep(0.,.9,t+.22*(1.-loose)))*mix(1.,.70+.45*lock,furry*.8);
   vec3 white=mix(vec3(.69,.67,.785),vec3(.91,.92,.955),mix(.72,.25,furry)+mix(.28,.75,furry)*t)*mix(.86,1.04,tone)*mix(.80+.10*seed+.20*streak,.92+.12*seed,furry);
   vec3 albedo=mix(white,vec3(.045,.04,.05),info.y);
   if(whisker){albedo=vec3(.74,.74,.79);open=1.;}
   vec3 c=furLight(eye,N,T,albedo,open,buried((model*vec4(mix(p+G*(.55+.35*min(len,2.)),at,.25+.5*furry),1.)).xyz)*(1.-.25*t));
+  // Whiskers are clear and catch light all round, so they never turn dark on a white face.
+  if(whisker)c=mix(c,(keyColor*.34+skyColor*.50+groundColor*.20+(screenL+screenR)*.25)*vec3(.92,.93,1.),.72);
   float taper=whisker?.62-.52*t:1.-.9*t*t;
   strand(eye,(mv*vec4(p,1.)).z,T,thick*.06*thicken*(whisker?1.:mix(.9,1.5,loose)),taper,side,whisker?0.:fract(seed*7.31+.13*float(child)),c);
 }`)
@@ -198,21 +200,23 @@ void main(){
 layout(location=0) in vec3 root;layout(location=1) in vec2 normal;layout(location=2) in vec2 info;layout(location=3) in vec3 color;layout(location=4) in vec4 joints;layout(location=5) in vec4 weights;layout(location=6) in float bare;
 uniform float grid;
 out float shortCoat,hidden;
-out vec3 eye,N,tint,rest,gaze;out float ao;flat out int part;
+out vec3 eye,N,tint,rest,gaze,toLamp,toRight;out float ao;flat out int part;
 void main(){
   mat4x3 m=pose(joints,weights);rest=root*grid;vec3 n=unpack(normal);
   vec3 p=m*vec4(rest,1.);mat4 mv=view*model;
   eye=(mv*vec4(p,1.)).xyz;N=mat3(mv)*(mat3(m)*n);tint=color*color;ao=info.y;shortCoat=bare;part=int(info.x*255.+.5);
   gaze=transpose(mat3(m))*(transpose(mat3(mv))*(-eye));
+  mat3 back=transpose(mat3(m))*transpose(mat3(mv));
+  toLamp=back*normalize(vec3(keyDir.xy*vec2(1.,.6)+vec2(0.,.45),.001));toRight=back*rightDir;
   hidden=buried((model*vec4(p+mat3(m)*n*.6,1.)).xyz);
   gl_Position=projection*vec4(eye,1.);
 }`)
   const coreVertex = head('CORE', common + curve + `
 layout(location=0) in vec2 at;
 out float shortCoat,hidden;
-out vec3 eye,N,tint,rest,gaze;out float ao;flat out int part;
+out vec3 eye,N,tint,rest,gaze,toLamp,toRight;out float ao;flat out int part;
 void main(){
-  Place o=along(tail,at.x);vec3 up=cross(o.t,o.side),n=o.side*cos(at.y)+up*sin(at.y);
+  toLamp=toRight=vec3(0.);Place o=along(tail,at.x);vec3 up=cross(o.t,o.side),n=o.side*cos(at.y)+up*sin(at.y);
   float end=1.-smoothstep(.72,.97,at.x);
   vec3 p=o.p+n*o.r*.47*end;float shut;p=meet(p,o,.47,shut);
   mat4 mv=view*model;eye=(mv*vec4(p,1.)).xyz;N=mat3(mv)*n;
@@ -221,7 +225,7 @@ void main(){
   gl_Position=projection*vec4(eye,1.);
 }`)
   const surface = head('SURFACE', common + `
-in vec3 eye,N,tint,rest,gaze;in float ao,shortCoat,hidden;flat in int part;
+in vec3 eye,N,tint,rest,gaze,toLamp,toRight;in float ao,shortCoat,hidden;flat in int part;
 uniform vec3 globeL,globeR,irisColor;uniform float pupil;
 out vec4 pixel;
 vec3 world(vec3 r){
@@ -231,54 +235,77 @@ vec3 world(vec3 r){
   c+=mix(screenL,screenR,.5+.5*s)*1.5*smoothstep(.72,.95,dot(r,screenDir));
   return c+backColor*.8*pow(max(0.,dot(r,backDir)),18.);
 }
-vec3 iris(vec3 n,vec3 V,out vec3 bump){
-  float side=rest.x>0.?1.:-1.;vec3 c=rest.x>0.?globeL:globeR;
-  vec3 q=(rest-c)/1.379,axis=normalize(vec3(side*.531,.403,.745)),h=normalize(cross(vec3(0.,1.,0.),axis)),v=cross(axis,h);
-  float cs=dot(q,axis);
-  // Look through the clear dome onto a slightly hollow iris behind it.
-  vec3 ray=refract(-normalize(gaze),normalize(q),1./1.34);
-  float go=max(0.,(cs-.84))/max(.12,-dot(ray,axis));
+// Her eye: a clear dome, and behind it an iris of fine threads that gathers light at the bottom.
+uniform vec4 gazing;
+const float BALL=1.66;const vec3 GAZE=vec3(0.4759,0.1908,0.8586),LH=vec3(0.8090,0.0000,-0.5878),LU=vec3(-0.1322,0.9744,-0.1820);
+vec3 iris(vec3 n,vec3 V,out float lid,out float clear){
+  float side=rest.x>0.?1.:-1.;vec3 c=rest.x>0.?globeL:globeR,m=vec3(side,1.,1.);
+  vec3 q=(rest-c)*m/BALL,g=normalize(gaze*m),h=normalize(cross(vec3(0.,1.,0.),GAZE)),v=cross(GAZE,h);
+  float cs=dot(q,GAZE);
+  vec3 ray=refract(-g,normalize(q),1./1.34);
+  float go=max(0.,cs-.815)/max(.15,-dot(ray,GAZE));
   vec3 hit=q+ray*min(go,.5);
-  vec2 uv=vec2(dot(hit,h),dot(hit,v))/.50;float r=length(uv),a=atan(uv.y,uv.x);
-  vec2 slit=vec2(mix(.17,.36,pupil),mix(.52,.48,pupil));
-  float d=pow(pow(abs(uv.x)/slit.x,1.7)+pow(abs(uv.y)/slit.y,1.7),1./1.7);
-  float fib=noise(vec3(a*19.,r*2.2,3.))*.6+noise(vec3(a*47.,r*3.4,9.))*.4,coarse=noise(vec3(a*6.,r*3.,1.));
-  vec3 deep=irisColor*irisColor*vec3(.35,.45,.62),pale=mix(irisColor,vec3(.92,.98,1.),.55);
-  vec3 col=mix(irisColor*.95,deep,smoothstep(.55,.98,r));
-  col=mix(col,pale,(1.-smoothstep(1.,1.75,d))*.85);
-  col*=.52+.92*fib*fib+.28*coarse;
-  col+=pale*.34*smoothstep(.62,.86,fib)*(1.-smoothstep(.5,.95,r));
-  col*=smoothstep(.96,1.10,d);
-  float rim=smoothstep(.86,1.02,r);
-  col=mix(col,vec3(.012,.012,.016),rim);
-  // Light collects on the side away from the lamp.
-  col*=.62+.55*smoothstep(-.8,.9,dot(normalize(vec3(uv,.4)),vec3(.3,-.55,.3)));
-  bump=normalize(n+.0*V);
+  vec2 uv=vec2(dot(hit,h),dot(hit,v))/.57;float r=length(uv),a=atan(uv.y,uv.x);
+  clear=1.-smoothstep(.94,1.04,r);
+  float w1=noise(vec3(a*3.+20.,r*3.,4.)),aa=a+.10*(w1-.5);
+  float fine=noise(vec3(aa*52.+300.,r*2.6,9.)),mid=noise(vec3(aa*23.+150.,r*3.2,3.)),wide=noise(vec3(aa*8.+60.,r*2.,1.));
+  float fibre=.50*fine+.34*mid+.16*wide;
+  float hole=mix(.20,.44,pupil),d=length(uv*vec2(1.06,.94))/hole;
+  vec3 deep=irisColor*irisColor*vec3(.10,.30,.50),pale=mix(irisColor,vec3(.62,1.,1.),.50);
+  vec3 col=mix(irisColor*vec3(.50,.90,1.),deep,smoothstep(.46,.93,r));
+  // A brighter, frayed ring around the pupil.
+  float ring=exp(-pow((r-hole-.13-.10*mid)/.15,2.));
+  col=mix(col,pale,ring*.62);
+  col*=.50+1.02*fibre*fibre+.28*fibre;
+  col+=pale*.34*pow(fine,5.)*(1.-smoothstep(.45,.92,r));
+  // Light enters from above and lands on the lower half.
+  float pool=smoothstep(.55,-.85,uv.y+.25*uv.x*side);
+  col*=mix(.42,1.75,pool);
+  col+=pale*.20*pool*smoothstep(.95,.45,abs(r-.62)*2.4);
+  col*=smoothstep(.93,1.10,d);
+  col=mix(col,vec3(.006,.012,.030),smoothstep(.80,.97,r));
+  vec3 white=mix(vec3(.055,.045,.060),vec3(.20,.17,.20),smoothstep(1.05,1.9,r));
+  col=mix(white,col,clear);
+  // The upper lid throws its shadow on the ball and travels with every blink.
+  vec2 s=vec2(dot(q,LH)+side*gazing.x,dot(q,LU)-gazing.y)*BALL-vec2(.02,.03);s=vec2(s.x*0.9455+s.y*0.3256,s.y*0.9455-s.x*0.3256);
+  float x=clamp(s.x/1.40,-1.,1.),e=1.-x*x,hi=.63*pow(e,.84)*(1.-.18*x),lo=-.59*pow(e,.95)*(1.+.30*x);
+  hi-=gazing.z*.68*BALL*(hi-lo)/1.40;
+  lid=mix(.20,1.,smoothstep(-.02,.52,hi-s.y))*mix(.55,1.,smoothstep(-.02,.14,s.y-lo));
   return col;
 }
 void main(){
   vec3 n=normalize(N)*(gl_FrontFacing||part==3?1.:-1.),V=normalize(-eye),H=normalize(V+keyDir);
   float nl=dot(n,keyDir);
   if(part==3){
-    vec3 b;vec3 col=iris(n,V,b);
-    vec3 R=reflect(-V,n);float f=.03+.97*pow(1.-max(0.,dot(n,V)),5.);
-    float lid=mix(.42,1.,smoothstep(.75,-.35,dot(n,upDir)));
-    vec3 c=col*(keyColor*(.34+.5*smoothstep(-.3,.9,nl))+skyColor*.75+groundColor*.3+(screenL+screenR)*.4)*lid+col*.05;
-    c+=world(R)*(f*.9+.03)*mix(.45,1.,lid);
-    float s=max(0.,dot(n,H));c+=keyColor*(3.2*pow(s,900.)+.22*pow(s,90.));
-    c+=(skyColor+.3*keyColor)*.9*pow(max(0.,dot(R,normalize(upDir*.9-rightDir*.55+vec3(0.,0.,.5)))),160.);
+    float lid,clear;vec3 col=iris(n,V,lid,clear);
+    vec3 R=reflect(-V,n);float f=.025+.97*pow(1.-max(0.,dot(n,V)),5.);
+    // In the dark her eyes keep a little light of their own.
+    vec3 c=col*(keyColor*(.42+.42*smoothstep(-.3,.9,nl))+skyColor*.75+groundColor*.35+(screenL+screenR)*.4)*lid+col*.20*(.35+.65*lid)*clear;
+    c+=world(R)*(f*.8+.018)*lid;
+    // Two glints, always on the lamp's side and always within the iris, so that neither eye looks empty.
+    vec3 k=normalize(toLamp),W=normalize(gaze),B=normalize(rest-(rest.x>0.?globeL:globeR)),X=normalize(toRight),Y=normalize(k-X*dot(k,X)-W*.001);float turn=clamp(dot(k,X)*1.6,-1.,1.);vec3 M=normalize(W*.14+GAZE*vec3(rest.x>0.?1.:-1.,1.,1.)*.86),L1=normalize(M+.25*Y+.20*turn*X),L2=normalize(M-.23*Y-.20*turn*X);
+    float g1=dot(B,L1),g2=dot(B,L2);
+    c+=(keyColor*1.5+.25)*smoothstep(.9950,.9966,g1)*mix(.6,1.,lid)+keyColor*.16*smoothstep(.965,.998,g1)*lid;
+    c+=(skyColor*.9+.10)*smoothstep(.9972,.9990,g2)*.50;
     pixel=vec4(display(c),1.);return;
   }
-  if(part<=1){
+  vec3 under=tint;float inked=0.;
+  if(part==12){
+    // The line around the eye, drawn from its distance so that it stays fine at any size.
+    float ink=(tint.r-.5)/2.2,soft=max(fwidth(ink),.006);inked=1.-smoothstep(-soft,soft*1.2,ink);under=mix(vec3(tint.g),vec3(.030,.022,.034),inked);
+  }
+  if(part<=1||part==12){
     // Undercoat: what shows between the hairs is fur too, only deeper.
     float g=noise(rest*3.1)*.5+noise(rest*8.3)*.5;
     float s=shortCoat;
-    vec3 c=furLight(eye,n,normalize(cross(n,upDir+.01)),mix(tint,vec3(.87,.86,.91),s*.75*(1.-smoothstep(.06,.18,tint.r-tint.b)))*mix(.66+.3*g,.95+.12*g,s),ao*mix(.72,.93,s),hidden+mix(.9,.3,s));
+    vec3 c=furLight(eye,n,normalize(cross(n,upDir+.01)),mix(under,vec3(.87,.86,.91),s*.75*(1.-smoothstep(.06,.18,under.r-under.b))*smoothstep(.10,.50,under.g))*mix(.66+.3*g,.95+.12*g,s),ao*mix(.72,.93,s),hidden+mix(.9,.3,s));
     pixel=vec4(display(c),1.);return;
   }
+  // With the mouth closed its inside is as white as the fur around it.
+  float shutMouth=(1.-smoothstep(.02,.22,gazing.w))*(part==4?1.-smoothstep(37.2,38.6,rest.z):part==5||part==6||part==8||part==10&&rest.z>33.?1.:0.);
   float gloss=part==2?38.:part==4?70.:part==5?90.:part==6?55.:part==10?60.:20.;
   float wet=part==2?(rest.z>40.?.24:.08):part==4?.42:part==5?.5:part==6?.45:part==10?.25:.12;
-  vec3 base=tint;
+  vec3 base=mix(tint,vec3(.47,.45,.54),shutMouth);wet*=1.-shutMouth;
   if(part==2){float g=noise(rest*9.)*.6+noise(rest*21.)*.4;n=normalize(n+.13*(vec3(noise(rest*14.),noise(rest*14.+7.),noise(rest*14.+13.))-.5));base*=.7+.5*g;}
   vec3 R=reflect(-V,n);float f=.04+.5*pow(1.-max(0.,dot(n,V)),4.);
   float in_=part==5||part==6||part==8?.55:1.;

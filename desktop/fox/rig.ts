@@ -55,6 +55,14 @@ export type Mood = {
   paws?: number                                   // pitch of the front paws in degrees
   toes?: V3                                       // where the hind paws point
 }
+/** Living eyes never rest on one point: small quick jumps, a moment of stillness, the next jump. */
+export function darts(t: number, size = .05): [number, number] {
+  const n = Math.floor(t / .85), f = t / .85 - n, h = (k: number) => { const s = Math.sin(k * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s) }
+  // About every third jump stays out, so that there is no beat to it.
+  const at = (k: number): [number, number] => { while (h(k + 500) < .36) k--; return [(h(k) - .5) * 2 * size, (h(k + 900) - .5) * size] }
+  const a = at(n - 1), b = at(n), x = Math.min(1, f / .07), s = x * x * (3 - 2 * x)
+  return [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s]
+}
 export const calm = (posture: Posture = 'sit'): Mood => ({ posture, yaw: 0, pitch: 0, roll: 0, eyes: [0, 0], blink: 0, squint: 0, ears: [0, 0], jaw: 0, breath: 0, lean: 0, sway: 0, steer: 0 })
 
 // Yaw, pitch, roll in degrees. What is not named stays at rest.
@@ -154,10 +162,13 @@ export function createRig(bones: Bones) {
       const sign = k ? -1 : 1, e = m.ears[k]
       turnBy('Ear' + s, sign * (.34 * Math.max(0, -e) - .1 * Math.max(0, e)), -.5 * Math.max(0, -e) + .07 * Math.max(0, e), sign * (-.62 * Math.max(0, -e) + .05 * Math.max(0, e)))
       turnBy('EarTip' + s, 0, -.16 * Math.max(0, -e), sign * -.2 * Math.max(0, -e))
-      turnBy('Globe' + s, m.eyes[0], m.eyes[1])
       const shut = Math.min(1, m.blink + m.squint * .42)
-      turnBy('LidU' + s, 0, .74 * shut + .1 * m.eyes[1])
-      turnBy('LidL' + s, 0, -.24 * shut + .06 * m.eyes[1])
+      turnBy('Globe' + s, m.eyes[0], m.eyes[1])
+      // A closing lid presses the ball back a little.
+      const ball = id['Globe' + s]; shift[ball] = add(offset[ball], [.573 * sign, .225, .788], -.15 * shut)
+      // Lids slide over the ball, along an axis through both corners of the eye.
+      const fold = (name: string, angle: number) => { const h = Math.sin(angle / 2); spin[id[name + s]] = mul(spin[id[name + s]], [0.7219 * h, 0.3173 * h * sign, -0.6150 * h * sign, Math.cos(angle / 2)]) }
+      fold('LidU', .68 * shut + .12 * m.eyes[1]); fold('LidL', -.22 * shut + .08 * m.eyes[1])
     }
     turnBy('Jaw', 0, .48 * m.jaw - .035 * (1 - m.jaw))
     forward()

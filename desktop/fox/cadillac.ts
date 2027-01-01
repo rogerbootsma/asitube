@@ -1,5 +1,5 @@
 // The fox as chauffeur or passenger in the Cadillac. Car space: metres, +X right, -Z ahead.
-import { createFox, readFox, readCoat, calm, type Fox, type FoxData, type Light, type V3 } from './fox'
+import { createFox, readFox, readCoat, calm, darts, type Fox, type FoxData, type Light, type V3 } from './fox'
 import { createMirror, glass } from './mirror'
 import { createContact } from './contact'
 import { animalLife } from '../cinema/avatars/life'
@@ -139,10 +139,13 @@ export async function cadillacFox(load: Loader, random: () => number = Math.rand
       m.pitch = -l.pitch * .8 + .20 * l.nod + .05 * l.glance + (.12 + Math.atan2(state.face[1] + .04 - state.eye[1], Math.hypot(shift[0], shift[1]))) * look + (driving ? .02 : .04) - .03 * film
       m.roll = -l.roll * .8 - .10 * look * inner + .06 * l.greeting
       m.eyes = [Math.max(-.5, Math.min(.5, -(l.scan + l.yaw) * .35 + (back - towards) * look * .6)), -l.pitch * .3]
-      m.blink = l.blink; m.squint = .25 * l.greeting + .12 * l.sink
+      if (!f.reduced) { const d = darts(t); m.eyes = [m.eyes[0] + d[0], m.eyes[1] + d[1]] }
+      // Calm, slightly lowered lids, and a slow friendly blink for whoever she turns to.
+      const kind = look * ease(.95, 1.25, age) * (1 - ease(1.35, 1.75, age))
+      m.blink = Math.max(l.blink, .92 * kind); m.squint = .10 + .25 * l.greeting + .12 * l.sink
       const perk = (v: number) => .15 + v * 1.6 - (v > .36 ? 2.2 * (v - .36) : 0)
       m.ears = [perk(l.left), perk(l.right)]
-      m.jaw = driving ? f.mouth ?? 0 : 0
+      m.jaw = driving ? .62 * (f.mouth ?? 0) : 0
       m.breath = l.breath; m.sway = -.22 * l.sway; m.lean = -.10 * l.sink - .12 * l.cinema
       if (driving) {
         const turn = -.31 * (f.bend + l.wheel / .31)

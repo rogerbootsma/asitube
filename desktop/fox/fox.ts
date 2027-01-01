@@ -1,9 +1,9 @@
 // White nine-tailed fox for any WebGL2 scene. No dependencies.
 // Body, rest pose and hair roots after London Fox by Peter Gostev, MIT License.
-import { createRig, calm, type Bones, type Mood, type V3 } from './rig'
+import { createRig, calm, darts, type Bones, type Mood, type V3 } from './rig'
 import { createTails, roots, plume as outline, NODES, TAILS, type TailSetup } from './tails'
 import { sources } from './shaders'
-export { calm, type Mood, type V3 }
+export { calm, darts, type Mood, type V3 }
 export type { TailSetup }
 
 export type Light = {
@@ -13,7 +13,7 @@ export type Light = {
   rightDir?: V3; upDir?: V3
 }
 export type Look = { glowColor: V3; glow: number; iris: V3; pupil: number }
-export const look: Look = { glowColor: [.34, .78, 1.25], glow: 1, iris: [.24, .74, 1], pupil: .6 }
+export const look: Look = { glowColor: [.34, .78, 1.25], glow: 1, iris: [.24, .74, 1], pupil: .45 }
 
 async function inflate(buffer: ArrayBuffer) {
   return new Uint8Array(await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
@@ -208,6 +208,7 @@ export function createFox(gl: WebGL2RenderingContext, data: FoxData, options: { 
         f1('unitSize', unitSize); f1('time', time); f1('glow', fox.look.glow); f1('pupil', fox.look.pupil); f1('grid', data.head.scale); f1('tailLength', tailLength); f1('fullness', tails.setup.full); v3('wind', wind)
         i1('depthMap', 3); i1('bones', 1); i1('tails', 2)
         if (u.screen) gl.uniform2f(u.screen, screen[0], screen[1])
+        if (u.gazing) gl.uniform4f(u.gazing, fox.mood.eyes[0], fox.mood.eyes[1], Math.min(1, fox.mood.blink + fox.mood.squint * .42), fox.mood.jaw)
         const g = data.bones.rest, L = rig.id.GlobeL * 4, R = rig.id.GlobeR * 4
         v3('globeL', [g[L], g[L + 1], g[L + 2]]); v3('globeR', [g[R], g[R + 1], g[R + 2]])
         return u
