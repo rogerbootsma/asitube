@@ -1,4 +1,5 @@
 import { cabinGuests } from './cabinGuests'
+import { foxRider } from './foxRider'
 import { places } from '../places'
 import * as T from 'three'
 import { chauffeur } from '../avatars/Chauffeur'
@@ -184,7 +185,8 @@ export async function loadEldorado(trim: T.BufferGeometry, road?: T.Mesh) {
   body.userData.seated = true
   const driver = chauffeur(body, wheel, trim),
     guest = passenger(body, trim),
-    cast = cabinGuests(body)
+    cast = cabinGuests(body),
+    fox = foxRider(body, wheel)
   root.matrixAutoUpdate = false
   const look = new T.Matrix4()
   let tracking = 0, last = 0
@@ -227,6 +229,7 @@ export async function loadEldorado(trim: T.BufferGeometry, road?: T.Mesh) {
     driver(f)
     guest(f)
     cast(f)
+    fox(f)
   }
   async function prepare(materials: NonNullable<Frame['appearance']>['materials'], signal: AbortSignal) {
     const panels = upholstery.map(({geometry,zone}) => {

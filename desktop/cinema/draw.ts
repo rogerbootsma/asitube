@@ -420,7 +420,11 @@ export function createDraw(gl: WebGL2RenderingContext) {
     let active: WebGLProgram | undefined
     for (const obj of objects) {
       if (obj.userData.drawPassengers) {
-        obj.userData.drawPassengers(gl, obj.matrixWorld.elements, camera.projectionMatrix.elements)
+        obj.userData.drawPassengers(gl, obj.matrixWorld.elements, camera.projectionMatrix.elements, pass && {
+          solar: solar.toArray(), solarColor: pass.color.toArray(), cabin: pass.cabin.toArray(), dim: pass.dim,
+          screenL: pass.screen.toArray(), screenR: pass.screenRight.toArray(), screenDir: screen.toArray(), rightDir: right.toArray(),
+          rim: scene.userData.rim,
+        } || {})
         active = undefined
         continue
       }
