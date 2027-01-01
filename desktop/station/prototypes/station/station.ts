@@ -293,6 +293,8 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   let level=0,last=0,frames=0,rest=0,resting=false,w=0,h=0,facing='',slack=0,load=0,lampsNow=-1,hush=0,jumped=true
   // held: for how many pictures the view has stood still. busyNow: something besides the Earth moved in the last one.
   let calmAt=-1,spotted=0
+  // beat_: how long the screen shows a picture, in ms. swift: how quickly the view turns, from 0 to 1.
+  let tickAt=0,beat_=16.7,swift=0;const turned=new T.Quaternion()
   let held=0,heldPose='',busyNow=true,cards=false,idle_=0
   const shone=new Float32Array(6)
   // Has the light changed enough to show since the station was last drawn?
@@ -339,12 +341,16 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
   let insetTop=0,insetBottom=0,framed:HTMLElement|null=null
   function frame(t:number){
     raf=0
+    if(tickAt){const d=t-tickAt;if(d>2&&d<40)beat_=d<beat_?beat_*.7+d*.3:beat_*.98+d*.02}tickAt=t
     // Never draw with a shader that the driver is still preparing: that blocks the
     // whole browser.
     if(!running||disposed||document.hidden||!canvas.clientWidth||!canvas.clientHeight)return
     // A fast screen, and nothing but the Earth moves: it glides by less than half a point, so working it out about 60 to 90
     // times a second is plenty. The film cards outside do get every picture the screen can show.
-    if(last&&t-last<9.2&&!busyNow&&!jumped&&held>20&&earth.state.speed>0&&player===framed&&w===canvas.clientWidth&&h===canvas.clientHeight&&!keys.size&&!gliding()&&!(free&&steer.lengthSq()>0)){
+    // While you move the whole station and Earth are drawn. Where that would keep the card busy for more than a third of the
+    // time, a fast screen gets every second picture: 60 to 90 a second.
+    const calm_=!busyNow&&held>20&&earth.state.speed>0&&!keys.size&&!gliding()&&!(free&&steer.lengthSq()>0)
+    if(last&&t-last<9.2&&!jumped&&trip>=1&&player===framed&&w===canvas.clientWidth&&h===canvas.clientHeight&&(calm_||heavy>beat_*.33)){
       if(cards){renderer.setRenderTarget(null);painter.again(renderer);cards=flights.draw(renderer,camera,zone===0);earth.after(true,still)}
       redraw();return
     }
@@ -411,7 +417,11 @@ export function createStation(canvas:HTMLCanvasElement,options:Options={}) {
     if(timer&&asked&&gl.getQueryParameter(query!,gl.QUERY_RESULT_AVAILABLE)){if(!gl.getParameter(timer.GPU_DISJOINT_EXT)){const ms=gl.getQueryParameter(query!,gl.QUERY_RESULT)/1e6;load=load?load*.95+ms*.05:ms;if(askedWhole){heavy=heavy?heavy*.9+ms*.1:ms;tried(ms)}}asked=false}
     const time=timer&&!asked;if(time)gl.beginQuery(timer.TIME_ELAPSED_EXT,query!)
     const to=view.yaw.toFixed(5)+view.tilt.toFixed(5)+view.kind;if(to!==facing||trip<1)rest=0;facing=to
-    earth.space.sky.share=earth.space.steady.share=steps[level][0]
+    // In a quick turn nobody sees the last detail of the ground, and the pictures before still hold it. Before the turn has come
+    // to rest every point is there again. Walking does not count: the Earth is too far away to move by that. Nor do the clouds: they would show it.
+    const brisk=!elapsed||trip<1?0:T.MathUtils.smoothstep(2*Math.acos(Math.min(1,Math.abs(turned.dot(camera.quaternion))))/elapsed,.2,.7)
+    turned.copy(camera.quaternion);swift+=(brisk-swift)*(1-Math.exp(-dt*(brisk>swift?8:25)))
+    earth.space.sky.share=earth.space.steady.share=steps[level][0];earth.space.steady.ease=1-.45*swift
     model.solid.visible=model.glass.visible=false;model.proxy.visible=true;if(guests)guests.root.visible=false
     // The Earth asks how large the picture is: tell it how many points there are to draw.
     painter.scale=steps[level][1];(model.uniforms.finer.value as T.Vector2).set(painter.scale,Math.log2(painter.scale));const real=renderer.getDrawingBufferSize;if(painter.scale<1)renderer.getDrawingBufferSize=to=>real.call(renderer,to).multiplyScalar(painter.scale).ceil()

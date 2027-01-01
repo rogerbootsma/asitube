@@ -218,7 +218,8 @@ void main(){
   else f=kind==${K.water}?f*.6:f*1.3+.03;
   if(f<=0.)discard;
   vec3 R=reflect(-V,N),c=mirror(P+N*.03*(pane?0.:1.),R,.035,zone);
-  float s=max(0.,dot(R,sunWay));c+=sunTone*sunAt(P+R*.02,sunWay)*(smoothstep(.99985,.99996,s)*14.+.05*pow(s,900.));
+  float s=max(0.,dot(R,sunWay));// The sun in the glass is a small spot. Everywhere else there is no need to ask whether something stands before it.
+  if(s>.985)c+=sunTone*sunAt(P+R*.02,sunWay)*(smoothstep(.99985,.99996,s)*14.+.05*pow(s,900.));
   if(kind==${K.glass}||kind==${K.frosted}){
     float clear=kind==${K.frosted}?0.:step(.9,tint.r),edge=pow(1.-nv,2.);
     vec3 lit=earthTone*.35+lampTone*globes*lampGain[zone]*.35+sunTone*.05;

@@ -138,6 +138,8 @@ export class Steady{
   // Most ground samples per frame, and the share of the pixels a slow card gets.
   most=4600000
   share=1
+  // The part of both that is left while the view moves.
+  ease=1
   constructor(private u:Record<string,T.IUniform>,turning:string,private cover:Cover){
     Object.assign(this.outline.defaultAttributeValues,{offset:[0,0,0]})
     u.nudge={value:new T.Vector2()};u.sparse={value:new T.Vector2(1,1)}
@@ -202,7 +204,7 @@ export class Steady{
     const k=this.count++%samples,jx=k?halton(k,2)-.5:0,jy=k?halton(k,3)-.5:0
     u.nudge.value.set(jx,jy)
     // A still or new picture gets a sample for every pixel.
-    const part=restart||share||!u.close.value?1:Math.min(1,Math.sqrt(Math.min(this.share,this.most/(size.x*size.y))))
+    const part=restart||share||!u.close.value?1:Math.min(1,Math.sqrt(Math.min(this.share,this.most/(size.x*size.y))*this.ease))
     const gw=Math.round(size.x*part),gh=Math.round(size.y*part)
     m.grid.value.set(gw,gh);u.sparse.value.set(gw/size.x,gh/size.y)
     this.now.viewport.set(0,0,gw,gh);this.now.scissor.set(0,0,gw,gh);this.now.scissorTest=true
