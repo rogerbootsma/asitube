@@ -69,14 +69,18 @@ vec3 heaven(vec3 d,float rough){
 export const light=base+`
 // What a shiny surface sees: its own room, and through the windows the Earth.
 vec3 mirror(vec3 p,vec3 d,float rough,int zone){
-  if(zone>6)return heaven(d,rough);
-  vec3 lo=boxLo[zone],hi=boxHi[zone];
-  if(any(lessThan(p,lo-.04))||any(greaterThan(p,hi+.04)))return heaven(d,rough);
-  vec3 t=max((lo-p)/d,(hi-p)/d);float far_=max(0.,min(t.x,min(t.y,t.z)));
-  vec3 e=p+d*far_-boxAt[zone];float l=min(7.,rough*rough*22.+rough*3.2);
-  vec4 c=zone==0?textureLod(room0,e,l):zone==1?textureLod(room1,e,l):zone==2?textureLod(room2,e,l):zone==3?textureLod(room3,e,l):zone==4?textureLod(room4,e,l):zone==5?textureLod(room5,e,l):textureLod(room6,e,l);
-  // Only where the room is open one looks out.
-  return c.a>=1.?c.rgb:c.rgb+heaven(d,rough)*(1.-c.a);
+  // First its own room. Only where that is open one looks out.
+  vec4 c=vec4(0.);
+  if(zone<7){
+    vec3 lo=boxLo[zone],hi=boxHi[zone];
+    if(!any(lessThan(p,lo-.04))&&!any(greaterThan(p,hi+.04))){
+      vec3 t=max((lo-p)/d,(hi-p)/d);float far_=max(0.,min(t.x,min(t.y,t.z)));
+      vec3 e=p+d*far_-boxAt[zone];float l=min(7.,rough*rough*22.+rough*3.2);
+      c=zone==0?textureLod(room0,e,l):zone==1?textureLod(room1,e,l):zone==2?textureLod(room2,e,l):zone==3?textureLod(room3,e,l):zone==4?textureLod(room4,e,l):zone==5?textureLod(room5,e,l):textureLod(room6,e,l);
+      if(c.a>=1.)return c.rgb;
+    }
+  }
+  return c.rgb+heaven(d,rough)*(1.-c.a);
 }
 // Is this spot inside? Sunlight bounces about in there; outside it is gone.
 bool indoors(vec3 p){

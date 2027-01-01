@@ -214,7 +214,8 @@ export class Painter{
       gl.setClearColor(0,0);gl.setRenderTarget(this.once);if(hid)scene.add(this.cover!.lid)
       if(layered){
         if(fresh){
-          layers.only('station');gl.clear();gl.render(scene,camera)
+          // Nobody asks how far away things are in this one.
+          layers.only('station');this.once.resolveDepthBuffer=false;gl.clear();gl.render(scene,camera);this.once.resolveDepthBuffer=true
           const c=this.calm??=new T.WebGLRenderTarget(4,4,{depthBuffer:false,generateMipmaps:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter});if(c.width!==w||c.height!==h)c.setSize(w,h)
           gl.initRenderTarget(c)
           const s=this.once.scissor;if(bit){this.piece.min.set(s.x,s.y);this.piece.max.set(s.x+s.z,s.y+s.w)}else{this.piece.min.set(0,0);this.piece.max.set(w,h)}

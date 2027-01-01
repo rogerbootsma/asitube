@@ -4277,13 +4277,17 @@ return c*earthTone*vec3(3.4,2.7,2.0);
 }
 `,qx=og+`
 vec3 mirror(vec3 p,vec3 d,float rough,int zone){
-if(zone>6)return heaven(d,rough);
+vec4 c=vec4(0.);
+if(zone<7){
 vec3 lo=boxLo[zone],hi=boxHi[zone];
-if(any(lessThan(p,lo-.04))||any(greaterThan(p,hi+.04)))return heaven(d,rough);
+if(!any(lessThan(p,lo-.04))&&!any(greaterThan(p,hi+.04))){
 vec3 t=max((lo-p)/d,(hi-p)/d);float far_=max(0.,min(t.x,min(t.y,t.z)));
 vec3 e=p+d*far_-boxAt[zone];float l=min(7.,rough*rough*22.+rough*3.2);
-vec4 c=zone==0?textureLod(room0,e,l):zone==1?textureLod(room1,e,l):zone==2?textureLod(room2,e,l):zone==3?textureLod(room3,e,l):zone==4?textureLod(room4,e,l):zone==5?textureLod(room5,e,l):textureLod(room6,e,l);
-return c.a>=1.?c.rgb:c.rgb+heaven(d,rough)*(1.-c.a);
+c=zone==0?textureLod(room0,e,l):zone==1?textureLod(room1,e,l):zone==2?textureLod(room2,e,l):zone==3?textureLod(room3,e,l):zone==4?textureLod(room4,e,l):zone==5?textureLod(room5,e,l):textureLod(room6,e,l);
+if(c.a>=1.)return c.rgb;
+}
+}
+return c.rgb+heaven(d,rough)*(1.-c.a);
 }
 bool indoors(vec3 p){
 float z=11.5-abs(p.z-11.5),x=abs(p.x);
