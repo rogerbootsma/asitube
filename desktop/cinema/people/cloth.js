@@ -39,7 +39,7 @@ export function createCloth(person) {
   // the legs and hips as a chain of round pieces
   const pieces = [], weight = (a, s) => person.legW(a, s)
   const balls = [], ball = (p, w, r) => { balls.push({ p, w, r, at: [0, 0, 0] }); return balls.length - 1 }
-  for (const s of ['L', 'R']) { const m = s === 'L' ? 1 : -1, ids = RINGS.map((a) => { const q = body.legs[a]; return ball([q.c[0] * m, q.c[1], q.c[2]], weight(a, s), q.r + MARGIN) }); for (let i = 0; i + 1 < ids.length; i++) pieces.push([ids[i], ids[i + 1]]); const ft = body.legs[11]; pieces.push([ids.at(-1), ball([ft.c[0] * m, 0.05, ft.c[2] + 0.02], [B['foot.' + s], B['foot.' + s], 0], ft.r + 0.022)]) ; pieces.push([balls.length - 1, ball([(ft.c[0] + 0.022) * m, 0.036, ft.c[2] + 0.17], [B['foot.' + s], B['foot.' + s], 0], 0.060)]) }
+  for (const s of ['L', 'R']) { const m = s === 'L' ? 1 : -1, ids = RINGS.map((a) => { const q = body.legs[a]; return ball([q.c[0] * m, q.c[1], q.c[2]], weight(a, s), q.r + MARGIN + (!person.over && a > 1 && a < 9 ? 0.006 : 0)) }); for (let i = 0; i + 1 < ids.length; i++) pieces.push([ids[i], ids[i + 1]]); const ft = body.legs[11]; pieces.push([ids.at(-1), ball([ft.c[0] * m, 0.05, ft.c[2] + 0.02], [B['foot.' + s], B['foot.' + s], 0], ft.r + 0.022)]) ; pieces.push([balls.length - 1, ball([(ft.c[0] + 0.022) * m, 0.036, ft.c[2] + 0.17], [B['foot.' + s], B['foot.' + s], 0], 0.060)]) }
   for (const q of body.pelvis) pieces.push([ball([q.x, q.y, q.z], [B.hips, B.hips, 0], q.r + MARGIN), ball([-q.x, q.y, q.z], [B.hips, B.hips, 0], q.r + MARGIN)])
   if (person.over) for (const q of balls) q.r += person.over // over trousers
   const NP = pieces.length, seg = new Float64Array(NP * 13)

@@ -63,7 +63,7 @@ On the desktop [Classic Cinema](https://asitube.com/cinema/) page, open **Seats 
 
 The light site and other venues skip the people files. Classic loads the module and each body as needed. A missing file leaves the room open with **Retry companions**. Run `node tests/people.mjs` after rebuilding to check outfit combinations, seating and cleanup.
 
-Tall hair can be cut off at the bottom of the film in rows D–F. Dresses can intersect legs and two people can share an armrest. **Someone else** can select the same outfit for a different body.
+Tall hair can be cut off at the bottom of the film in rows D–F. Dresses can intersect legs. An armrest belongs to one person at a time; whoever sits down next to somebody finds another way to hold the arms. **Someone else** can select the same outfit for a different body.
 
 ## Orbital Station and Cadillac passengers
 
