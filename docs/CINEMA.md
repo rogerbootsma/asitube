@@ -73,10 +73,11 @@ In /cadillac/ enable Co-Viewer under Driver and choose View. Front right, Rear l
 
 ### Release of 1 January 2027
 
-Contains the website fixes of 29 December 2026 and two speed rounds for the Orbital Station. No Cloudflare change: all three manifests are the same as in `7bdeab8`. The rollback base is `7bdeab895a`, see `git log`. To roll back, publish a new commit on main with the tree of that commit, through the same workflow.
+Contains the website fixes of 29 December 2026, two speed rounds for the Orbital Station, the improved Classic Cinema people and the white nine-tailed fox for the Cadillac. No Cloudflare change: all three manifests are the same as in `7bdeab8`. The rollback base is `7bdeab895a`, see `git log`. To roll back, publish a new commit on main with the tree of that commit, through the same workflow.
 
 - `pages.mjs` gives every film and venue page its own title, description, picture and address.
 - `check-films.mjs` reports films that YouTube refuses to embed or that were renamed.
 - The station draws its depth first, leaves out what a playing film hides, keeps the room behind its guests as a layer, and makes its shadow maps in steps. `tests/station-lifecycle.mjs` covers the rules for what is drawn and the quality control.
 - Patterns for the station are made in a worker that is started from `station.js` itself (`asinema/later.ts`). It falls back to the page's own thread.
+- `fox.js` and `dist/fox/` hold the white fox. They load only when someone invites her, and share one version number. She is offered only in the Cadillac. Her licence notice is in `desktop/fox/NOTICE.txt` and at the end of `fox.js`.
 - `tests/station.mjs fixtures`, `matrix` and `comments` are outdated. They fail in the same way on the version before this release.
