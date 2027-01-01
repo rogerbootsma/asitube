@@ -13,7 +13,7 @@ export type Light = {
   rightDir?: V3; upDir?: V3
 }
 export type Look = { glowColor: V3; glow: number; iris: V3; pupil: number }
-export const look: Look = { glowColor: [.34, .78, 1.25], glow: 1, iris: [.24, .74, 1], pupil: .3 }
+export const look: Look = { glowColor: [.34, .78, 1.25], glow: 1, iris: [.24, .74, 1], pupil: .6 }
 
 async function inflate(buffer: ArrayBuffer) {
   return new Uint8Array(await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
@@ -68,16 +68,18 @@ function growPlume(count: number, length: number) {
   for (let i = 0; i < count; i++) {
     let s = 0
     do s = rnd(); while (rnd() * 1.05 > .40 + .60 * r(s) / 9.7)
-    const a = rnd() * 6.28319, end = ease(.80, 1, s), root = r(s) * .42 * (1 - .8 * end), guard = rnd() < .13
+    const a = rnd() * 6.28319, end = ease(.74, 1, s), root = r(s) * .42 * (1 - .8 * end), guard = rnd() < .13
     let radial = (r(s) - root) * (.66 + .38 * Math.sqrt(rnd())) * (guard ? 1.16 : 1)
     const lay = .40 + .15 * (rnd() - .5) + .10 * ease(.25, .0, s)
-    let along = radial / Math.tan(lay) * (.86 + .3 * rnd()) * (1 - .25 * ease(.1, 0, s)) + end * 6.5 + 1
+    let along = radial / Math.tan(lay) * (.86 + .3 * rnd()) * (1 - .25 * ease(.1, 0, s)) + end * 7.5 + 1
     radial *= 1 - .62 * end
-    along = Math.min(along, (.985 + .17 * rnd() * rnd() - s) * length)
+    along = Math.min(along, (.985 + .20 * rnd() * rnd() - s) * length)
     let around = (rnd() - .5) * (radial * .34 + end * 2.4)
     let best = 9, lock = locks[0]
     for (let n = Math.max(0, Math.floor(s * LOCKS) - 24); n < Math.min(LOCKS, Math.floor(s * LOCKS) + 24); n++) { const q = locks[n], da = Math.atan2(Math.sin(q.a - a), Math.cos(q.a - a)) * r(s) * .72, d = (q.s - s) ** 2 * length * length * .36 + da * da; if (d < best) { best = d; lock = q } }
     if (best < 9) { const da = Math.atan2(Math.sin(lock.a - a), Math.cos(lock.a - a)) * r(s); around += da * lock.k * .8; along += (lock.s - s) * length * lock.k * .5; radial *= .93 + .14 * lock.w }
+    // Towards the tip the hair gathers in a few wisps of their own length.
+    if (end > 0) { const w = Math.floor(rnd() * 7), q = Math.sin(w * 12.9 + 1) * .5 + .5; radial += end * (q - .35) * 1.5; around += end * Math.sin(w * 4.7) * 1.5; along += end * (q - .5) * 4.5 }
     along = Math.max(.4, along)
     const l = Math.hypot(along, radial, around)
     const depth = Math.min(.999, radial / (r(s) - root + .01) * .8)
@@ -170,8 +172,8 @@ export function createFox(gl: WebGL2RenderingContext, data: FoxData, options: { 
     get strands() { return { coat: grown * 3, tails: tailCount * TAILS * 3 } },
     addCoat: grow, wind,
     tailRoots(): V3[] { return roots.map(p => rig.point('Hips', p)) },
-    update(dt: number, state: { energy?: number; lively?: number; force?: V3; hand?: { at: V3; reach: number } | null; heading?: V3 } = {}) {
-      rig.pose(fox.mood)
+    update(dt: number, state: { energy?: number; lively?: number; force?: V3; hand?: { at: V3; reach: number } | null; heading?: V3; fade?: number } = {}) {
+      rig.pose(fox.mood, state.fade, dt)
       const base = fox.tailRoots()
       tails.update(dt, base, state.heading ?? rig.dir('Hips', [0, .1, -1]), state)
       fresh = true; ready = true

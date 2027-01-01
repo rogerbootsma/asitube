@@ -28,7 +28,7 @@ const vixen=await build({entryPoints:['desktop/fox/cadillac.ts'],bundle:true,for
     contents:(await readFile(path,'utf8')).replaceAll('\r\n','\n').replace(/`(?:[^`\\]|\\.)*`/g,s=>s.replace(/^[ \t]*\/\/[^\n]*\n/gm,'').replace(/[ \t]+\/\/ [^\n`$]*$/gm,'').replace(/\n[ \t]+/g,'\n'))}))}}],
   footer:{js:'/*'+await readFile('desktop/fox/NOTICE.txt','utf8')+'*/'}})
 for(const name of Object.keys(vixen.metafile.inputs))
-  if(!/^desktop\/fox\/(cadillac|fox|rig|tails|shaders|mirror)\.ts$/.test(name)&&!['desktop/cinema/avatars/life.ts','desktop/cinema/places.ts'].includes(name))throw Error(name)
+  if(!/^desktop\/fox\/(cadillac|fox|rig|tails|shaders|mirror|contact)\.ts$/.test(name)&&!['desktop/cinema/avatars/life.ts','desktop/cinema/places.ts'].includes(name))throw Error(name)
 const foxCode=vixen.outputFiles[0].contents,foxParts=[foxCode]
 await mkdir('dist/fox',{recursive:true})
 for(const name of ['fox.bin','fox-coat.bin']){const part=await readFile('desktop/fox/model/'+name);foxParts.push(part);await writeFile('dist/fox/'+name,part)}

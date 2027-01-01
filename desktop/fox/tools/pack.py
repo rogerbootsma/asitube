@@ -15,9 +15,9 @@ def table(d,base=0.):
         for n,i in J.items():
             if n==k or (n[2:]==k and n[:2] in('FL','FR','HL','HR')) : o[i]=v
     return o[A]
-GIRTH=table(dict(Hips=.13,Loin=.10,Rib=.13,Chest=.21,Withers=.23,Throat=.22,Nape=.17,Skull=.03,Jaw=.0,LipL=.0,LipR=.0,Blade=.15,Arm=.16,Elbow=.15,Wrist=.22,Foot=.24,Toe=.2,Thigh=.14,Knee=.13,Hock=.16))
+GIRTH=table(dict(Hips=.13,Loin=.09,Rib=.11,Chest=.13,Withers=.12,Throat=.10,Nape=.09,Skull=.03,Jaw=.0,LipL=.0,LipR=.0,Blade=.15,Arm=.16,Elbow=.15,Wrist=.22,Foot=.24,Toe=.2,Thigh=.14,Knee=.13,Hock=.16))
 for n in ('HLFoot','HRFoot','HLToe','HRToe'): GIRTH[J[n]]=.2
-LEN=table(dict(Hips=2.0,Loin=2.1,Rib=2.1,Chest=3.0,Withers=4.6,Throat=6.0,Nape=5.0,Skull=1.25,Jaw=2.3,EarL=1.1,EarR=1.1,EarTipL=.9,EarTipR=.9,Blade=2.6,Arm=1.9,Elbow=1.5,Wrist=1.35,Foot=1.35,Toe=1.3,Thigh=1.9,Knee=1.7,Hock=1.4),1.)
+LEN=table(dict(Hips=2.0,Loin=2.1,Rib=2.1,Chest=3.0,Withers=4.6,Throat=6.0,Nape=5.0,Skull=1.25,Jaw=3.3,EarL=1.1,EarR=1.1,EarTipL=.9,EarTipR=.9,Blade=2.2,Arm=1.45,Elbow=1.1,Wrist=.95,Foot=.95,Toe=1.0,Thigh=1.6,Knee=1.25,Hock=1.0),1.)
 # bone ends for the girth axis
 END={i:None for i in range(len(NAMES))}
 for i in range(len(NAMES)):
@@ -33,6 +33,7 @@ def fatten(p,j,w):
         c+=w[:,k:k+1]*(a+d*t);g+=w[:,k]*GIRTH[jj]
     return c+(p-c)*(1+g[:,None])
 # --- red marks: tapered capsules in head space, mirrored
+def smooth(a,b,x): t=np.clip((x-a)/(b-a),0,1);return t*t*(3-2*t)
 def cone(p,a,b,ra,rb):
     a=np.array(a,float);b=np.array(b,float);d=b-a
     t=np.clip(((p-a)@d)/max(d@d,1e-9),0,1);return np.linalg.norm(p-a-t[:,None]*d,axis=1)-(ra+(rb-ra)*t)
@@ -49,15 +50,39 @@ def onskin(pts,n=7):
     if abs(pts[:,0]).max()<1e-6: q[:,0]=0
     return [tuple(r) for r in q]
 _rim=_v[(_pt==4)&(_v[:,2]<38)&(_v[:,1]>34)&(_v[:,0]>0)];_lid=cKDTree(_rim)
-LINES=[onskin(x) for x in ([(3.4,36.15,35.8,.19),(3.85,36.55,35.2,.17),(4.35,37.1,34.5,.02)],[(2.1,35.75,36.95,.15),(1.82,35.3,37.4,.11),(1.66,34.85,37.8,.01)])]
+_oc=_rim[_rim[:,0].argmax()];_ic=_rim[_rim[:,0].argmin()]
+_ry=_rim[:,1]-(_ic[1]+(_oc[1]-_ic[1])*(_rim[:,0]-_ic[0])/(_oc[0]-_ic[0]));_upr=_ry>0
+_lidU=cKDTree(_rim[_upr]);_lidD=cKDTree(_rim[~_upr])
+print('eye corners',_ic,_oc)
+LINES=[onskin([(_ic[0]+.12,_ic[1]+.02,_ic[2]-.05,.15),(_ic[0]-.22,_ic[1]-.38,_ic[2]+.42,.10),(_ic[0]-.30,_ic[1]-.62,_ic[2]+.62,.01)])]
 def marks(p,ear):
     """Distance to the dark line: the lid edge, a wing outside, a corner inside."""
     q=p.copy();q[:,0]=abs(q[:,0]);d=np.full(len(q),9.)
     near=(q[:,2]>33)&(q[:,1]>34)&(q[:,1]<38.5)
-    d[near]=_lid.query(q[near])[0]-.19
+    k=np.clip((q[near,0]-_ic[0])/(_oc[0]-_ic[0]),0,1)
+    d[near]=np.minimum(_lidU.query(q[near])[0]-(.13+.05*k+.06*k**3),_lidD.query(q[near])[0]-(.085+.05*k))
     for st in LINES: d[near]=np.minimum(d[near],chain(q[near],st))
     return d
 LIP=[3.25, 31.63, 35.08]
+_W=np.zeros((nv,len(NAMES)))
+for _k in range(4): np.add.at(_W,(np.arange(nv),A[np.array(V[:,11+_k]).astype(int)]),np.array(V[:,15+_k]))
+JAWS=[J['Jaw'],J['LowerLip']]
+def mouthline(z): return np.interp(z,[33.,34.6,36.,38.,40.,41.6,42.8,44.],[33.15,32.95,32.55,32.14,31.96,31.93,31.97,32.05])
+def seam(p):
+    """Draw the split under the nose together to a fine line."""
+    w=smooth(42.7,43.1,p[:,2])*smooth(33.35,33.1,p[:,1])*smooth(31.9,32.1,p[:,1]);a=abs(p[:,0]);t=np.clip((a-.20)/.55,0,1)*.75
+    q=p.copy();q[:,0]=np.where(a<.75,np.sign(p[:,0])*(a*(1-w)+np.maximum(t,.012)*w),p[:,0]);return q
+def closing(p,jaw,iny):
+    """Both lips meet on one calm line. `jaw` is the share of the lower jaw."""
+    z=p[:,2];up=np.interp(z,ZB,UP);lo=np.interp(z,ZB,LO);want=mouthline(z)
+    f=lambda x:1-smooth(0.,1.,x)
+    lift=.035*np.clip(z-33.34,0,None)
+    a=(want-up-.03)*f((p[:,1]-up)/1.9);b=(want-lift-lo+.05)*f((lo-p[:,1])/1.5)
+    on=smooth(33.6,35.2,z)
+    # A narrow, light lower jaw.
+    sl=jaw*smooth(33.8,36.8,z)*(1-.85*smooth(39.5,42.2,z));q=p.copy();q[:,0]*=1-.25*sl;q[:,1]+=.26*sl*np.clip(lo-p[:,1],0,4)
+    q[:,1]+=on*((1-jaw)*a+jaw*b);t=on*jaw*f((lo-p[:,1])/.9)*iny;q[:,0]*=1-.05*t;q[:,2]-=.16*t*smooth(41.5,43,z)
+    return seam(q)
 EB=np.array([4.1,38.76,31.6]);ET=np.array([7.93,47.03,31.3]);EH=np.linalg.norm(ET-EB);EA=(ET-EB)/EH
 def sculpt(p,ear):
     """Taller pointed ears, slimmer muzzle, slanted eyes."""
@@ -74,7 +99,6 @@ def sculpt(p,ear):
     # the corners of the mouth turn up a little
     lc=np.array(LIP);q[:,1]+=.42*np.exp(-(((q-lc)/np.array([1.5,1.1,2.0]))**2).sum(1))
     q[:,0]*=sg;return q
-def smooth(a,b,x): t=np.clip((x-a)/(b-a),0,1);return t*t*(3-2*t)
 def oct(n):
     n=n/(np.abs(n).sum(1,keepdims=True)+1e-9);x,y,z=n.T
     t=np.clip(-z,0,None);x=x+np.where(x<0,t,-t);y=y+np.where(y<0,t,-t);return np.stack([x,y],1)
@@ -89,21 +113,47 @@ brush=np.zeros(nv,bool);brush[182858:182858+55*121]=True
 brush|=(istail[Vj]*Vw).sum(1)>.6
 f=np.array(F);keep=~brush[f].any(1)&(part[f[:,0]]!=9);f=f[keep]
 earw=(isear[Vj]*Vw).sum(1);earv=earw>.35
-VS=np.where((part==3)[:,None],VP,sculpt(VP,earw));P2=fatten(VS,Vj,Vw);N0=np.array(V[:,3:6])
+VS=np.where((part==3)[:,None],VP,sculpt(VP,earw))
+JW=_W[:,JAWS].sum(1);_face=(part==0)&(VS[:,2]>33.4)&(VS[:,1]>29)&(VS[:,1]<34)
+ZB=np.arange(33.6,43.7,.35);UP=[];LO=[]
+for z in ZB:
+    b=_face&(abs(VS[:,2]-z)<.22);u=VS[b&(JW<.35),1];l=VS[b&(JW>.65),1]
+    UP.append(np.percentile(u,1) if len(u) else np.nan);LO.append(np.percentile(l,99) if len(l) else np.nan)
+UP=np.array(UP);LO=np.array(LO)
+for a in (UP,LO): b=np.isfinite(a);a[~b]=np.interp(ZB[~b],ZB[b],a[b])
+from scipy.ndimage import gaussian_filter1d as gf
+UP=gf(UP,1.);LO=gf(LO,1.);print('lips up',UP.round(2),'low',LO.round(2))
+_lips=np.isin(part,[0,1,4])&(VS[:,2]>33.4)&(VS[:,1]<34.6)&(_W[:,[J[n] for n in ('Skull','Jaw','LipL','LipR','LowerLip','BuccalL','BuccalR','NasalBridge')]].sum(1)>.5)
+VS[_lips]=closing(VS[_lips],smooth(.3,.7,JW[_lips]),1.)
+pass
+# teeth and mouth lining stay behind the lips
+_in=np.isin(part,[5,6,8]);VS[_in,0]*=.93;VS[_in,2]-=.25*smooth(41,43,VS[_in,2]);P2=fatten(VS,Vj,Vw);N0=np.array(V[:,3:6])
 rgb=np.array(V[:,6:9])/255.;ao=np.array(V[:,9])
 m=1-smooth(-.05,.07,marks(VP,earv))
 col=np.zeros((nv,3))
 lum=rgb.mean(1)
-coat=np.isin(part,[0,1]);col[coat]=[.80,.755,.735];col[part==1]=[.34,.25,.24]
-inner=(np.arange(nv)>=71544)&(np.arange(nv)<81334)&(N0[:,2]>.12);col[inner]=[.90,.58,.60]
+coat=np.isin(part,[0,1]);col[coat]=[.80,.77,.785];col[part==1]=[.09,.075,.085]
+inner=(np.arange(nv)>=71544)&(np.arange(nv)<81334)&(N0[:,2]>.12);pass
+EL=np.cross(EA,[0,0,1.]);EL/=np.linalg.norm(EL)
+def rim(p):
+    """Distance to the edge of the open ear, across its width; also which side."""
+    q=p.copy();q[:,0]=abs(q[:,0]);h=(q-EB)@EA;l=(q-EB)@EL
+    a=np.interp(h,_HB,_HA);b=np.interp(h,_HB,_HC);return np.minimum(l-a,b-l),np.where(l-a<b-l,-1.,1.)
+_i=VP[inner].copy();_i[:,0]=abs(_i[:,0]);_h=(_i-EB)@EA;_l=(_i-EB)@EL;_HB=np.arange(_h.min(),_h.max(),.3)
+_HA=np.array([_l[abs(_h-x)<.3].min() for x in _HB]);_HC=np.array([_l[abs(_h-x)<.3].max() for x in _HB])
+EDGE=np.full(nv,9.);EDGE[inner]=rim(VP[inner])[0]
+_up=smooth(39.5,46.,VP[:,1]);_deep=smooth(.35,1.5,EDGE)
+_ec=np.array([.93,.77,.77])*(1-_deep[:,None])+(np.array([.80,.50,.53])*(1-_up[:,None])+np.array([.88,.62,.63])*_up[:,None])*_deep[:,None]
+_rw=1-smooth(.10,.42,EDGE);_ec=_ec*(1-_rw[:,None])+np.array([.84,.80,.80])*_rw[:,None];col[inner]=_ec[inner]
 col[coat]=col[coat]*(1-m[coat,None])+np.array([.05,.045,.05])*m[coat,None]
-for k,tint in ((2,[.9,.95,1.05]),(4,[.55,.5,.52]),(10,[1.25,1.25,1.35])): col[part==k]=rgb[part==k]**1.6*np.array(tint)
+for k,tint in ((2,[.9,.95,1.05]),(4,[.26,.23,.26]),(10,[1.25,1.25,1.35])): col[part==k]=rgb[part==k]**1.6*np.array(tint)
 col[part==5]=rgb[part==5]**1.3*1.1;col[part==6]=rgb[part==6]**1.5*np.array([1.1,.95,1.]);col[part==8]=rgb[part==8]**1.8*.7
-TARGET={0:30000,1:300,2:7000,3:5000,4:2600,5:3600,6:1500,8:1600,10:1400}
+TARGET={0:38000,1:300,2:7000,3:5000,4:2600,5:3600,6:1500,8:1600,10:1400}
 json.dump({k:v for k,v in TARGET.items()},open('target.json','w'))
 fp=part[f[:,0]]
 order=np.argsort(fp,kind='stable');f=f[order];fp=fp[order]
 np.concatenate([P2,N0*1.0,col],1).astype('<f4').tofile('in.v');f.astype('<u4').tofile('in.f');fp.astype('<u4').tofile('in.p')
+((np.isin(part,[0]))&(VP[:,2]>33)&(VP[:,1]>34)&(VP[:,1]<38.6)&(_lid.query(np.abs(VP)*[1,1,1])[0]<.42)).astype(np.uint8).tofile('in.l')
 subprocess.run(['node','simplify.mjs'],check=True)
 f=np.fromfile('out.f','<u4').reshape(-1,3)
 used,inv=np.unique(f,return_inverse=True);f=inv.reshape(-1,3)
@@ -124,41 +174,66 @@ cheek=np.exp(-((q-[4.3,33.6,33.4])**2/np.array([1.6,2.4,2.4])**2).sum(1))*head
 crown=np.exp(-((q-[2.6,39.4,32.])**2/np.array([1.4,1.5,1.8])**2).sum(1))*head
 bib=smooth(27.5,22.5,SP[:,1]+.35*(20-SP[:,2]))*smooth(11,17,SP[:,2])*(1-head)*(1-leg)*(SP[:,1]>15)
 bib=np.maximum(bib,smooth(.1,-.7,Sn[:,1])*smooth(15,20,SP[:,2])*(1-head)*(1-ear)*(1-leg))
+bib*=1-.75*smooth(1.6,5.2,q[:,0])*smooth(27,22,SP[:,1])
 muzzle=smooth(37.4,39.6,SP[:,2])*head
 gain=gain*(1+2.0*cheek+.5*crown+.35*bib);gain=gain*(1-muzzle)+1.02*muzzle
 gain*=1+.34*(rng.random(nh)-.5)
+facey=head*(1-np.clip(ear*3,0,1))*(1-np.clip(cheek*1.5,0,1))
 earin=ear*smooth(.05,.5,Sn[:,2]);gain*=1+1.3*earin*smooth(42.5,39.5,SP[:,1])
 L2=L*gain
-mane=((np.isin(A,[J['Withers'],J['Throat'],J['Nape']]).astype(float)[Sj])*Sw).sum(1);cap=(3.2+6.6*mane+3.2*bib)*(1-head)*(1-leg)+2.4*leg+(3.0+3.2*cheek)*head*(1-muzzle)+.6*muzzle;cap=np.where(ear>.12,2.0,cap);chin=smooth(.05,-.5,Sn[:,1])*smooth(30.5,34,SP[:,2])*np.clip(head+mane,0,1);cap=np.minimum(cap,cap*(1-chin)+1.9*chin)
+mane=((np.isin(A,[J['Withers'],J['Throat'],J['Nape']]).astype(float)[Sj])*Sw).sum(1);cap=(2.6+5.4*mane+2.9*bib)*(1-head)*(1-leg)+2.4*leg+(3.0+3.2*cheek)*head*(1-muzzle)+.6*muzzle;cap=np.where(ear>.12,2.0,cap);chin=smooth(.05,-.5,Sn[:,1])*smooth(30.5,34,SP[:,2])*np.clip(head+mane,0,1);cap=np.minimum(cap,cap*(1-chin)+np.interp(SP[:,2],[33.5,35.5,39.5],[2.4,1.25,.75])*chin)
 eyed=np.linalg.norm(q-np.array([2.89,36.36,36.47]),axis=1);cap=np.where((head>.5)&(eyed<2.6),np.minimum(cap,.16+.62*smooth(1.0,2.6,eyed)),cap)
 top=head*smooth(36.5,38.5,SP[:,1])*(1-np.clip(ear*3,0,1))*(1-cheek);cap=cap*(1-top)+np.minimum(cap,1.15)*top
 L2=np.minimum(L2,cap*(.82+.3*rng.random(nh)))
+_e=smooth(.55,1.5,eyed);L2=np.where(facey>.4,np.maximum(L2,(.16+.42*_e*(1-.45*muzzle))*(.8+.4*rng.random(nh))),L2)
+L2=np.where((head>.5)&(SP[:,2]>42.6),np.minimum(L2,.26),L2)
+occ=head*(1-np.clip(ear*3,0,1))*smooth(33.2,30.4,SP[:,2])*smooth(28.5,31,SP[:,1]);L2=np.where(occ>.05,np.maximum(L2,(1.2+2.0*occ+2.6*occ*smooth(38.5,35.,SP[:,1]))*(.8+.4*rng.random(nh))*np.minimum(1,occ*4)),L2)
+rf=head*(1-np.clip(ear*3,0,1))*smooth(35.9,33.2,SP[:,2])*smooth(37.6,35.6,SP[:,1])*(1-occ);L2=np.where(rf>.05,np.maximum(L2,(.7+3.5*rf)*(.75+.5*rng.random(nh))*np.minimum(1,rf*4)),L2)
+_eb=ear*smooth(-.05,-.35,Sn[:,2]);L2=np.where(_eb>.3,np.maximum(L2,(.62+.35*rng.random(nh))*_eb),L2);wgt_eb=_eb
+L2=np.where(leg>.5,np.maximum(L2,np.where(SP[:,1]<3.2,.34,.50)*(.8+.4*rng.random(nh))),L2)
 gain=L2/np.maximum(L,1e-5)
 Dn=D/np.maximum(L,1e-5)[:,None]
-under=smooth(.15,-.55,Sn[:,1])*mane;lift=(.26*under+.08*(1-head)*(1-.6*leg)+.12*mane+.05*head+.22*cheek)*(1-muzzle)
+under=smooth(.15,-.55,Sn[:,1])*mane;lift=(.22*under+.08*(1-head)*(1-.6*leg)+.10*mane+.05*head+.22*cheek)*(1-muzzle)-.30*facey*(1-.5*muzzle)*np.clip((Dn*Sn).sum(1),0,1)
 Dd=Dn+Sn*lift[:,None];Dd/=np.linalg.norm(Dd,axis=1,keepdims=True)
 # the throat and chest flow down and back in long waves
 fl=np.clip(mane+.8*bib,0,1)*(1-head);Dd+=np.array([0,-.05,-.30])*fl[:,None];Dd-=Sn*(np.minimum(0,(Dd*Sn).sum(1)-.14))[:,None];Dd/=np.linalg.norm(Dd,axis=1,keepdims=True)
+_fd=np.stack([np.sign(SP[:,0])*.16,np.full(nh,-.60),np.full(nh,-.70)],1);_fd-=Sn*((_fd*Sn).sum(1)-.24)[:,None];_fd/=np.linalg.norm(_fd,axis=1,keepdims=True)
+Dd=Dd*(1-.85*occ)[:,None]+_fd*(.85*occ)[:,None];Dd/=np.linalg.norm(Dd,axis=1,keepdims=True)
+_rd=np.stack([np.sign(SP[:,0])*.42,np.full(nh,-.50),np.full(nh,-.76)],1);_rd-=Sn*((_rd*Sn).sum(1)-.20)[:,None];_rd/=np.linalg.norm(_rd,axis=1,keepdims=True)
+Dd=Dd*(1-.75*rf)[:,None]+_rd*(.75*rf)[:,None];Dd/=np.linalg.norm(Dd,axis=1,keepdims=True)
 # longer hair hangs a little
 D2=Dd*L2[:,None];B2=Bd*gain[:,None]*.9+Sn*(L2*.10*(1-muzzle))[:,None]
-SP2=fatten(sculpt(SP,ear),Sj,Sw)
+SS=sculpt(SP,ear)
+_hw=np.zeros((nh,len(NAMES)))
+for _k in range(4): np.add.at(_hw,(np.arange(nh),A[Sj[:,_k]]),Sw[:,_k])
+_hl=(head>.5)&(SS[:,2]>33.4)&(SS[:,1]<34.6)&(ear<.1)
+SS[_hl]=closing(SS[_hl],smooth(.3,.7,_hw[_hl][:,JAWS].sum(1)),1.)
+SP2=fatten(SS,Sj,Sw)
 mk=np.where(head>.5,1-smooth(-.06,.05,marks(SP,ear>.35)+.05*(rng.random(nh)-.5)),0.)
+_md=marks(SP,ear>.35);_s=np.where(mk>.2,np.minimum(1,.21/np.maximum(L2,1e-4)),np.where((head>.5)&(_md<.55),np.minimum(1,(.13+.55*np.clip(_md,0,1))/np.maximum(L2,1e-4)),1.));L2=L2*_s;D2=D2*_s[:,None];B2=B2*_s[:,None]
 sl=np.array(S[:,12:15]).mean(1)/255.
 shade=.90+.10*rng.random(nh)-.05*(sl<.25)*(1-head)
 shade=np.where(earin>.4,shade*.97,shade)
-wgt=np.where(head>.5,1.,np.where(leg>.5,.72,1.05))
+wgt=np.where(head>.5,1.,np.where(leg>.5,2.6*np.where(SP[:,1]<17,1.5,1.),1.15))
 # keep more of the eye and lip region
 wgt*=np.where(head>.5,.6+1.2*np.exp(-((q-[2.16,35.8,36.2])**2).sum(1)/6)+.5*muzzle,1)
+wgt*=1+.25*facey+.5*muzzle
 wgt*=np.where(ear>.5,1.7,1)*np.clip(L2/.5,.35,2.2)**.6
-wgt*=1-.72*earin*smooth(40.5,42.5,SP[:,1])*smooth(.3,.75,Sn[:,2])
+_he=np.full(nh,9.);_hi=earin>.3;_he[_hi]=rim(SP[_hi])[0];wgt*=np.where(_hi,1-smooth(.10,.38,_he)*smooth(37.2,38.4,SP[:,1]),1.)
 wgt*=1+.9*mane
+wgt*=1-.1*wgt_eb+.6*occ+1.0*rf
 wgt[~ok]=0
 # --- hair where the original has none because the head used to cover it
 ff=np.array(F);ff=ff[(part[ff[:,0]]==0)&~brush[ff].any(1)&((ff[:,0]>=189513)|(VP[ff[:,0],2]<35.5))&(earw[ff[:,0]]<.05)]
-cen=VP[ff].mean(1);sel=(cen[:,2]>12)&(cen[:,1]>24)&(cen[:,1]<36.5);ff=ff[sel];cen=cen[sel]
-ht=cKDTree(SP[ok]);okid=np.flatnonzero(ok);dn,_=ht.query(cen);bare_=dn>.22;ff=ff[bare_]
+cen=VP[ff].mean(1);sel=(cen[:,2]>12)&(cen[:,1]>24)&(cen[:,1]<41)&(cen[:,2]<35.5);ff=ff[sel];cen=cen[sel]
+ht=cKDTree(SP[ok]);okid=np.flatnonzero(ok);dn,_=ht.query(cen)
+# The shell of the head hangs over the neck: only hair of the same piece counts there.
+_hf=(ishead[Vj[ff[:,0]]]*Vw[ff[:,0]]).sum(1)>.5
+for side in (True,False):
+    t_=cKDTree(SP[ok&((head>.5)==side)]);m_=_hf==side;dn[m_]=np.maximum(dn[m_],t_.query(cen[m_])[0])
+print('head shell bare',(_hf&(dn>.17)).sum(),'neck bare',(~_hf&(dn>.17)).sum());bare_=dn>.17;ff=ff[bare_]
 area=np.linalg.norm(np.cross(VP[ff[:,1]]-VP[ff[:,0]],VP[ff[:,2]]-VP[ff[:,0]]),axis=1)/2
-nx=int(area.sum()*190);print('bare area',area.sum().round(1),'cm2, new hairs',nx)
+nx=int(area.sum()*400);print('bare area',area.sum().round(1),'cm2, new hairs',nx)
 t=rng.choice(len(ff),nx,p=area/area.sum());uv=rng.random((nx,2));fl=uv.sum(1)>1;uv[fl]=1-uv[fl]
 bc=np.stack([1-uv.sum(1),uv[:,0],uv[:,1]],1);tri=ff[t]
 xp=(VP[tri]*bc[:,:,None]).sum(1);xn=(N0[tri]*bc[:,:,None]).sum(1);xn/=np.linalg.norm(xn,axis=1,keepdims=True)
@@ -167,13 +242,26 @@ dm_=np.tile(np.array([0,-.30,-1.]),(nx,1))+np.array([1.,0,0])*(np.sign(xp[:,:1])
 xl=(5.0+3.2*rng.random(nx))*(1-.62*smooth(28.5,33.5,xp[:,2]))
 def app(a,b): return np.concatenate([a,b.astype(a.dtype)])
 SP2=app(SP2,fatten(xp,Vj[xk],Vw[xk]));Sj=app(Sj,Vj[xk]);Sw=app(Sw,Vw[xk]);D2=app(D2,dm_*xl[:,None]);B2=app(B2,xn*(xl*.1)[:,None]);L2=app(L2,xl)
-S16=np.array(S[:,16]);S16=np.maximum(S16,.90*np.clip(head,0,1)*(1-ear));WID=app(np.array(S[:,15]),np.full(nx,.021));AOS=app(S16,np.full(nx,.9));Sn=app(Sn,xn);mk=app(mk,np.zeros(nx));shade=app(shade,.9+.1*rng.random(nx));ok=app(ok,np.ones(nx,bool));wgt=app(wgt,np.full(nx,5.));nh=len(SP2)
+S16=np.array(S[:,16]);S16=np.maximum(S16,np.maximum(.90*np.clip(head,0,1)*(1-ear),.86*np.clip(mane,0,1)));WID=app(np.array(S[:,15]),np.full(nx,.027));AOS=app(S16,np.full(nx,.9));Sn=app(Sn,xn);mk=app(mk,np.zeros(nx));shade=app(shade,.9+.1*rng.random(nx));ok=app(ok,np.ones(nx,bool));wgt=app(wgt,np.full(nx,5.));nh=len(SP2)
+# --- long soft hair from the edges and the foot of the open ear
+ef=np.array(F);ef=ef[inner[ef].all(1)];ec=VP[ef].mean(1);ed,es=rim(ec);ey=ec[:,1]
+ew=np.exp(-(ed/.34)**2)*smooth(46.6,43.5,ey)*np.where(es<0,1.,.62)+.20*smooth(39.9,38.6,ey)*(ed>.1)
+ew*=np.linalg.norm(np.cross(VP[ef[:,1]]-VP[ef[:,0]],VP[ef[:,2]]-VP[ef[:,0]]),axis=1)*(ey>37.7)
+ne=5200;t=rng.choice(len(ef),ne,p=ew/ew.sum());uv=rng.random((ne,2));fl=uv.sum(1)>1;uv[fl]=1-uv[fl]
+bc=np.stack([1-uv.sum(1),uv[:,0],uv[:,1]],1);tri=ef[t];ep=(VP[tri]*bc[:,:,None]).sum(1);en=(N0[tri]*bc[:,:,None]).sum(1);en/=np.linalg.norm(en,axis=1,keepdims=True)
+ek=tri[np.arange(ne),bc.argmax(1)];sx=np.sign(ep[:,0]);ed,es=rim(ep);low=smooth(40.2,38.8,ep[:,1])
+mir=lambda v:np.stack([v[0]*sx,np.full(ne,v[1]),np.full(ne,v[2])],1)
+dv=mir(EA)*(.95+.5*low)[:,None]+mir(EL)*(-es*(1-low)*.62+low*(rng.random(ne)-.5)*.5)[:,None]+np.array([0,0,1.])*((.34+.2*rng.random(ne))*(1-.55*low))[:,None]+rng.normal(0,.10,(ne,3))
+dv-=en*np.minimum(0,(dv*en).sum(1)-.16)[:,None];dv/=np.linalg.norm(dv,axis=1,keepdims=True)
+el=(.7+1.0*rng.random(ne)+low*(.1+1.5*rng.random(ne)**2))*(1-.55*smooth(41,46,ep[:,1]));es_=sculpt(ep,np.ones(ne))
+SP2=app(SP2,fatten(es_,Vj[ek],Vw[ek]));Sj=app(Sj,Vj[ek]);Sw=app(Sw,Vw[ek]);D2=app(D2,dv*el[:,None]);B2=app(B2,en*(el*.10)[:,None]-mir(EL)*(-es*el*.10)[:,None]);L2=app(L2,el)
+WID=app(WID,np.full(ne,.017));AOS=app(AOS,np.full(ne,1.));Sn=app(Sn,np.tile([0,.3,.95],(ne,1)));mk=app(mk,np.zeros(ne));shade=app(shade,.95+.05*rng.random(ne));ok=app(ok,np.ones(ne,bool));wgt=app(wgt,np.full(ne,60.));nh=len(SP2)
 tipm=SP2+D2;longh=np.flatnonzero(ok&(L2>1.1));LK=np.zeros(nh)
 cw=rng.random(len(longh))<np.clip(.055/np.maximum(L2[longh],1)**1.15,0,.05);cen_=longh[cw];ctree=cKDTree(SP2[cen_]);print('locks',len(cen_))
-dd_,ii_=ctree.query(SP2[longh]);cid=cen_[ii_];kk=(.10+.72*smooth(1.6,4.8,L2[longh]))*(1-.0*L2[longh])*np.exp(-(dd_/(.42*L2[longh]+.12))**2)*(.75+.25*rng.random(len(longh)))
+dd_,ii_=ctree.query(SP2[longh]);cid=cen_[ii_];_lg=app(app(leg,np.zeros(nx)),np.zeros(ne));_mn=app(app(np.clip(mane+bib,0,1),np.ones(nx)),np.zeros(ne));kk=np.minimum(.94,(.10+.72*smooth(1.6,4.8,L2[longh]))*(1-.8*_lg[longh])*(1+.16*_mn[longh]))*np.exp(-(dd_/(.42*L2[longh]+.12))**2)*(.75+.25*rng.random(len(longh)))
 goal=SP2[cid]+D2[cid]*np.minimum(1.12,L2[longh]/L2[cid]*1.06)[:,None]
 D2[longh]+=(goal-tipm[longh])*kk[:,None];lockv=rng.random(nh)[cid]
-shade[longh]=np.clip(shade[longh]*(1+.16*(lockv-.5)*smooth(1.1,2.5,L2[longh])),0,1);L2=np.linalg.norm(D2,axis=1)
+shade[longh]=np.clip(shade[longh]*(1+(.16+.22*_mn[longh])*(lockv-.5)*smooth(1.1,2.5,L2[longh])),0,1);L2=np.linalg.norm(D2,axis=1)
 def pick(n,w):
     k=-np.log(rng.random(nh)+1e-12)/np.maximum(w,1e-12);k[w<=0]=np.inf;return np.argpartition(k,n)[:n]
 NG=int(sys.argv[1]) if len(sys.argv)>1 else 234000
@@ -190,7 +278,7 @@ for line in open(G+'build/39/model.raw.charts.csv'):
 chunks=[];first=52000
 def record(i):
     j,w=weights(Sj[i],Sw[i]);l=np.linalg.norm(D2[i],axis=1)
-    bl=B2[i]/np.maximum(l,1e-4)[:,None]
+    bl=B2[i]/np.maximum(l,1e-4)[:,None];bn=np.linalg.norm(bl,axis=1);bl*=np.minimum(1,.42/np.maximum(bn,1e-6))[:,None]
     return [np.round(SP2[i]*Q).astype('<i2'),i8(D2[i]/l[:,None]),u8(np.sqrt(l/12)),i8(np.clip(bl,-1,1)),u8(np.clip(WID[i]/.06,0,1)),i8(oct(Sn[i])),u8(AOS[i]),u8(mk[i]),u8(shade[i]),j,w]
 def morton(i):
     g=((SP2[i]-SP2[i].min(0))/120*1023).astype(np.int64);o=np.zeros(len(i),np.int64)
@@ -243,3 +331,19 @@ g=lambda b:gzip.compress(b,9,mtime=0)
 a=g(body+blocks[0]+blocks[1]+blocks[2]);open('out/fox.bin','wb').write(a)
 c=g(b''.join(blocks[3:]));open('out/fox-coat.bin','wb').write(c)
 print('skin',len(used),len(f),'guides',sizes,'files',len(a),len(c))
+if '--count' in sys.argv:
+    o=Sn.shape[0];a=np.arange(nh)
+    e=app(app(ear,np.zeros(nx)),np.ones(ne));chosen=np.zeros(nh,bool);chosen[ids]=True
+    eb=(e>.5)&(Sn[:,2]<-.1)&ok;print('ear back available',eb.sum(),'chosen',(eb&chosen).sum(),'len',np.median(L2[eb]))
+    h_=app(app(head,np.zeros(nx)),np.zeros(ne));print('face',(ok&(h_>.5)).sum(),(chosen&(h_>.5)).sum(),'all',ok.sum(),chosen.sum())
+    for n in ('EarL','Skull','Nape','Throat','Withers','Chest','Rib','Loin','Hips','HLThigh','HLHock','FLWrist','FLArm'):
+        s=(A[Sj[a,Sw.argmax(1)]]==J[n])&ok;print(n,s.sum(),(s&chosen).sum(),np.median(L2[s]).round(2))
+
+if '--count' in sys.argv:
+    fs=np.array(F);fs=fs[(part[fs[:,0]]==0)&~brush[fs].any(1)];cs=P2[fs].mean(1);ar=np.linalg.norm(np.cross(P2[fs[:,1]]-P2[fs[:,0]],P2[fs[:,2]]-P2[fs[:,0]]),axis=1)/2
+    d6,i6=cKDTree(SP2[ids]).query(cs,k=6);cover=(L2[ids][i6]*WID[ids][i6]*3).sum(1)/(np.pi*d6[:,-1]**2)
+    thin=cover<.55;print('area',ar.sum(),'thin',ar[thin].sum());import matplotlib;matplotlib.use('Agg');import matplotlib.pyplot as plt
+    fig,ax=plt.subplots(2,2,figsize=(22,18))
+    for a_,(u,v_,m_) in zip(ax.flat,[(2,1,cs[:,0]>0),(2,0,cs[:,1]>30),(0,1,cs[:,2]>30),(0,1,cs[:,2]<32)]):
+        k_=np.flatnonzero(m_)[::4];p_=a_.scatter(cs[k_,u],cs[k_,v_],c=np.clip(np.log2(cover[k_]),-3,3),s=3,cmap='RdYlGn');a_.set_aspect('equal');a_.grid()
+    plt.colorbar(p_);plt.tight_layout();plt.savefig('look/cover.png',dpi=50)

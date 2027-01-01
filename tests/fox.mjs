@@ -24,14 +24,20 @@ assert.match(answer('tiger','hello'),/Evening/)
 // Tails
 let seed=7
 const random=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296,t=createTails(random)
-let contact=0,over=0,count=0
+let contact=0,over=0,count=0,a=null,b=null
+const jolts=[]
 for(let f=0;f<36000;f++){
   t.update(1/60,roots,[0,.1,-1])
+  // Tips glide. A tremble shows as a large change of speed from one picture to the next.
+  const tip=Array.from({length:TAILS},(_,i)=>t.node(i,NODES-1))
+  if(f>200)tip.forEach((p,i)=>jolts.push(Math.hypot(...p.map((v,n)=>v-2*b[i][n]+a[i][n]))*3600))
+  a=b;b=tip
   if(f<120||f%20)continue
   count++;contact+=t.contacts(0).length>0;over+=t.clash()>2
   for(let i=0;i<TAILS;i++){let l=0;for(let k=1;k<NODES;k++){const a=t.node(i,k),b=t.node(i,k-1);l+=Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])}assert(Math.abs(l-t.setup.length)<t.setup.length*.02,'length '+l)}
 }
 assert(contact/count>.9,'tails should touch');assert(over/count<.05,'tails should not run through each other')
+jolts.sort((a,b)=>a-b);assert(jolts[Math.floor(jolts.length*.99)]<2500,'tails tremble')
 // In the car with a stand-in graphics context: every seat, a film, a curve, a hidden and a lost context
 const made=new Set(),gl=new Proxy({getProgramParameter:()=>true,getParameter:()=>[0,0,1600,900],getActiveUniform:()=>({name:'model'}),getAttachedShaders:()=>[],getExtension:()=>null,drawingBufferWidth:1600,drawingBufferHeight:900,
   uniformMatrix4fv(_,__,m){assert([...m].every(Number.isFinite))}},{get:(o,k)=>o[k]??(String(k).startsWith('create')?()=>{const x={};if(k!=='createShader')made.add(x);return x}:String(k).startsWith('delete')?x=>made.delete(x):/^[A-Z_0-9]+$/.test(String(k))?1:()=>{})})

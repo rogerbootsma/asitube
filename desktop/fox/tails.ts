@@ -7,9 +7,9 @@ export const TAILS = 9, NODES = 20
 const SEG = NODES - 1, STEP = 1 / 120
 const ease = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 // Outer edge of the fur along the tail, in centimetres. Shared with the shader.
-// Narrow at the root, widest past the middle, ending in a fine point.
-export const plume = (s: number) => (2.5 + 7.2 * ease(.03, .46, s)) * (1 - .93 * ease(.50, 1.01, s))
-export const plumeText = 'float plume(float s){return (2.5+7.2*smoothstep(.03,.46,s))*(1.-.93*smoothstep(.50,1.01,s));}'
+// Narrow at the root, widest before the middle, then one long taper to a fine point.
+export const plume = (s: number) => (2.5 + 7.4 * ease(.03, .45, s)) * (1 - .955 * Math.max(0, Math.min(1, (s - .38) / .63)) ** 1.65)
+export const plumeText = 'float plume(float s){return (2.5+7.4*smoothstep(.03,.45,s))*(1.-.955*pow(clamp((s-.38)/.63,0.,1.),1.65));}'
 
 export type Field = (p: V3) => number
 export type TailSetup = {
@@ -64,8 +64,8 @@ export function createTails(random: () => number = Math.random) {
 
   function fan(i: number, s: number, t: number, lively: number): V3 {
     const o = own[i]
-    const since = t - ripple, place = (o.a * rippleSide + 1) / 2
-    const pass = Math.exp(-(((since * .85 - place - s * .28) / .17) ** 2)) * lively
+    const since = t - ripple - .65, place = (o.a * rippleSide + 1) / 2
+    const pass = Math.exp(-(((since * .80 - place - s * .28) / .24) ** 2)) * lively
     const wave = lively * (.17 * Math.sin(o.w * 2 * t + o.p - 2.6 * s) + .08 * Math.sin(o.w * 3.7 * t + o.q - 4.4 * s)) * (.25 + s)
     const nod = lively * (.14 * Math.sin(o.v * 2 * t + o.q - 2.1 * s) + .05 * Math.sin(o.v * 4.6 * t + o.p - 3.5 * s)) * (.25 + s)
     let a = setup.lean + o.a * setup.spread * (1 + .16 * s) + wave + .42 * pass * rippleSide
@@ -149,15 +149,19 @@ export function createTails(random: () => number = Math.random) {
     }
   }
   function solve(force: V3, last: boolean) {
-    const damp = .945
+    const damp = .945, last3 = [0, 0, 0]
     for (let i = 0; i < TAILS; i++) for (let k = 0; k < NODES; k++) {
       const o = (i * NODES + k) * 3, s = k / SEG
+      if (!k) last3.fill(0)
       if (k < 2) { for (let c = 0; c < 3; c++) { old[o + c] = x[o + c]; x[o + c] = goal[o + c] } continue }
       const hold = .012 + .12 * (1 - s) ** 2.2
       for (let c = 0; c < 3; c++) {
         const now = x[o + c]
-        let v = (now - old[o + c]) * damp
-        v = Math.max(-2.4, Math.min(2.4, v))
+        // Neighbouring pieces drag each other along, so a tip can trail but never whirl.
+        const mine = now - old[o + c], before = last3[c]
+        last3[c] = mine
+        let v = (mine + (before - mine) * .30) * damp
+        v = Math.max(-1.7, Math.min(1.7, v))
         old[o + c] = now
         x[o + c] = now + v + force[c] * STEP * STEP * s + (goal[o + c] - now) * hold
       }
@@ -179,13 +183,14 @@ export function createTails(random: () => number = Math.random) {
         if (dist >= soft) continue
         // Close to the rump they grow from one place and may share it.
         const free = ease(.1, .34, Math.min(k, hit.u) / SEG)
-        const push = ((soft - dist) * .045 + Math.max(0, hard - dist) * .32) * free * .5
+        const push = ((soft - dist) * .09 + Math.max(0, hard - dist) * .6) * free * .5
         const q = (b * NODES + hit.k) * 3, t = hit.t
         for (let c = 0; c < 3; c++) {
-          const n = hit.n[c] * push
-          x[o + c] += n
-          if (hit.k > 1) x[q + c] -= n * (1 - t)
-          if (hit.k > 0) x[q + 3 + c] -= n * t
+          // Fur gives way without bouncing: most of the push is not turned into speed.
+          const n = hit.n[c] * push, e = n * .6
+          x[o + c] += n; old[o + c] += e
+          if (hit.k > 1) { x[q + c] -= n * (1 - t); old[q + c] -= e * (1 - t) }
+          if (hit.k > 0) { x[q + 3 + c] -= n * t; old[q + 3 + c] -= e * t }
         }
       }
       for (let k = 0; k < 2; k++) param[(a * TAILS + b) * NODES + k] = param[(a * TAILS + b) * NODES + 2]
@@ -203,7 +208,8 @@ export function createTails(random: () => number = Math.random) {
         if (k > 2) link(o - 6, o, seg * 1.91, k > 3 ? .5 : 1, true)
         link(o - 3, o, seg, k > 2 ? .5 : 1, false)
       }
-      for (let k = 2; k < NODES; k++) link((i * NODES + k - 1) * 3, (i * NODES + k) * 3, seg, 1, false)
+      // The last correction only tidies the length. It must not add speed.
+      for (let k = 2; k < NODES; k++) { const q = (i * NODES + k) * 3, a = x[q], b = x[q + 1], c = x[q + 2]; link(q - 3, q, seg, 1, false); old[q] += x[q] - a; old[q + 1] += x[q + 1] - b; old[q + 2] += x[q + 2] - c }
     }
     if (last) for (let n = 0; n < count * 3; n++) speed[n] += ((x[n] - old[n]) / STEP - speed[n]) * .35
   }
@@ -287,6 +293,18 @@ export function createTails(random: () => number = Math.random) {
       let worst = 0
       for (let a = 0; a < TAILS; a++) for (let b = 0; b < TAILS; b++) if (a !== b) for (let k = 6; k < NODES; k++) { const p = P(a, k), d = field(p[0], p[1], p[2], b, 5) + hit.r; worst = Math.max(worst, (radius[k] + hit.r) * .46 - d) }
       return worst
+    },
+    // Distance from any point to the fur of the nearest tail, a little coarser.
+    distance(p: V3) {
+      let best = 99
+      for (let b = 0; b < TAILS; b++) for (let k = 1; k < SEG - 1; k += 3) {
+        const o = (b * NODES + k) * 3, e = (b * NODES + Math.min(SEG, k + 3)) * 3, dx = x[e] - x[o], dy = x[e + 1] - x[o + 1], dz = x[e + 2] - x[o + 2]
+        let t = ((p[0] - x[o]) * dx + (p[1] - x[o + 1]) * dy + (p[2] - x[o + 2]) * dz) / (dx * dx + dy * dy + dz * dz + 1e-6)
+        t = t < 0 ? 0 : t > 1 ? 1 : t
+        const d = Math.hypot(p[0] - x[o] - dx * t, p[1] - x[o + 1] - dy * t, p[2] - x[o + 2] - dz * t) - radius[Math.min(SEG, k + Math.round(3 * t))] * .8
+        if (d < best) best = d
+      }
+      return best
     },
     // What each tail feels right now: nearest places on the others, for drawing.
     contacts(within: number) {

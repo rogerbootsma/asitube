@@ -26,17 +26,17 @@ vec3 display(vec3 c){
 }
 vec3 furLight(vec3 p,vec3 N,vec3 T,vec3 albedo,float open,float deep){
   vec3 V=normalize(-p),H=normalize(V+keyDir);
-  float nl=dot(N,keyDir),through=exp(-.30*max(0.,deep-.5)),wrap=smoothstep(-.42,.95,nl);
+  float nl=dot(N,keyDir),through=exp(-.22*max(0.,deep-.5)),wrap=pow(smoothstep(-.52,1.,nl),1.35);
   // White fur passes light from hair to hair: shadows stay soft and cool.
-  float lit=wrap*mix(.10,1.,through);
-  vec3 c=albedo*keyColor*lit*.63*mix(vec3(.38,.37,.44),vec3(1.),open);
+  float lit=wrap*mix(.28,1.,through);
+  vec3 c=albedo*keyColor*lit*.60*mix(vec3(.40,.385,.48),vec3(1.),open)*mix(vec3(.94,.92,1.10),vec3(1.),lit);
   vec3 dome=mix(groundColor,skyColor,.5+.5*dot(N,upDir));
   // Deep in the coat the light turns to lavender.
   c+=albedo*dome*mix(vec3(.215,.20,.285),vec3(1.),open*open);
   // What bounces inside the coat comes out warmer.
-  c+=albedo*albedo*vec3(1.06,.99,.92)*(keyColor*.10*(.4+.6*through)+.10*dome)*open;
+  c+=albedo*albedo*vec3(1.0,.975,.985)*(keyColor*.085*(.4+.6*through)+.10*dome)*open;
   float th=dot(normalize(T-N*.09),H),t2=dot(normalize(T+N*.16),H);
-  c+=keyColor*through*(.10*pow(max(0.,1.-th*th),52.)+.10*albedo*pow(max(0.,1.-t2*t2),9.))*smoothstep(-.25,.5,nl)*open*open;
+  c+=keyColor*through*(.085*pow(max(0.,1.-th*th),52.)+.10*albedo*pow(max(0.,1.-t2*t2),9.))*smoothstep(-.25,.5,nl)*open*open;
   float edge=pow(1.-clamp(abs(dot(N,V)),0.,1.),2.2),behind=smoothstep(.1,-.9,dot(V,keyDir));
   c+=keyColor*albedo*edge*behind*through*.75*open;
   c+=backColor*albedo*(.16+.84*edge)*smoothstep(-.3,.9,dot(N,backDir))*open;
@@ -129,15 +129,17 @@ void main(){
   vec3 across=normalize(cross(d,n)+1e-5);
   if(child>0){
     float s=child==1?1.:-1.;
-    r+=across*s*(.016+.03*len)*(.6+.8*seed);
-    d=d*(.74+.28*seed)+across*s*len*(.05+.14*hash(seed*91.))+n*len*.09*(seed-.4);
+    // Short hair stands close, so its company has to spread wider to cover.
+    float wide=.016+.03*len+.055*(1.-smoothstep(.5,1.6,len));
+    r+=across*s*wide*(.5+.9*seed)+d*(seed-.5)*.5*(1.-smoothstep(.5,1.6,len));
+    d=d*(.74+.28*seed)+across*s*len*(.05+.14*hash(seed*91.))*(1.-.62*furry)+n*len*.09*(seed-.4);
     b*=.7+.5*seed;
   }
   mat4x3 m=pose(joints,weights);
   vec3 p=m*vec4(r,1.);mat3 q=mat3(m);
   vec3 D=q*d,B=q*b,G=q*n;
   // Long hair hangs, whatever pose she is in, but never into her skin.
-  float hang=smoothstep(1.6,6.5,len)*.62;
+  float hang=whisker?0.:smoothstep(1.4,5.4,len)*.82;
   D.y-=len*hang;D-=G*min(0.,dot(D,G)-.10*len*(1.-info.y));D*=len/max(length(D),.01);
   // Loose tips follow moving air a little.
   float loose=min(1.,len*.28);
@@ -145,13 +147,14 @@ void main(){
   vec3 at=p+D*t+B*2.*t*(1.-t)+air*t*t,to=D+B*(2.-4.*t)+air*2.*t;
   mat4 mv=view*model;
   vec3 eye=(mv*vec4(at,1.)).xyz,T=normalize(mat3(mv)*to),Nn=normalize(mat3(mv)*G);
-  vec3 N=normalize(Nn+T*.34);
-  float open=info.x*mix(mix(.62,.16,furry),1.,smoothstep(0.,.9,t+.22*(1.-loose)))*mix(1.,.62+.55*lock,furry*.8);
-  vec3 white=mix(vec3(.69,.67,.785),vec3(.91,.92,.955),.25+.75*t)*mix(.84,1.05,tone)*(.92+.12*seed);
+  float streak=noise(r*vec3(2.1,2.1,1.3)+5.)*.6+noise(r*vec3(5.3,5.3,2.6)+9.)*.4;
+  vec3 N=normalize(Nn+T*mix(.5,.34,furry));
+  float open=info.x*mix(mix(.84,.34,furry),1.,smoothstep(0.,.9,t+.22*(1.-loose)))*mix(1.,.62+.55*lock,furry*.8);
+  vec3 white=mix(vec3(.69,.67,.785),vec3(.91,.92,.955),mix(.72,.25,furry)+mix(.28,.75,furry)*t)*mix(.86,1.04,tone)*mix(.80+.10*seed+.20*streak,.92+.12*seed,furry);
   vec3 albedo=mix(white,vec3(.045,.04,.05),info.y);
-  if(whisker){albedo=vec3(.42,.42,.45);open=1.;}
-  vec3 c=furLight(eye,N,T,albedo,open,buried((model*vec4(at,1.)).xyz)*(1.-.25*t));
-  float taper=whisker?1.-.85*t:1.-.9*t*t;
+  if(whisker){albedo=vec3(.74,.74,.79);open=1.;}
+  vec3 c=furLight(eye,N,T,albedo,open,buried((model*vec4(mix(p+G*(.55+.35*min(len,2.)),at,.25+.5*furry),1.)).xyz)*(1.-.25*t));
+  float taper=whisker?.62-.52*t:1.-.9*t*t;
   strand(eye,(mv*vec4(p,1.)).z,T,thick*.06*thicken*(whisker?1.:mix(.9,1.5,loose)),taper,side,whisker?0.:fract(seed*7.31+.13*float(child)),c);
 }`)
   const plumeVertex = head('PLUME', common + curve + ribbon + `
@@ -167,7 +170,7 @@ void main(){
   Place h=along(tail,s0+o.x*.93/tailLength);
   vec3 up=cross(h.t,h.side),N=h.side*cos(phi)+up*sin(phi),W=cross(h.t,N);
   // Everything closes in on the tip, so each tail ends in a point.
-  float reach=s0+o.x/tailLength,pinch=1.-.78*smoothstep(.84,1.12,reach);
+  float reach=s0+o.x/tailLength,pinch=1.-.80*smoothstep(.80,1.14,reach);
   pinch*=fullness;float out_=(seat.z+o.y)*pinch;o.z*=pinch;
   vec3 p=h.p+N*out_+W*o.z+h.t*o.x*.07;
   vec3 drag=-h.v*.0105*len*t*t*(.16+.05*seed);float dl=length(drag);p+=drag*(1./(1.+dl*.42));
@@ -179,32 +182,34 @@ void main(){
   vec3 eye=(mv*vec4(p,1.)).xyz,T=normalize(mat3(mv)*to),Nn=normalize(mat3(mv)*(N+h.t*.18+(p-before)*.10));
   float depth=clamp(out_/h.r,0.,1.);
   float lock=floor(seat.w)/7.;
-  float open=mix(.20,1.,smoothstep(.30,.98,depth))*(1.-.66*shut*(1.-.35*t))*(.66+.44*lock);
+  float open=mix(.34,1.,smoothstep(.22,.95,depth))*(1.-.60*shut*(1.-.35*t))*(.74+.34*lock);
   float sEnd=s0+o.x/tailLength;
   vec3 white=mix(vec3(.66,.64,.775),vec3(.915,.93,.965),.15+.85*t)*(.91+.13*seed);
-  float tip=smoothstep(.62,1.04,sEnd+.05*(seed-.5));
+  float tip=smoothstep(.50,1.06,sEnd+.07*(seed-.5));
   vec3 tint=glowColor/max(.001,max(glowColor.r,max(glowColor.g,glowColor.b)));
-  vec3 albedo=mix(white,white*mix(vec3(1.),tint,.30),tip*min(1.,glow));
+  vec3 albedo=mix(white,white*mix(vec3(1.),tint,.24),tip*min(1.,glow));
   vec3 c=furLight(eye,normalize(Nn+T*.25),T,albedo,open,buried((model*vec4(p,1.)).xyz)*(1.-.3*t));
   float pulse=.82+.18*sin(time*1.4+float(tail)*1.9);
-  c+=glowColor*glow*tip*tip*(.22+.78*t)*(pulse*.26+.75*h.flare)*(.55+.45*open);
+  vec3 shine=mix(glowColor,vec3(dot(glowColor,vec3(.33))),.22);
+  c+=shine*glow*tip*tip*(.25+.75*t)*(pulse*.20+.70*h.flare)*(.45+.55*open);
   strand(eye,(mv*vec4(a.p,1.)).z,T,bow.w*thicken,1.-.88*t*t,edge,fract(seed*5.77),c);
 }`)
   const skinVertex = head('SKIN', common + skinning + `
 layout(location=0) in vec3 root;layout(location=1) in vec2 normal;layout(location=2) in vec2 info;layout(location=3) in vec3 color;layout(location=4) in vec4 joints;layout(location=5) in vec4 weights;layout(location=6) in float bare;
 uniform float grid;
-out float shortCoat;
+out float shortCoat,hidden;
 out vec3 eye,N,tint,rest,gaze;out float ao;flat out int part;
 void main(){
   mat4x3 m=pose(joints,weights);rest=root*grid;vec3 n=unpack(normal);
   vec3 p=m*vec4(rest,1.);mat4 mv=view*model;
   eye=(mv*vec4(p,1.)).xyz;N=mat3(mv)*(mat3(m)*n);tint=color*color;ao=info.y;shortCoat=bare;part=int(info.x*255.+.5);
   gaze=transpose(mat3(m))*(transpose(mat3(mv))*(-eye));
+  hidden=buried((model*vec4(p+mat3(m)*n*.6,1.)).xyz);
   gl_Position=projection*vec4(eye,1.);
 }`)
   const coreVertex = head('CORE', common + curve + `
 layout(location=0) in vec2 at;
-out float shortCoat;
+out float shortCoat,hidden;
 out vec3 eye,N,tint,rest,gaze;out float ao;flat out int part;
 void main(){
   Place o=along(tail,at.x);vec3 up=cross(o.t,o.side),n=o.side*cos(at.y)+up*sin(at.y);
@@ -212,11 +217,11 @@ void main(){
   vec3 p=o.p+n*o.r*.47*end;float shut;p=meet(p,o,.47,shut);
   mat4 mv=view*model;eye=(mv*vec4(p,1.)).xyz;N=mat3(mv)*n;
   float tip=smoothstep(.76,1.02,at.x);
-  tint=mix(vec3(.60,.58,.69),glowColor,tip*.3*min(1.,glow));ao=.34*(1.-.5*shut);rest=vec3(at.x*90.,at.y*9.,float(tail));gaze=vec3(0.);shortCoat=0.;part=-1;
+  tint=mix(vec3(.70,.68,.80),glowColor,tip*.3*min(1.,glow));ao=.50*(1.-.5*shut);rest=vec3(at.x*90.,at.y*9.,float(tail));gaze=vec3(0.);shortCoat=0.;part=-1;hidden=buried((model*vec4(p+n*2.,1.)).xyz);
   gl_Position=projection*vec4(eye,1.);
 }`)
   const surface = head('SURFACE', common + `
-in vec3 eye,N,tint,rest,gaze;in float ao,shortCoat;flat in int part;
+in vec3 eye,N,tint,rest,gaze;in float ao,shortCoat,hidden;flat in int part;
 uniform vec3 globeL,globeR,irisColor;uniform float pupil;
 out vec4 pixel;
 vec3 world(vec3 r){
@@ -268,16 +273,16 @@ void main(){
     // Undercoat: what shows between the hairs is fur too, only deeper.
     float g=noise(rest*3.1)*.5+noise(rest*8.3)*.5;
     float s=shortCoat;
-    vec3 c=furLight(eye,n,normalize(cross(n,upDir+.01)),mix(tint,vec3(.87,.86,.91),s*.75*(1.-smoothstep(.06,.18,tint.r-tint.b)))*mix(.66+.3*g,.95+.12*g,s),ao*mix(.26,.93,s),mix(2.4,.5,s));
+    vec3 c=furLight(eye,n,normalize(cross(n,upDir+.01)),mix(tint,vec3(.87,.86,.91),s*.75*(1.-smoothstep(.06,.18,tint.r-tint.b)))*mix(.66+.3*g,.95+.12*g,s),ao*mix(.72,.93,s),hidden+mix(.9,.3,s));
     pixel=vec4(display(c),1.);return;
   }
   float gloss=part==2?38.:part==4?70.:part==5?90.:part==6?55.:part==10?60.:20.;
   float wet=part==2?(rest.z>40.?.24:.08):part==4?.42:part==5?.5:part==6?.45:part==10?.25:.12;
   vec3 base=tint;
-  if(part==2){float g=noise(rest*9.)*.6+noise(rest*21.)*.4;n=normalize(n+.22*(vec3(noise(rest*14.),noise(rest*14.+7.),noise(rest*14.+13.))-.5));base*=.7+.5*g;}
+  if(part==2){float g=noise(rest*9.)*.6+noise(rest*21.)*.4;n=normalize(n+.13*(vec3(noise(rest*14.),noise(rest*14.+7.),noise(rest*14.+13.))-.5));base*=.7+.5*g;}
   vec3 R=reflect(-V,n);float f=.04+.5*pow(1.-max(0.,dot(n,V)),4.);
   float in_=part==5||part==6||part==8?.55:1.;
-  vec3 c=base*(keyColor*max(0.,nl*.8+.2)+mix(groundColor,skyColor,.5+.5*dot(n,upDir))+.5*(screenL+screenR)*max(0.,dot(n,screenDir)))*ao*in_;
+  vec3 c=base*(keyColor*max(0.,nl*.8+.2)*(.25+.75*exp(-.22*hidden))+mix(groundColor,skyColor,.5+.5*dot(n,upDir))+.5*(screenL+screenR)*max(0.,dot(n,screenDir)))*ao*in_;
   c+=(world(R)*f*wet*1.2+keyColor*wet*pow(max(0.,dot(n,H)),gloss)*1.2)*ao*in_;
   pixel=vec4(display(c),1.);
 }`)

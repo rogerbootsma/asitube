@@ -60,8 +60,8 @@ export const calm = (posture: Posture = 'sit'): Mood => ({ posture, yaw: 0, pitc
 // Yaw, pitch, roll in degrees. What is not named stays at rest.
 const body: Record<Posture, Record<string, V3>> = {
   sit: { Hips: [0, -37, 0], Loin: [0, -12, 0], Rib: [0, 4, 0], Chest: [0, 4, 0], Withers: [0, -8, 0], Throat: [0, -6, 0], Nape: [0, 33, 0], Skull: [0, 22, 0] },
-  stand: { Hips: [0, 0, 0], Loin: [0, 0, 0], Rib: [0, 0, 0], Chest: [0, 1, 0], Withers: [0, -13, 0], Throat: [0, -13, 0], Nape: [0, 15, 0], Skull: [0, 7, 0] },
-  drive: { Hips: [0, -57, 0], Loin: [0, -13, 0], Rib: [0, -3, 0], Chest: [0, 5, 0], Withers: [0, 2, 0], Throat: [0, 11, 0], Nape: [0, 34, 0], Skull: [0, 24, 0] },
+  stand: { Hips: [0, 0, 0], Loin: [0, 0, 0], Rib: [0, 0, 0], Chest: [0, 1, 0], Withers: [0, -22, 0], Throat: [0, -23, 0], Nape: [0, 25, 0], Skull: [0, 25, 0] },
+  drive: { Hips: [0, -61, 0], Loin: [0, -15, 0], Rib: [0, -3, 0], Chest: [0, 5, 0], Withers: [0, 2, 0], Throat: [0, 13, 0], Nape: [0, 36, 0], Skull: [0, 26, 0] },
 }
 export const hipHeight: Record<Posture, number> = { sit: 7.2, stand: 34.3, drive: 7.2 }
 
@@ -107,7 +107,11 @@ export function createRig(bones: Bones) {
     if (palm) { spin[c] = mul(inv(rot[b]), palm); forward(c) }
   }
 
-  function pose(m: Mood) {
+  // A change of posture can take its time: the old pose fades into the new one.
+  let was: Posture | undefined, mix = 0, heldSpin: Quat[] = [], heldShift: V3[] = []
+  function pose(m: Mood, fade = 0, dt = 0) {
+    if (fade && was && was !== m.posture) { heldSpin = spin.map(q => [...q] as Quat); heldShift = shift.map(v => [...v] as V3); mix = 1 }
+    was = m.posture; mix = fade ? Math.max(0, mix - dt / fade) : 0
     const plan = body[m.posture], soft = m.posture === 'stand' ? bones.stand : bones.sit
     for (let i = 0; i < n; i++) {
       const name = home[i], own = i < bones.names.length
@@ -133,7 +137,7 @@ export function createRig(bones: Bones) {
     turnBy('Rib', m.sway * .4, .01 * m.breath + m.lean * .3)
     turnBy('Chest', m.sway * .3, -.014 * m.breath + m.lean * .2)
     // The turn of the head starts between the shoulders.
-    const share: [string, number][] = [['Withers', .12], ['Throat', .2], ['Nape', .3], ['Skull', .38]]
+    const share: [string, number][] = [['Withers', .22], ['Throat', .29], ['Nape', .27], ['Skull', .22]]
     for (const [name, k] of share) turnBy(name, 0, m.pitch * k)
     forward()
     for (const [name, k] of share) {
@@ -159,7 +163,7 @@ export function createRig(bones: Bones) {
     forward()
     for (const [s, k] of [['L', 0], ['R', 1]] as const) {
       const f = 'F' + s, h = 'H' + s, x = k ? -1 : 1
-      const hand = m.hands?.[k] ?? (m.posture === 'sit' ? [x * 3.9, 5.0, 23.5 + (k ? 1.1 : 0)] as V3 : undefined)
+      const hand = m.hands?.[k] ?? (m.posture === 'sit' ? [x * 3.9, 5.0, 23.5 + (k ? 1.1 : 0)] as V3 : m.posture === 'stand' ? (k ? [-3.4, 6.5, 30.6] : [2.9, 6.5, 38.4]) as V3 : undefined)
       if (hand) {
         const pole: V3 = m.posture === 'drive' ? [x * .34, -1, -.25] : [x * .1, 0, -1]
         const palm = m.posture === 'drive' ? mul(euler(-x * 6, (m.paws ?? 18)), euler(0, 0, -x * 9 + m.steer / rad * .55)) : euler(x * 5, 0)
@@ -171,6 +175,7 @@ export function createRig(bones: Bones) {
         reach(h + 'Thigh', h + 'Knee', h + 'Hock', foot, [x * .5, 1, .3], mul(euler(0, 0, -x * 12), between(sole, aim)))
       }
     }
+    if (mix > 0) { const k = mix * mix * (3 - 2 * mix); for (let i = 0; i < n; i++) { spin[i] = slerp(spin[i], heldSpin[i], k); shift[i] = mixv(shift[i], heldShift[i], k) } }
     forward()
     for (let i = 0; i < n; i++) {
       const [x, y, z, w] = rot[i], o = i * 12

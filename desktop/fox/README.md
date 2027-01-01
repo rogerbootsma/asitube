@@ -10,6 +10,7 @@ Plain WebGL2, no libraries. Loads only when someone invites her.
 | `fox.ts` | Loads the files, grows the tail hair, draws everything into any WebGL2 context |
 | `mirror.ts` | Her face in the rear-view mirror |
 | `cadillac.ts` | Seats, steering, glances, wind, light and limits for the car |
+| `contact.ts` | Her soft shadow on the seat, measured with the same distance fields |
 
 Use elsewhere: `const fox = createFox(gl, await readFox(buffer))`, then per picture `fox.mood = …; fox.update(seconds, {…}); fox.draw(view, projection, model, lamp, light, [width, height])`. She is measured in centimetres, looks to +Z, and `model` puts her into the scene.
 
