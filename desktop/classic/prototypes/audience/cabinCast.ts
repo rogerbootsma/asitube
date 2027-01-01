@@ -65,6 +65,25 @@ function actor(script: Script, member: Member, seat: number, floating = false) {
   return Object.assign(move, { face: (): [number, number, number] => [x + head[0] * scale, y + head[1] * scale + Math.max(0, guest.v.Hop), z - head[2] * scale - .02] })
 }
 
+// Lids, iris, veins and skin grain: the same pictures for everybody, decoded once.
+async function commons(pack: Pack) {
+  const images: ImageBitmap[] = []
+  try {
+    for (const name of ['lids', 'iris', 'veins']) images.push(await picture(pack.read(name)))
+    const grain = await picture(pack.read('grain'))
+    try { for (let i = 0; i < 4; i++) images.push(await createImageBitmap(grain, i * 512, 0, 512, 512)) } finally { grain.close() }
+    return images
+  } catch (e) { images.forEach(b => b.close()); throw e }
+}
+// Kept until the first picture is drawn, then they live on the graphics card.
+function pantry() {
+  let waiting: Promise<void> | undefined, images: ImageBitmap[] = [], closed = false
+  return {
+    fill: (pack: Pack) => waiting ??= commons(pack).then(next => { if (closed) next.forEach(b => b.close()); else images = next }).catch(e => { waiting = undefined; throw e }),
+    serve: (gl: WebGL2RenderingContext, sea: boolean, tones: number[][][]) => { const p = cabinDraw(gl, sea, tones, images); images.forEach(b => b.close()); images = []; return p },
+    close() { closed = true; images.forEach(b => b.close()); images = [] },
+  }
+}
 async function decode(pack: Pack, member: Member, detail?: Pack) {
   const script = pack.head.script!, id = member.code, level = detail ? 0 : 2
   const steps = script.steps[level]
@@ -78,7 +97,7 @@ async function decode(pack: Pack, member: Member, detail?: Pack) {
   }
   try {
     for (const data of [detail ? detail.read('skin') : pack.read(id+'-skin'), pack.read(id+'-arms'),
-      pack.read('lids'), detail ? detail.read('form') : pack.read(id+'-form')]) images.push(await picture(data))
+      detail ? detail.read('form') : pack.read(id+'-form')]) images.push(await picture(data))
     const rigs = new Float32Array(RIG*4)
     writeRig(rigs,member,0)
     return {dispose, upload: (p: Painter)=>p.upload(shape,images,rigs,member.cell,1/steps[0])}
@@ -95,7 +114,8 @@ export function cabinCast(load: Load) {
   }
   const riders = new Map<string,Rider>()
   let base: Promise<Pack> | undefined, painter: Painter | undefined, mirror: ReturnType<typeof createMirror> | undefined
-  let asked = 0, start = -10, next = 0, turn = 3, peek = { seat: 3, start: -10, cheered: 0 }
+  const shelf = pantry()
+  let tones: number[][][] = [], asked = 0, start = -10, next = 0, turn = 3, peek = { seat: 3, start: -10, cheered: 0 }
   function remove(id: string, r: Rider) {
     riders.delete(id)
     r.model?.dispose()
@@ -106,6 +126,8 @@ export function cabinCast(load: Load) {
     const pack = await (base ??= load('base.bin').then(openPack).catch(e=>{base=undefined;throw e}))
     const script = pack.head.script!, member = script.cast.find(m=>m.code===code)
     if (!member) throw Error('Unknown companion')
+    tones = script.palette
+    await shelf.fill(pack)
     if (riders.get(id)!==r) return
     let model
     try {
@@ -157,7 +179,7 @@ export function cabinCast(load: Load) {
     try {
       for (const r of riders.values()) {
         if (!r.animate) continue
-        painter ??= cabinDraw(gl)
+        painter ??= shelf.serve(gl, false, tones)
         if (!started) {
           painter.begin(view,projection,[eye.x,eye.y,eye.z],tint)
           started = true
@@ -192,6 +214,7 @@ export function cabinCast(load: Load) {
     mirror?.dispose()
     painter = mirror = undefined
     base = undefined
+    shelf.close()
   }
   return {update,draw,dispose}
 }
@@ -199,12 +222,15 @@ export function cabinCast(load: Load) {
 // One shared base pack and one shader for all of a Sea visit's selected riders.
 // Only the chosen characters acquire detailed geometry, a skin and GPU buffers.
 export function seaCast(load: Load) {
-  let base: Promise<Pack> | undefined, painter: Painter | undefined, closed = false
+  let base: Promise<Pack> | undefined, painter: Painter | undefined, closed = false, tones: number[][][] = []
+  const shelf = pantry()
   async function pick(id: string) {
     const code = id.slice('produce:'.length)
     const pack = await (base ??= load('base.bin').then(openPack).catch(e=>{base=undefined;throw e}))
     const script = pack.head.script!, member = script.cast.find(m=>m.code === code)
     if (!member || closed) throw Error('Unavailable companion')
+    tones = script.palette
+    await shelf.fill(pack)
     let model: Awaited<ReturnType<typeof decode>> | undefined
     try {
       const detail = openPack(await load('detail/'+code+'.bin'))
@@ -219,7 +245,7 @@ export function seaCast(load: Load) {
     return {
       draw(gl: WebGL2RenderingContext, world: number[], vp: number[] | Float32Array, eye: number[], light: SeaLight,
         time: number, yaw: number, pitch: number) {
-        painter ??= cabinDraw(gl, true)
+        painter ??= shelf.serve(gl, true, tones)
         painter.begin(world, vp, eye, 0, light)
         if (model) {
           gpu = model.upload(painter)
@@ -233,5 +259,5 @@ export function seaCast(load: Load) {
       dispose() { model?.dispose(); gpu?.dispose() }
     }
   }
-  return {pick, dispose() {closed = true; painter?.dispose(); base = undefined}}
+  return {pick, dispose() {closed = true; painter?.dispose(); shelf.close(); base = undefined}}
 }

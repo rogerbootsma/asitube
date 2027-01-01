@@ -60,12 +60,18 @@ car.dispose();assert.equal(live.size,0)
 // The peek: both in front take turns, look at you and then at the cat, and only when somebody sits behind them
 const manifest=await readManifest(),asset=async key=>Uint8Array.from(await readFile(stagePath(manifest)+'/'+manifest.files[key].filename)).buffer
 globalThis.createImageBitmap=async()=>({close(){}})
-const poses=[],g2=new Proxy({getProgramParameter:()=>true,getShaderParameter:()=>true,texSubImage2D(...a){poses.push([...a.at(-1)])}},{get:(o,k)=>o[k]??(String(k).startsWith('create')?()=>({}):/^[A-Z_0-9]+$/.test(String(k))?1:()=>{})})
-const cast=cabinCast(asset);let ready=0;cast.update([opening.guests[0],'','',opening.driver],(_,ok)=>{assert(ok);ready++})
+let over=true,sent=0
+const poses=[],g2=new Proxy({UNPACK_FLIP_Y_WEBGL:37440,pixelStorei(k,v){if(k===37440)over=!!v},texImage2D(...a){if(a.length>6&&a.at(-1)?.length>1e4){sent++;assert(!over,'faces upside down')}},getProgramParameter:()=>true,getShaderParameter:()=>true,texSubImage2D(...a){poses.push([...a.at(-1)])}},{get:(o,k)=>o[k]??(String(k).startsWith('create')?()=>({}):/^[A-Z_0-9]+$/.test(String(k))?1:()=>{})})
+const cast=cabinCast(asset);let ready=0
+cast.update(['','','',opening.driver],(_,ok)=>{assert(ok);ready++})
+for(let i=0;i<400&&ready<1;i++)await new Promise(r=>setTimeout(r,5))
+cast.draw(g2,[],[],{x:0,y:1.195,z:1.265},0,false,0,{bend:0,asked:0})
+// The peach comes a little later, when the page has already drawn other things.
+cast.update([opening.guests[0],'','',opening.driver],(_,ok)=>{assert(ok);ready++})
 for(let i=0;i<400&&ready<2;i++)await new Promise(r=>setTimeout(r,5));assert.equal(ready,2)
 const ride=(seconds,z,reduced=false,watching=false)=>{let sides='',far=0;const t0=time;for(;time<t0+seconds;time+=1/30){poses.length=0;const p=cast.draw(g2,[],[],{x:0,y:1.195,z},time,reduced,0,{bend:0,asked:0,watching,cat:{x:-.43,y:1.14,z:.76}});if(p){if(sides.at(-1)!==(p<0?'d':'p'))sides+=p<0?'d':'p';far=Math.max(far,...poses.slice(0,2).map(q=>.5-Math.abs(q[0])))}
   assert(poses.every(q=>q.every(Number.isFinite)))}return [sides,far]}
-const [seen,lean]=ride(120,1.265);assert(/dp|pd/.test(seen)&&seen.length>=3,'turns '+seen);assert(lean>.27,'into the gap '+lean)
+const [seen,lean]=ride(120,1.265);assert.equal(sent,2);assert(/dp|pd/.test(seen)&&seen.length>=3,'turns '+seen);assert(lean>.27,'into the gap '+lean)
 const [film]=ride(240,1.265,false,true);assert(film.length<=6,'seldom during a film '+film)
 assert.equal(ride(60,1.265,true)[0],'');assert.equal(ride(8,.055)[0].length<=1,true);assert.equal(ride(90,.055)[0],'')
 cast.dispose()

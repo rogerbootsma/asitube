@@ -11,6 +11,8 @@ const packs=[]
 page.on('response',r=>{if(r.url().endsWith('.asi'))packs.push(r.status())})
 page.setDefaultTimeout(15000)
 try{
+  // The reactions below are the tiger's.
+  await page.addInitScript(()=>sessionStorage.setItem('asi.actor','tiger'))
   await page.goto(origin+'/')
   await selectDesert(page)
   await ready()

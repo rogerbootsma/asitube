@@ -12,13 +12,20 @@ type Rider = {
 export const foxRider = (body: T.Scene, wheel?: T.Group) => ownRider(body, 'fox', f => f.loadFox, 'releaseFox', wheel)
 export const catRider = (body: T.Scene) => ownRider(body, 'cat', f => f.loadCat, 'releaseCat')
 function ownRider(body: T.Scene, who: 'fox' | 'cat', source: (f: Frame) => (() => Promise<Rider>) | undefined, release: string, wheel?: T.Group) {
+  let last: Frame | undefined
   let rider: Rider | undefined, pending = false, failed = false, gone = false, seat = 0
   let marker: T.Mesh | undefined, tries = 0
   function draw(gl: WebGL2RenderingContext, view: number[], projection: number[], light: CabinLight) {
-    if (!rider || !seat) return
+    // A lost graphics context answers nothing. The page switches to another one in a moment.
+    if (!rider || !seat || gl.isContextLost()) return
     const rim = light.rim
     const glow: [number, number, number] | undefined = rim && light.screenL ? blend(light.screenL, rim.saturation * .01) : undefined
-    rider.draw(gl, view, projection, light, glow)
+    try { rider.draw(gl, view, projection, light, glow) } catch (error) {
+      // Never let a passenger stop the film.
+      console.warn(who + ' unavailable', error)
+      rider.dispose(); rider = undefined; failed = true
+      last?.actorReady?.(who, false)
+    }
   }
   // With the cabin lights on, her tail tips take their color.
   function blend(c: number[], amount: number): [number, number, number] {
@@ -26,6 +33,7 @@ function ownRider(body: T.Scene, who: 'fox' | 'cat', source: (f: Frame) => (() =
     return own.map((v, i) => v + (c[i] / peak * 1.2 - v) * Math.min(1, amount)) as [number, number, number]
   }
   return (f: Frame) => {
+    last = f
     const r = f.ride
     seat = !f.viewer ? 0 : f.actor === who && r?.seat !== 1 ? 1 : r ? r.guests.findIndex((id, i) => id === who && r.seat !== i + 2) + 2 : 0
     if (seat === 1 && f.actor !== who) seat = 0

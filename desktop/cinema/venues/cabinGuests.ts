@@ -64,7 +64,7 @@ export function cabinGuests(body: T.Scene) {
   }
   function draw(gl: WebGL2RenderingContext, view: number[], projection: number[], light: CabinLight = {}) {
     const f = previous
-    if (!cast || !f) return
+    if (!cast || !f || gl.isContextLost()) return
     if (context && context !== gl) { clear(); update(f); return }
     context = gl
     const eye = places[f.ride!.seat]

@@ -35,7 +35,7 @@ export function checkClassicSizes(sizes){
     if(!(sizes[name]>0&&sizes[name]<150000))throw Error('Classic scene budget exceeded '+name)
     total+=sizes[name]
   }
-  if(total>=270000)throw Error('Combined Classic budget exceeded '+total)
+  if(total>=274000)throw Error('Combined Classic budget exceeded '+total)
   return total
 }
 

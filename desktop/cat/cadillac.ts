@@ -11,7 +11,7 @@ const SIZE = .0085, LOW = 44            // metres per centimetre of cat, and the
 type Seat = { at: V3; turn: number; lean: number; spread: number; rise: number; length: number; tilt: number; lead: V3 }
 // In the back she sits sideways in the corner: from there she sees you as easily as the film.
 const seats: Record<number, Seat> = {
-  2: { at: [.414, .565, .085], turn: -.30, lean: -.50, spread: .80, rise: .40, length: 96, tilt: .45, lead: [-.25, 1, -.15] },
+  2: { at: [.414, .565, .085], turn: -.60, lean: -.42, spread: .80, rise: .40, length: 96, tilt: .45, lead: [-.25, 1, -.15] },
   3: { at: [-.56, .565, .83], turn: 1.0, lean: .60, spread: .80, rise: .34, length: 104, tilt: .34, lead: [.50, 1, -.25] },
   4: { at: [.56, .565, .83], turn: -1.0, lean: -.60, spread: .80, rise: .34, length: 104, tilt: .34, lead: [-.50, 1, -.25] },
 }

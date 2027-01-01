@@ -127,7 +127,8 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
 }`
 
-const fragment = `precision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DArray;
+// Also for the Cadillac and Open Sea, which bring their own light. See cabinDraw.ts.
+export const fragment = `precision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DArray;
 in vec3 world,shape,rest,local;in vec2 uv,rim;in float hollow,thin;in vec3 marks;flat in vec4 turn,skin,tint,mood;flat in int part,eyeNo,kind;flat in vec3 gaze,side;flat in float alpha;out vec4 pixel;
 uniform vec3 cameraPosition,palette[36];uniform sampler2DArray skins,forms,sharpSkins,sharpForms,grain,armSkins;uniform sampler2D lids,irisMap,veinMap,rigs;uniform float eyeShine,seeForm;uniform int slot;
 ${lightGLSL}

@@ -22,7 +22,7 @@ globalThis.fetch = async path => {
 }
 let maps = 0
 globalThis.createImageBitmap = async blob => {
-  assert(blob.size > 0)
+  assert(!(blob instanceof Blob) || blob.size > 0)
   maps++
   return { close() { maps-- } }
 }
@@ -73,12 +73,14 @@ assert.equal(ids.length,27)
 const cast=seaCast(load)
 for (const id of ids) {
   const rider=await cast.pick(id)
-  assert.equal(maps,4)
+  // Skin, arms and form of this one, and seven pictures shared by all.
+  assert.equal(maps,3+7)
   rider.dispose()
-  assert.equal(maps,0)
+  assert.equal(maps,7)
 }
 assert.equal(base,1)
 cast.dispose()
+assert.equal(maps,0)
 const fallback=seaCast(path=>path.startsWith('detail/')?Promise.reject(Error('offline')):load(path))
 const rider=await fallback.pick('produce:088')
 rider.dispose()

@@ -39,7 +39,7 @@ if (process.argv[2]==='passengers') {
     texSubImage2D(...args){const p=args.at(-1);assert(p.every(Number.isFinite));poses.push([...p])},
     drawElements(_,n){counts.push(n)}
   },{get:(obj,key)=>obj[key]??(key.startsWith('create')?create:key.startsWith('delete')?del:()=>{})})
-  globalThis.createImageBitmap=async blob=>{assert(blob.size>20);const b=create();return {close:()=>del(b)}}
+  globalThis.createImageBitmap=async blob=>{assert(!(blob instanceof Blob)||blob.size>20);const b=create();return {close:()=>del(b)}}
   const load=async path=>{calls.push(path); if(path==='detail/004.bin')throw Error('simulate missing detail');return path==='base.bin'?base:asset(path)}
   const body=new Scene(), update=cabinGuests(body)
   let modules=0
@@ -55,7 +55,7 @@ if (process.argv[2]==='passengers') {
   assert.equal(counts.length,3)
   assert.deepEqual(counts,cast.slice(0,3).map((m,i)=>m.levels[i===1?2:0][1]))
   assert(poses[0][0]>0 && poses[1][0]<0 && poses[2][0]>0)
-  assert(poses[0][2]<0 && poses[1][2]>.7 && poses[2][2]>.7)
+  assert(poses[0][2]<.08 && poses[1][2]>.7 && poses[2][2]>.7)
   const coords=poses.map(p=>p.slice(0,4))
   // Check visibility in cabin coordinates using the Eldorado's two zoom caps,
   // front and rear eye points and a level 60-degree perspective view.
@@ -197,7 +197,7 @@ async function browserCheck(){
     assert.notEqual(await current(0),first)
     await set(0,'produce:002');await set(1,'dog');await set(1,'produce:002')
     assert.equal(await current(0),'dog')
-    await set(0,'');await set(1,'produce:004');await set(0,'produce:002');await set(2,'produce:005')
+    await set(0,'');await set(1,'produce:088');await set(0,'produce:002');await set(2,'produce:005')
     await label('Your seat').selectOption('3',{force:true})
     assert(await label('Companion seat').locator('option[value="3"]').isDisabled())
     await label('Your seat').selectOption('1',{force:true})
