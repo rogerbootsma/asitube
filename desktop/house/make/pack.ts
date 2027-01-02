@@ -8,7 +8,7 @@ import {spawnSync} from 'node:child_process'
 import * as T from 'three'
 import {house,type Put} from './house'
 import {openStation,type Shape} from './station'
-import {garden} from './plants'
+import {garden,rim} from './plants'
 import {names,skinTable,pattern} from '../skins'
 import {hull,ring,sheer,wall,seats} from '../plan'
 const [,,from,work,paths='100']=process.argv
@@ -52,16 +52,31 @@ const plant=(kind:string,x:number,y:number,z:number,k:number,turn=rnd()*6.283,ti
   const bed=(pick:()=>[number,number,number]|null,tries:number,kinds:[string,number,number,number][],chance:(x:number,z:number,k:string)=>number)=>{for(let n=0;n<tries;n++){const p=pick();if(!p)continue;const [x,y,z]=p,k=kinds[Math.floor(rnd()*kinds.length)];if(rnd()>chance(x,z,k[0])||!free(x,z,k[3],k[0]==='cushion'?low:tall))continue;plant(k[0],x,y,z,some(k[1],k[2]))}}
   const drift=(z:number,o:number)=>.5+.5*Math.sin(z*1.15+o)*Math.cos(z*.47+o*2.3)
   for(const side of [-1,1]){
-    const in_=wall.x+.16,at=(from:number,to:number)=>():[number,number,number]|null=>{const z=some(wall.garden+.25,13.1),a=in_,b=edge(z)-.13;if(b-a<.2)return null;return [side*(a+(b-a)*some(from,to)),soil(z),z]}
+    const in_=wall.x+.16,at=(from:number,to:number)=>():[number,number,number]|null=>{const z=some(wall.garden+.25,13.1),a=in_,b=edge(z)-.17;if(b-a<.2)return null;return [side*(a+(b-a)*some(from,to)),soil(z),z]}
     bed(at(.35,.65),260,[['paradise',.95,1.3,.42]],(_,z)=>drift(z,side)>.66?1:0)
     bed(at(.25,.80),900,[['monstera',.9,1.35,.30]],(_,z)=>drift(z,side+2)>.45?1:.12)
     bed(at(.10,.90),2200,[['fern',.9,1.35,.20],['fern',.7,1.0,.17],['grass',.85,1.25,.15]],(_,z,k)=>k==='fern'?drift(z,side+4):1-drift(z,side+4)*.8)
     bed(at(.05,.95),1800,[['rose',.9,1.25,.11],['white',.9,1.25,.11],['violet',.9,1.25,.11]],(_,z,k)=>{const d=Math.sin(z*.9+side*1.7)+.25*Math.sin(z*3.1);return k==='rose'?d>.45?.8:0:k==='white'?Math.abs(d)<.45?.7:0:d<-.45?.8:0})
     bed(at(0,1),5200,[['cushion',.95,1.35,.088]],()=>1)
-    for(let z=wall.garden+.3;z<14.6;z+=some(.20,.52)){if(rnd()<.18)continue;const x=edge(z)-.005,d=.01,nx=1,nz=-(edge(z+d)-edge(z-d))/(2*d),l=Math.hypot(nx,nz);plant('trail',side*x,sheer(z)+.115,z,some(.75,1.2),Math.atan2(-side*nx/l,-nz/l),.03)}
   }
   const back=(from:number,to:number)=>():[number,number,number]|null=>{const x=some(-5.3,5.3),zb=hull.z+(hull.length-.2)*(1-Math.min(1,Math.abs(x)/(hull.width-.16))**hull.round)**(1/hull.round),a=wall.back+.25,b=zb-.14;if(b-a<.3)return null;return [x,sheer(13)+.09,a+(b-a)*some(from,to)]}
   bed(back(.3,.8),160,[['paradise',.95,1.25,.45]],()=>.6);bed(back(.1,.9),300,[['monstera',.9,1.3,.30],['fern',.9,1.3,.22]],()=>1);bed(back(.05,.95),300,[['grass',.9,1.2,.16],['white',.9,1.2,.13]],()=>1);bed(back(0,1),3000,[['cushion',.95,1.35,.095]],()=>1)
+  // Vines all the way round, from the front of the garden along the stern to the other side. Each stands square to the edge and
+  // follows its slope, so that it lies over the rim and hangs down outside it, never through it.
+  const side=(t:number)=>{const p=ring(hull.width,hull.length,hull.z,hull.round,t),a=ring(hull.width,hull.length,hull.z,hull.round,t-.002),b=ring(hull.width,hull.length,hull.z,hull.round,t+.002),l=Math.hypot(b[0]-a[0],b[1]-a[1]);return {p,along:[(b[0]-a[0])/l,(b[1]-a[1])/l],out:[-(b[1]-a[1])/l,(b[0]-a[0])/l],rise:(sheer(b[1])-sheer(a[1]))/l}}
+  let gone=0,last=side(-Math.PI).p
+  for(let t=-Math.PI;t<Math.PI;t+=.0015){
+    const q=side(t);gone-=Math.hypot(q.p[0]-last[0],q.p[1]-last[1]);last=q.p;if(gone>0||q.p[1]<wall.garden+.35)continue
+    // In groups, with open stretches between them, and some much longer than others.
+    const thick=.5+.5*Math.sin(t*9.1+1.3)*Math.cos(t*4.3);gone=some(.14,.34)+.45*(1-thick)*rnd();if(rnd()<.10+.35*(1-thick))continue
+    const o=q.out[0]*q.p[0]+q.out[1]*(q.p[1]-hull.z)>0?1:-1,out=new T.Vector3(q.out[0]*o,0,q.out[1]*o),along=new T.Vector3(q.along[0],q.rise,q.along[1]),l=grown.get('trail')!,m=new T.Matrix4().makeBasis(o>0?along.negate():along,out,new T.Vector3(0,.55+.35*rnd()+.75*rnd()**3*thick,0))
+    if(m.determinant()<0){const e=m.elements;for(const i of [0,1,2])e[i]*=-1}
+    m.setPosition(q.p[0]-out.x*rim,sheer(q.p[1])+.104,q.p[1]-out.z*rim);l[Math.floor(rnd()*l.length)].copies.push({zone:7,m})
+  }
+  // Is every leaf outside? The hull at each height: how much narrower it is there than at its widest.
+  {const shell=[[.10,.05],[.045,0],[-.34,0],[-.62,.12],[-.86,.42],[-1.3,1.1]],v=new T.Vector3();let inside=0,count=0
+    for(const m of grown.get('trail')!)for(const c of m.copies)for(const i of new Set(m.levels[0])){v.fromArray(m.pos,i*3).applyMatrix4(c.m);const y=v.y-sheer(v.z);count++;if(y>.095)continue;let k=0;while(k<shell.length-2&&y<shell[k+1][0])k++;const f=(shell[k][0]-y)/(shell[k][0]-shell[k+1][0]),less=shell[k][1]+(shell[k+1][1]-shell[k][1])*Math.min(1,f);if((Math.abs(v.x)/(hull.width-less))**hull.round+(Math.abs(v.z-hull.z)/(hull.length-less))**hull.round<1)inside++}
+    console.log('vines',(100*inside/count).toFixed(2)+'% of their points inside the hull')}
   console.log('garden',[...grown].map(([k,l])=>k+' '+l.reduce((s,m)=>s+m.copies.length,0)).join(', '))
 }
 // ---- trees in the big pots: two olive trees by the pool, two figs at the bar

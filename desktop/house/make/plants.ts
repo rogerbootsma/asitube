@@ -93,11 +93,21 @@ function flowers(seed:number,petal:string){
       for(const ring of l===2?[0]:[0,1])for(let i=0;i<n;i++)g.blade(top.clone().add(v3(0,0,ring*.006)),turn+(i+ring*.5)/n*tau,tilt+ring*.38,size*(1-ring*.22),size*.36*(l===2?1.5:1),{droop:.9,shape:egg,fold:.5,curl:.1,nu:l===0?4:2,nv:l===0?2:1,skin:petal,petal:true})}
   }).shape('Flowers '+seed)
 }
-// Hangs over the edge: along a thin stem heart-shaped leaves, turned to the light.
+// Drapes over the rim of the hull: out of the earth, across the top, round the edge and then straight down, just clear of it.
+// y is outward, measured from `rim` before the outer side; z is up from the top of the rim.
+export const rim=.165
+const over:[number,number][]=[[-.10,-.06],[-.03,.012],[.05,.026],[.115,.024],[.165,.004],[.198,-.045],[.207,-.11]]
 function trail(seed:number,long:number){
-  const g=new Grow(seed);return g.levelsOf(l=>{for(let k=0;k<4;k++){
-    const x=g.between(-.16,.16),size=long*g.between(.55,1),wind=g.r()*tau,n=12,line=Array.from({length:n+1},(_,i)=>{const u=i/n,out=.10*Math.min(1,u*5);return v3(x+.045*Math.sin(u*7+wind),out+.03*Math.cos(u*6+wind),.05*Math.sin(Math.min(1,u*6)*Math.PI)-Math.max(0,u-.08)*size)})
-    if(l<2)g.stem(line.filter((_,i)=>i%(l?3:1)===0),.0028,.0014,3);const many=Math.round(size*(l===0?30:l===1?24:13));for(let i=0;i<many;i++){const u=(i+.5)/many,q=u*n,a=Math.min(n-1,Math.floor(q)),p=line[a].clone().lerp(line[a+1],q-a),s=i%2?1:-1,yaw=Math.PI/2+s*g.between(.35,1.25),w=g.between(.042,.066)*(1-.45*u)*(l===2?1.5:1);g.blade(p,yaw,g.between(-.5,.35),w*1.25,w*.56,{droop:1.0,shape:heart,fold:.3,curl:.35,nu:l===0?6:l===1?4:2,nv:l===0?4:2,skin:'Garden vine'})}
+  const g=new Grow(seed);return g.levelsOf(l=>{for(let k=0;k<5;k++){
+    const x=g.between(-.13,.13),size=long*g.between(.45,1),wind=g.r()*tau,n=12,line=over.map(([y,z],i)=>v3(x+.012*Math.sin(i*1.3+wind),y,z))
+    for(let i=1;i<=n;i++){const u=i/n;line.push(v3(x+.030*Math.sin(u*6+wind)*Math.min(1,u*3),.207+.010*(1+Math.sin(u*7+wind))*Math.min(1,u*4),-.11-u*size))}
+    g.stem(line.filter((_,i)=>i%(l===2?3:l===1?2:1)===0||i===line.length-1),l===2?.0042:.0030,.0014,3)
+    const reach=[0];for(let i=1;i<line.length;i++)reach.push(reach[i-1]+line[i].distanceTo(line[i-1]));const all=reach.at(-1)!,many=Math.round(all*(l===0?34:l===1?28:19))
+    for(let i=0;i<many;i++){
+      const d=.10+(all-.10)*(i+.5)/many,a=Math.min(line.length-2,Math.max(0,reach.findIndex(q=>q>d)-1)),p=line[a].clone().lerp(line[a+1],(d-reach[a])/(reach[a+1]-reach[a])),s=i%2?1:-1,top=a<4,w=g.between(.042,.066)*(1-.40*i/many)*(l===2?1.45:1)
+      // On top of the rim the leaves lie and look up; on the way down they turn outward.
+      g.blade(p.add(v3(0,0,top?.006:0)),Math.PI/2+s*g.between(.05,top?1.5:1.25),top?g.between(.15,.6):g.between(-.35,.45),w*1.25,w*.56,{droop:top?.5:1.0,shape:heart,fold:.3,curl:.35,nu:l===0?6:l===1?4:2,nv:l===0?4:2,skin:'Garden vine'})
+    }
   }}).shape('Trail '+seed)
 }
 // One twig of an olive tree: narrow leaves in pairs. Trees are hundreds of these.
