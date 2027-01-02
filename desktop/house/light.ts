@@ -63,7 +63,10 @@ vec3 heaven(vec3 d,float rough){
 `
 const room=(i:number)=>`{vec3 lo=${v3(boxes[i].lo)},hi=${v3(boxes[i].hi)};
       if(!any(lessThan(p,lo-.06))&&!any(greaterThan(p,hi+.06))){vec3 t=max((lo-p)/d,(hi-p)/d);c=textureLod(room${i},p+d*max(0.,min(t.x,min(t.y,t.z)))-${v3(boxes[i].at)},l);}}`
-export const light=base+bankGLSL+`
+// Seen from the house the way through the mist is short: fewer and plainer steps give the same soft veil there.
+const change=(s:string,a:string,b:string)=>{if(s.split(a).length!==2)throw Error('The mist has changed: '+a);return s.replace(a,b)}
+export const veil=change(change(bankGLSL,'int n=min(int(bankMore.x),3+int(len*34.))','int n=min(5,2+int(len*22.))'),'bankAt(p,k,2)','bankAt(p,k,1)')
+export const light=base+veil+`
 uniform float bankScale;
 // The soft clouds that drift through the house lie in front of everything in them.
 vec3 mist(vec3 c,vec3 at,vec3 eye){

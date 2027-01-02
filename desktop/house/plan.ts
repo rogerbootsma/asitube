@@ -55,7 +55,8 @@ export const places:Record<string,Place>={
   bar:{name:'The bar',eye:[-2.9,3.85,8.75],look:[1.0,3.25,12.6],fov:66},
   keeper:{name:'Behind the bar',eye:[2.3,3.95,12.15],look:[-1.4,3.05,4.5],fov:72},
   pool:{name:'By the pool',eye:[-5.1,1.55,-7.9],look:[1.2,1.7,2.2],fov:74},
-  garden:{name:'Along the garden',eye:[6.25,3.1,10.9],look:[5.2,1.5,-3.5],fov:66},
+  bow:{name:'At the bow, over the clouds',eye:[1.6,1.66,-8.35],look:[-14,-1.5,-40],fov:70},
+  garden:{name:'Along the garden',eye:[8.5,2.95,8.2],look:[5.9,1.15,-3.2],fov:60},
   roof:{name:'Under the open roof',eye:[-.4,2.35,5.4],look:[.2,5.9,1.2],fov:84},
   clouds:{name:'Over the edge',eye:[7.9,1.9,-9.4],look:[-12,-3.4,-30],fov:62},
 }

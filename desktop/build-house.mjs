@@ -25,10 +25,26 @@ export const housePlugin = {name: 'house', setup(c) {
     if (/station[\\/]prototypes[\\/]station[\\/]skins\.ts$/.test(path)) text = change(text, [
       // The baked light says how much comes from above, from the side and from below; here it gets the colours of the sky.
       ['  A*=A;B*=B*B;\n  // Leather', '  A*=A;B*=B*B;A=vec4((skyUp*A.r+skyMid*A.g+skyDown*A.b)*(m3.y<.5?1.35:1.),min(1.,A.r+A.g+A.b));\n  // Leather'],
-      ['uniform sampler2D baked,bakedLamps;uniform int guestN;uniform vec4 guestAt[23];', 'uniform vec3 skyUp,skyMid,skyDown;uniform sampler2D baked,bakedLamps;uniform int guestN;uniform vec4 guestAt[28];'],
+      ['uniform sampler2D baked,bakedLamps;uniform int guestN;uniform vec4 guestAt[23];', 'uniform float breeze;uniform vec3 skyUp,skyMid,skyDown;uniform sampler2D baked,bakedLamps;uniform int guestN;uniform vec4 guestAt[28];'],
       ['precision highp samplerCube;\nuniform vec3 cameraPosition;uniform float probing,debug;', 'precision highp samplerCube;precision highp sampler3D;\nuniform vec3 cameraPosition;uniform float probing,debug;'],
       ['precision highp samplerCube;\nuniform vec3 cameraPosition;uniform float probing;\n${light}\n${inputs}', 'precision highp samplerCube;precision highp sampler3D;\nuniform vec3 cameraPosition;uniform float probing;\n${light}\n${inputs}'],
       ["else if(what.x==${S('Light cool')})", "else if(what.x==${S('Light cool')}||what.x==${S('Light lift')})"],
+      // The garden moves a little in the wind: more the higher it grows, and every leaf by itself.
+      ['grow=vec4(normalize(vec3(m0.z', "if(int(spot>>24u)>=${S('Garden monstera')}){float h=min(1.2,abs(L.z)),t=breeze+P.x*.55+P.z*.8,gust=.55+.45*sin(breeze*.43+P.x*.21-P.z*.17);P+=vec3(sin(t*1.25)+.45*sin(t*2.9+id),.25*sin(t*2.1+id*1.7),cos(t*1.07+.6)+.4*sin(t*2.5+id*.7))*gust*(.034*h*sqrt(h)+.0035*sin(breeze*5.1+id*2.4+uv.y*.004)*min(1.,h*8.));}\n  grow=vec4(normalize(vec3(m0.z"],
+      ["else if(kind==${K.moss})", `else if(kind==30){
+    // Leaves with a middle vein, side veins that lift the skin between them, some young and light, some older.
+    float r=hash(pick+floor(L.x*9.)*.37+floor(L.y*9.)*.73),side=abs(U.x-1.),n=tileAt(L.xy*1.7+r).b,w_=U.y*(what.x==\${S('Garden fig')}?8.:11.)-side*2.1,px=finer.x*fwidth(w_),near_=1.-smoothstep(.12,.5,px);
+    bool thin=what.x==\${S('Garden fern')}||what.x==\${S('Garden grass')}||what.x==\${S('Garden olive')};
+    float mid=1.-smoothstep(.0,.055+finer.x*fwidth(U.x),side),vein=thin?0.:(1.-smoothstep(.02,.09+px,.5-abs(fract(w_)-.5)))*near_;
+    base=mix(base*.62,base*1.42,smoothstep(.15,.85,n*.55+r*.5));base=mix(base,base*vec3(2.3,1.75,1.1),smoothstep(.78,1.,r)*.65);
+    if(what.x==\${S('Garden olive')}&&(gl_FrontFacing!=(mirrored>0.)))base=mix(base,vec3(.235,.275,.175),.65);
+    else if(gl_FrontFacing!=(mirrored>0.)){base=base*1.3+.012;coat*=.2;}
+    base=mix(base,base*1.75+vec3(.022,.030,.008),max(mid*(thin?.35:.8),vein*.38));
+    if(!thin){vec3 t=dFdx(P)*dFdy(U.x)-dFdy(P)*dFdx(U.x);float l=dot(t,t);if(l>1e-20)bend=t*inversesqrt(l)*cos(w_*6.2832)*.17*near_;}
+    base=mix(base,vec3(.20,.125,.035),smoothstep(.90,1.,U.y)*step(.72,r)*.45);dark=.70+.30*smoothstep(0.,.5,U.y);
+  }else if(kind==\${K.moss})`],
+      // The outside of hull and roof gets no light that wanders about in the rooms.
+      ["bool in_=indoors(P+N*.03);", "bool in_=zone!=7&&indoors(P+N*.03);"],
       ["pixel=vec4(develop(col),kind==", "pixel=vec4(develop(mist(col,P,cameraPosition)),kind=="],
     ])
     return {contents: strip(text), loader: 'ts'}

@@ -1,16 +1,9 @@
 import * as T from 'three'
-import {base} from './light'
-import {bankGLSL} from './clouds/banks'
+import {base,veil} from './light'
 import {pool,screen} from './plan'
 
 // The pool between the front seats and the film: small waves, a bed of jade tiles with the net of light that waves throw
 // on it, and a mirror: the house, the creatures and the film are drawn once more, seen from under the water.
-// Before a film is chosen: the sun comes up behind a planet, as in the first Cloud House.
-const idle=`vec3 idle(vec2 v,float t){
-  vec2 p=(v-.5)*vec2(1.7778,1.);float d=length(p+vec2(0.,.287)),h=max(0.,d-.461),rise=.29*sin(t*.17),light=length(p-vec2(rise,.16-rise*rise)),rnd=fract(sin(dot(floor(p*670.),vec2(91.4,49.1)))*41563.);
-  vec3 c=vec3(.014,.036,.091)+vec3(.085,.44,.99)*exp(-17.*h);c+=vec3(.97,.64,.27)*exp(-8.*light)*2.+.82*smoothstep(.998,1.,rnd);
-  c=mix(vec3(.006,.009,.033),c,smoothstep(.455,.462,d));return min(c+vec3(1.,.62,.16)*exp(-220.*abs(d-.461))*.17/(light+.012),vec3(1.));
-}`
 const f=(v:number)=>v.toFixed(4)
 export function createPool(uniforms:Record<string,T.IUniform>,film:T.IUniform<T.Texture>,lite:boolean){
   const target=new T.WebGLRenderTarget(lite?512:1024,lite?288:576,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}),view=new T.Matrix4(),time={value:0},glow={value:1}
@@ -19,7 +12,7 @@ export function createPool(uniforms:Record<string,T.IUniform>,film:T.IUniform<T.
     vertexShader:'precision highp float;in vec3 position;uniform mat4 projectionMatrix,viewMatrix;out vec3 P;void main(){P=position;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}',
     fragmentShader:`precision highp float;precision highp int;precision highp sampler2D;precision highp samplerCube;
 in vec3 P;layout(location=0) out vec4 pixel;uniform vec3 cameraPosition,skyUp,skyMid,skyDown;uniform mat4 poolView;uniform sampler2D mirrorMap;uniform float time,glow,probing;
-${base}${bankGLSL}
+${base}${veil}
 uniform float bankScale;
 float waves(vec2 p){return texture(tile,p*.16+time*vec2(.011,.016)).b*.62+texture(tile,p*.37-time*vec2(.021,.012)).b*.26+texture(tile,p*.95+time*vec2(-.03,.041)).b*.085;}
 // Where many rays meet on the bed the water draws bright, wandering lines.
@@ -55,13 +48,16 @@ void main(){
 }`}))
   surface.frustumCulled=false;surface.matrixAutoUpdate=false
   // The film as the water sees it.
-  const picture=new T.Mesh(new T.PlaneGeometry(screen.half*2,screen.high*2).translate(screen.x,screen.y,screen.z+.004),new T.RawShaderMaterial({name:'film in the pool',glslVersion:T.GLSL3,uniforms:{film,filmGain:uniforms.filmGain,filmOn:uniforms.filmOn,time},vertexShader:'precision highp float;in vec3 position;in vec2 uv;uniform mat4 projectionMatrix,viewMatrix;out vec2 v;void main(){v=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',fragmentShader:'precision highp float;in vec2 v;out vec4 o;uniform sampler2D film;uniform float filmGain,filmOn,time;'+idle+'void main(){o=vec4(filmOn>.5?texture(film,v).rgb*filmGain*.62:pow(idle(v,time),vec3(2.2))*.8,1.);}'}))
+  const picture=new T.Mesh(new T.PlaneGeometry(screen.half*2,screen.high*2).translate(screen.x,screen.y,screen.z+.004),new T.RawShaderMaterial({name:'film in the pool',glslVersion:T.GLSL3,uniforms:{film,filmGain:uniforms.filmGain},vertexShader:'precision highp float;in vec3 position;in vec2 uv;uniform mat4 projectionMatrix,viewMatrix;out vec2 v;void main(){v=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',fragmentShader:'precision highp float;in vec2 v;out vec4 o;uniform sampler2D film;uniform float filmGain;void main(){o=vec4(texture(film,v).rgb*filmGain*.62,1.);}'}))
   picture.frustumCulled=false;picture.matrixAutoUpdate=false
   // And as a picture in the room, for when the player itself cannot lie there: seen from the side, past heads, or from behind the bar.
-  const shown=new T.Mesh(picture.geometry,new T.RawShaderMaterial({name:'film in the room',glslVersion:T.GLSL3,uniforms:{film,filmOn:uniforms.filmOn,time},vertexShader:picture.material.vertexShader,fragmentShader:'precision highp float;in vec2 v;out vec4 o;uniform sampler2D film;uniform float filmOn,time;'+idle+'void main(){if(filmOn<.5){o=vec4(idle(v,time),1.);return;}vec3 c=clamp(texture(film,v).rgb,0.,1.);o=vec4(mix(c*12.92,1.055*pow(c,vec3(.4166667))-.055,step(.0031308,c)),1.);}'}))
+  const shown=new T.Mesh(picture.geometry,new T.RawShaderMaterial({name:'film in the room',glslVersion:T.GLSL3,uniforms:{film},vertexShader:picture.material.vertexShader,fragmentShader:'precision highp float;in vec2 v;out vec4 o;uniform sampler2D film;void main(){vec3 c=clamp(texture(film,v).rgb,0.,1.);o=vec4(mix(c*12.92,1.055*pow(c,vec3(.4166667))-.055,step(.0031308,c)),1.);}'}))
   shown.frustumCulled=false;shown.matrixAutoUpdate=false;shown.visible=false
+  // What the player hides need not be painted at all: this lies first in the picture, just inside its edges, and only says how far away it is.
+  const mask=new T.Mesh(new T.PlaneGeometry(screen.half*2-.06,screen.high*2-.06).translate(screen.x,screen.y,screen.z),new T.RawShaderMaterial({name:'behind the player',glslVersion:T.GLSL3,vertexShader:'precision highp float;in vec3 position;uniform mat4 projectionMatrix,viewMatrix;void main(){gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',fragmentShader:'precision highp float;out vec4 o;void main(){o=vec4(0.,0.,0.,1.);}'}))
+  mask.frustumCulled=false;mask.matrixAutoUpdate=false;mask.visible=false;mask.renderOrder=-200
   const eye=new T.PerspectiveCamera(),plane=new T.Plane(),clip=new T.Vector4(),q=new T.Vector4(),aim=new T.Vector3(),box=new T.Box3(new T.Vector3(-a-r,0,pool.z-b-r),new T.Vector3(a+r,.1,pool.z+b+r)),cone=new T.Frustum(),both=new T.Matrix4()
-  return {surface,picture,shown,target,time,glow,
+  return {surface,picture,shown,mask,target,time,glow,
     seen(camera:T.PerspectiveCamera){return camera.position.y>pool.water&&cone.setFromProjectionMatrix(both.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)).intersectsBox(box)},
     // draw: paints the house for this eye.
     reflect(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,draw:(eye:T.PerspectiveCamera)=>void){
@@ -71,6 +67,6 @@ void main(){
       view.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
       const was=renderer.getRenderTarget();renderer.setRenderTarget(target);draw(eye);renderer.setRenderTarget(was)
     },
-    dispose(){target.dispose();surface.geometry.dispose();surface.material.dispose();picture.geometry.dispose();picture.material.dispose();shown.material.dispose()},
+    dispose(){target.dispose();surface.geometry.dispose();surface.material.dispose();picture.geometry.dispose();picture.material.dispose();shown.material.dispose();mask.geometry.dispose();mask.material.dispose()},
   }
 }

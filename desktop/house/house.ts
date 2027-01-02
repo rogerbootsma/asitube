@@ -40,7 +40,6 @@ export function ground(x:number,z:number,y:number){
   if(Math.abs(y)>.3)return null
   const t=Math.min(1,Math.abs(z-hull.z)/(hull.length-.5));if(Math.abs(x)>(hull.width-.62)*(1-t**hull.round)**(1/hull.round)-near)return null
   if(Math.hypot(Math.max(0,Math.abs(x)-basin.half[0]),Math.max(0,Math.abs(z-basin.z)-basin.half[1]))<basin.round+.12)return null
-  if(z<screen.z+.35&&z>screen.z-.35&&Math.abs(Math.abs(x)-2.6)<.45)return null
   for(const [a,b,r] of posts.slice(-4))if((x-a)**2+(z-b)**2<(r+near)**2)return null
   return 0
 }
@@ -96,9 +95,11 @@ export function createHouse(canvas:HTMLCanvasElement,options:Options={}){
     for(const k of ['banks','bankWay','bankLamp','bankSun','bankSky','bankMore','bankScale','bankNoise'] as const)light[k]=(sky.optics as Record<string,T.IUniform>)[k]
     const model=keep(await kit.open(light,lite?2048:4096));await Promise.all([kit.patterned,early]);check();options.onProgress?.(.85)
     const pool=createPool(model.uniforms,light.film as T.IUniform<T.Texture>,lite);keep(pool.target)
-    scene.add(model.solid,model.glass,pool.surface,pool.shown,sky.sky);model.glass.renderOrder=5;scene.traverse(o=>{o.matrixAutoUpdate=false})
-    const mirrored=new T.Scene();keep(mirrored)
-    sky.walls=[{at:[0,screen.y,screen.z-.05],u:[screen.half-.05,0,0],v:[0,screen.high-.05,0]},{at:[0,-.6,hull.z],u:[6.1,0,0],v:[0,0,9.9],round:true}]
+    scene.add(model.solid,model.glass,pool.surface,pool.shown,pool.mask,sky.sky);model.glass.renderOrder=5;scene.traverse(o=>{o.matrixAutoUpdate=false})
+    const mirrored=new T.Scene();keep(mirrored);mirrored.add(model.mirrored,pool.picture);model.mirrored.matrixAutoUpdate=false
+    // No sky is worked out under the floor, nor behind a player that lies there for sure.
+    const below={at:[0,-.6,hull.z],u:[6.1,0,0],v:[0,0,9.9],round:true},behind={at:[0,screen.y,screen.z],u:[screen.half-.10,0,0],v:[0,screen.high-.10,0]}
+    sky.walls=[below]
     const flat=new T.Camera(),page=new T.PlaneGeometry(2,2),full='in vec3 position;out vec2 uv;void main(){uv=position.xy*.5+.5;gl_Position=vec4(position,1.);}'
     const around=new T.Mesh(page,new T.RawShaderMaterial({glslVersion:T.GLSL3,depthTest:false,depthWrite:false,uniforms:{probeA:sky.optics.probeA,probeB:sky.optics.probeB,probeMix:sky.optics.probeMix},vertexShader:full,fragmentShader:'precision highp float;in vec2 uv;out vec4 o;uniform sampler2D probeA,probeB;uniform float probeMix;void main(){o=vec4(min(mix(textureLod(probeA,uv,.5),textureLod(probeB,uv,.5),probeMix).rgb,vec3(24.)),1.);}'}))
     // Mean light of four heights, read back without waiting for it.
@@ -219,6 +220,19 @@ void main(){int k=int(gl_FragCoord.x);vec3 s=vec3(0.);float w=0.;for(int i=0;i<1
       }
       return n>2
     }
+    // Does the player really lie over its place? Asks the page itself: one that is faded, moved or cut off hides nothing.
+    let hidden=false,askAt=0
+    function lies(){
+      const inner=player!.querySelector('iframe,.embed'),holder=player!.closest('.asi-screen');if(!inner)return false
+      const look=getComputedStyle(player!);if(look.visibility!=='visible'||look.opacity!=='1')return false
+      const a=inner.getBoundingClientRect(),c=canvas.getBoundingClientRect(),X:number[]=[],Y:number[]=[];for(const [i,j] of [[-1,1],[1,1],[1,-1],[-1,-1]]){corner.set(screen.x+i*screen.half,screen.y+j*screen.high,screen.z,1).applyMatrix4(one.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));X.push(c.left+(corner.x/corner.w+1)/2*c.width);Y.push(c.top+(1-corner.y/corner.w)/2*c.height)}
+      const l=Math.min(...X),r=Math.max(...X),t=Math.min(...Y),b=Math.max(...Y);if([a.left-l,a.right-r,a.top-t,a.bottom-b].some(k=>Math.abs(k)>3))return false
+      if(!holder)return true;const h=holder.getBoundingClientRect();return h.left<l+3&&h.right>r-3&&h.top<t+3&&h.bottom>b-3
+    }
+    function hide(){
+      const may=!!player&&playing&&!covered&&trip>=1&&stillFor>20,now=may&&(askAt++%30?hidden:lies());if(!may)askAt=0
+      if(now!==hidden){hidden=now;pool.mask.visible=now;sky.walls=now?[behind,below]:[below]}
+    }
     function placePlayer(){
       if(!player){looked='';return}
       const pose=[...camera.matrixWorld.elements,camera.fov,canvas.clientWidth,canvas.clientHeight].join(),moved=pose!==looked;looked=pose
@@ -241,14 +255,14 @@ void main(){int k=int(gl_FragCoord.x);vec3 s=vec3(0.);float w=0.;for(int i=0;i<1
       else if(sharp<1&&calm>patience){sharp=Math.min(1,sharp/.88);calm=0;w=0}
     }
     // ---- drawing ----------------------------------------------------------------
-    let last=0,frames=0,w=0,h=0,insetTop=0,insetBottom=0,framed:HTMLElement|null=null,mirrorAt=0,pose='',stillFor=0
+    let last=0,frames=0,w=0,h=0,insetTop=0,insetBottom=0,framed:HTMLElement|null=null,mirrorAt=0,skyAt=0,skyOwes=0,pose='',stillFor=0
     const size=new T.Vector2()
     // The house from under the water, in plain light.
     function under(mirrorEye:T.PerspectiveCamera){
-      model.pick(mirrorEye,pool.target.height,1);for(const s of model.sets)for(const d of s.draws)if(d.first)d.first.visible=false
-      const u=model.uniforms;u.probing.value=1;mirrored.add(model.solid,pool.picture,sky.sky);if(guests?.on){guests.root.visible=true;mirrored.add(guests.root)}
+      model.pick(mirrorEye,pool.target.height,1,true)
+      const u=model.uniforms;u.probing.value=1;pool.picture.visible=light.filmOn.value>.5;mirrored.add(sky.sky);if(guests?.on){guests.root.visible=true;mirrored.add(guests.root)}
       const tone=renderer.toneMapping;renderer.toneMapping=T.NoToneMapping;renderer.render(mirrored,mirrorEye);renderer.toneMapping=tone
-      scene.add(model.solid,sky.sky);if(guests?.on)scene.add(guests.root);u.probing.value=0
+      scene.add(sky.sky);if(guests?.on)scene.add(guests.root);u.probing.value=0
     }
     function frame(t:number){
       raf=0;if(!running||disposed||document.hidden||!canvas.clientWidth||!canvas.clientHeight)return
@@ -271,21 +285,25 @@ void main(){int k=int(gl_FragCoord.x);vec3 s=vec3(0.);float w=0.;for(int i=0;i<1
       // The engine works out the whole sky first: the light of the house comes from it. In front of a film the mist stays away.
       sky.clouds.calm=player&&playing?0:player?.15:view.kind==='sit'||view.kind==='back'?.35:1
       if(fresh)sky.draw(camera,0,.05)
-      sky.draw(camera,reduce?0:dt,elapsed)
+      // While you look around the sky is new in every picture. From a place that stands still, clouds kilometres away need no more than some 35 a second.
+      skyOwes+=elapsed;if(fresh||stillFor<4||t-skyAt>24){skyAt=t;sky.draw(camera,reduce?0:Math.min(.08,skyOwes),skyOwes);skyOwes=0}
       if(fresh||frames%5===0)measure(fresh)
       enlighten(dt);film.update(elapsed)
       model.shadows(renderer,light.sunWay.value);model.mirrors(renderer,fresh);fresh=false
       if(guests?.on){guests.root.visible=true;guests.update(Math.min(.1,elapsed),camera,size.y,view.kind==='sit'&&trip>=1?view.seat:-1,true)}
-      pool.time.value+=reduce?0:dt*1.15
+      pool.time.value+=reduce?0:dt*1.15;model.uniforms.breeze.value+=reduce?0:dt
       const wet=pool.seen(camera);pool.surface.visible=wet
-      if(wet&&(stillFor<2||t-mirrorAt>30)){mirrorAt=t;pool.reflect(renderer,camera,under)}
-      placePlayer();pool.shown.visible=!player||covered
+      // Some forty times a second is plenty for moving water.
+      if(wet&&t-mirrorAt>(hidden?60:22)){mirrorAt=t;pool.reflect(renderer,camera,under)}
+      placePlayer();hide();pool.shown.visible=!!player&&covered&&live
       model.pick(camera,size.y);renderer.setRenderTarget(null);renderer.render(scene,camera)
       if(++frames===1)options.onFirst?.();pace(elapsed)
       redraw()
     }
     // ---- hands ------------------------------------------------------------------
-    let restore:(()=>void)|undefined
+    let restore:(()=>void)|undefined,live=false
+    // With only the colours of a film there is nothing to show when the player has stepped aside. With its moving picture there is.
+    const shownFilm={glow(z:ArrayLike<number>){live=false;film.glow(z)},mirror(v:HTMLVideoElement){live=true;film.mirror(v)},get film(){return film.film}}
     function setPlayer(el:HTMLElement|null){
       if(el===player)return
       restore?.();restore=undefined;player=el;placed=looked='';covered=false
@@ -342,7 +360,7 @@ void main(){int k=int(gl_FragCoord.x);vec3 s=vec3(0.);float w=0.;for(int i=0;i<1
     cleanup=()=>{observer.disconnect();canvas.onpointermove=canvas.onpointerdown=canvas.onlostpointercapture=canvas.onpointerleave=canvas.ondblclick=null;reset();restore?.();player=null;guests?.dispose();pool.dispose();page.dispose();film.dispose();endSky()}
     film.show('none');tune();go('back',undefined,true)
     await renderer.compileAsync(scene,camera).catch(()=>{});check();options.onProgress?.(1)
-    return {film,view,sky,model,pool,light,state,go,center,playback(){framing.playback();redraw()},turnBy,press,zoom,moment,weather,invite,redraw,player:setPlayer,get guests(){return guests},
+    return {scene,mirrored,under,film:shownFilm,get hidden(){return hidden},view,sky,model,pool,light,state,go,center,playback(){framing.playback();redraw()},turnBy,press,zoom,moment,weather,invite,redraw,player:setPlayer,get guests(){return guests},
       start(){last=0;redraw()},stop:reset,calm(value:boolean){if(guests)guests.settings.lively=!value;tune();redraw()},get frames(){return frames},get triangles(){return model.triangles}}
   }
 }

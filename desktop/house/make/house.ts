@@ -1,6 +1,6 @@
 // The flying house itself, built once on the processor and packed (make/pack.ts). Nothing here runs in the browser.
 import {Solid,type V} from './solid'
-import {barStools,floats,floorAt,floors,hull,pool,railStools,ring,roof,screen,sheer,soffit,wall} from '../plan'
+import {barStools,floats,floorAt,floors,hull,pool,railStools,ring,roof,sheer,soffit,wall} from '../plan'
 const W=wall.x,tau=Math.PI*2
 const ease=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
 export type Put={part:string;at:V;turn?:number;scale?:number|V;tilt?:number;roll?:number}
@@ -59,15 +59,6 @@ export function house(){
     const p=railAt(0,0,a);s.rod('Bronze',[p[0],p[1]+.02,p[2]],[p[0],p[1]+.985,p[2]],.014,8)
   }
   s.tube('Bronze',Array.from({length:72},(_,i)=>railAt(0,.99,span[0]+(span[1]-span[0])*i/71)),.027,{seg:12,cell:.25})
-  // ---- the screen stands behind the pool on two slender feet
-  const {half:sh,high:sv,y:sy,z:sz}=screen
-  for(const k of [-1,1]){s.box('Bronze',k*(sh+.035),sy,sz-.02,.05,2*sv+.12,.09);s.box('Bronze',k*2.6,(sy-sv)/2,sz-.06,.16,sy-sv+.02,.10,{r:.02});s.box('Bronze',k*2.6,.02,sz-.06,.5,.04,.34,{r:.012})}
-  for(const k of [-1,1])s.box('Bronze',0,sy+k*(sv+.035),sz-.02,2*sh+.12,.05,.09)
-  s.box('Hole',0,sy,sz-.055,2*sh,2*sv,.05,{cell:.6});s.zone=7;s.box('Hull pearl',0,sy,sz-.10,2*sh+.02,2*sv+.02,.05,{r:.02,cell:.5})
-  // Its back is a screen of walnut slats with light behind them, for who flies round the house.
-  for(let i=-13;i<=13;i++){const x=i*.31;s.box('Walnut',x,sy,sz-.165,.20,2*sv-.16,.05,{r:.01,cell:.6,open:'+z'})}
-  for(const k of [-1,1])s.box('Light warm',0,sy+k*(sv-.05),sz-.135,2*sh-.2,.02,.012,{r:.003,cell:.4});s.zone=1
-  s.box('Light warm',0,sy-sv-.07,sz-.02,2*sh-.2,.012,.03)
   // ---- inside: the floors, one step above the other like in the station
   s.zone=0
   const mid=3.95,ends=[...floors.slice(1).map(f=>f.z),wall.back]

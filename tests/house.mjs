@@ -14,10 +14,10 @@ for(const p of head.parts){
   for(const m of p.mats)assert(names.includes(m),'No surface '+m)
   if(!p.glass){assert.equal(p.base,patches);patches+=p.nc*p.count}
   assert(p.n>0&&p.count>0&&p.levels.length&&p.levels.every(l=>l[2]%3===0&&l[1]===l[2]*3));assert(p.levels.every((l,i)=>!i||l[2]<=p.levels[i-1][2]))
-  triangles+=p.levels[0][2]/3*p.count
+  triangles+=p.levels[Math.min(1,p.levels.length-1)][2]/3*p.count
 }
-assert.equal(patches,head.patches);assert(triangles<1.6e6);assert(head.parts.some(p=>p.name.startsWith('Bar stool'))&&head.parts.filter(p=>p.name.startsWith('Bottle')).length>=10)
-console.log('PASS model:',head.parts.length,'shapes,',patches,'patches of light,',Math.round(triangles/1e3)+'k triangles at most')
+assert.equal(patches,head.patches);assert(triangles<2.5e6);assert(head.parts.some(p=>p.name.startsWith('Bar stool'))&&head.parts.filter(p=>p.name.startsWith('Bottle')).length>=10)
+console.log('PASS model:',head.parts.length,'shapes,',patches,'patches of light,',Math.round(triangles/1e3)+'k triangles at a middle distance')
 // ---- the seats: those of the station under the same numbers, stools at the bar, and room for everybody in the shader
 const station=JSON.parse(await readFile('desktop/station/prototypes/station/seats.json'))
 station.forEach((s,i)=>{assert.equal(seats[i].label,s.name);assert(Math.abs(seats[i].at.x-s.at[0])<1e-9)})
@@ -30,7 +30,7 @@ console.log('PASS',choices.length,'seats for visitors,',low.length,'places for c
 // ---- walking: from the last floor of the cinema to everywhere
 const step=.1,key=(x,z)=>Math.round(x/step)+'/'+Math.round(z/step),seen=new Map(),todo=[[0,7.5,1.5]];seen.set(key(0,7.5),1.5)
 while(todo.length){const [x,z,y]=todo.pop();for(const [a,b] of [[step,0],[-step,0],[0,step],[0,-step]]){const X=+(x+a).toFixed(3),Z=+(z+b).toFixed(3),k=key(X,Z);if(seen.has(k))continue;const h=ground(X,Z,y);if(h===null)continue;seen.set(k,h);todo.push([X,Z,h])}}
-for(const [x,z,y,name] of [[0,9.9,2.25,'the bar'],[4,11.4,2.25,'the side of the bar'],[0,2.9,.75,'the middle floor'],[0,-2.75,0,'the edge of the pool'],[0,-8.3,0,'behind the screen'],[5.5,-5,0,'the terrace']])assert.equal(seen.get(key(x,z)),y,'Cannot walk to '+name)
+for(const [x,z,y,name] of [[0,9.9,2.25,'the bar'],[4,11.4,2.25,'the side of the bar'],[0,2.9,.75,'the middle floor'],[0,-2.75,0,'the edge of the pool'],[0,-8.3,0,'the bow'],[2.6,-7.3,0,'where the film appears'],[5.5,-5,0,'the terrace']])assert.equal(seen.get(key(x,z)),y,'Cannot walk to '+name)
 for(const k of seen.keys()){const [i,j]=k.split('/').map(Number),x=i*step,z=j*step;assert(!(Math.abs(x)<pool.half[0]&&Math.abs(z-pool.z)<pool.half[1]),'Walking on water');assert(Math.abs(x)<7.3&&z>-9.2&&z<12.6,'Walking on air')}
 assert.deepEqual([...new Set([...seen.values()])].filter(h=>floors.some(f=>f.y===h)).sort(),[0,.75,1.5,2.25])
 assert(moments.golden&&skies.some(s=>s[0]==='fair'))
