@@ -9,7 +9,7 @@ async function load(path) {
 }
 const {aislePoint, projectAisle} = await load('desktop/commerce/classicFlight.ts')
 const {requestedVenue,venueUrl} = await load('desktop/core/venue.ts')
-for (const [id,path,legacy] of [['station','station','station'],['classic','cinema','cinema'],['ocean','sea','sea'],['desert','cadillac','desert']]) {
+for (const [id,path,legacy] of [['house','clouds','clouds'],['station','station','station'],['classic','cinema','cinema'],['ocean','sea','sea'],['desert','cadillac','desert']]) {
   const origin='https://asitube.com'
   for (const suffix of ['', '/', '/index.html', '/?by=runtime']) {
     assert.equal(requestedVenue(new URL(origin+'/'+path+suffix)),id)

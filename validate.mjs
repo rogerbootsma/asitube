@@ -8,6 +8,7 @@ import {entryPages,pageHead,sitemap} from './pages.mjs';
 import {Script} from 'node:vm';
 import {execFileSync} from 'node:child_process';
 const stationFiles=['station-core.js','station.js','station-guests.js']
+const houseFiles=['house-core.js','house.js','house-guests.js']
 // Standalone lazy modules, required exports and limits in gzip bytes.
 const sceneModules={'seat-animals.js':['makeAnimal',17000],'people.js':['makePerson',60000],'fox.js':['cadillacFox',30000],'cat.js':['cadillacCat',33000],'ocean.js':['mountOcean',150000],'island.js':['island',60000],'skies.js':['skies',90000],'night.js':['night',20000],'sound.js':['sound',8000]}
 // One shape file per body, fetched when the first person with that body comes in.
@@ -17,7 +18,7 @@ const foxFiles=['fox/fox.bin','fox/fox-coat.bin']
 const root=resolve('dist');let refs=0;
 const files=await readdir(root,{recursive:true});
 for(const file of files){
-  if(classicFiles.includes(file)||stationFiles.includes(file))continue
+  if(classicFiles.includes(file)||stationFiles.includes(file)||houseFiles.includes(file))continue
   if(Object.hasOwn(sceneModules,file)||file==='cadillac-upholstery.js') {
     // Pages checks committed assets without installing build-time dependencies.
     const source=await readFile(resolve(root,file),'utf8')
@@ -70,11 +71,11 @@ for(const [name,sha] of Object.entries(brand)){
 const manifest=JSON.parse(await readFile(resolve(root,'site.webmanifest'),'utf8'));
 if(manifest.start_url!=='/'||manifest.name!=='ASITube'||manifest.icons.length!==2||[192,512].some(n=>!manifest.icons.some(i=>i.src==='/art/asitube/icon-'+n+'.png'&&i.sizes===n+'x'+n&&i.type==='image/png')))throw Error('Check ASITube app icons');
 const allow=new Set([
-  ...classicFiles,...stationFiles,...Object.keys(brand),'site.webmanifest','cadillac-upholstery.js','seat-animals.js','people.js',...peopleFiles,'fox.js',...foxFiles,'cat.js','cat/cat.bin','cabin-samples.webp',
+  ...classicFiles,...stationFiles,...houseFiles,'house/house.bin',...Object.keys(brand),'site.webmanifest','cadillac-upholstery.js','seat-animals.js','people.js',...peopleFiles,'fox.js',...foxFiles,'cat.js','cat/cat.bin','cabin-samples.webp',
   ...photos,
   ...'boot.js scene.js ocean.js island.js skies.js night.js sound.js flow.js flow.css featured.json react-license.txt 404.html about.html app.js cinema.css cinema.js CNAME contact.js identity.html index.html legal.html mark.svg player.css player.html player.js privacy.html robots.txt sitemap.xml style.css three-license.txt world.js'.split(' '),
   ...'asitube-logo.svg asitube-mark-transparent.png asitube-mark.svg social-card-1200x630.png social-card.svg video-watermark-150.png youtube-avatar-800.png youtube-avatar.svg youtube-banner-2560x1440.png youtube-banner-mobile-preview.png youtube-banner.svg'.split(' ').map(name=>'brand/'+name),
-  'station/index.html','cinema/index.html','sea/index.html','cadillac/index.html','@ASITube/flow/index.html',...ids.map(id=>'watch/yt/'+id+'/index.html')
+  'station/index.html','clouds/index.html','cinema/index.html','sea/index.html','cadillac/index.html','@ASITube/flow/index.html',...ids.map(id=>'watch/yt/'+id+'/index.html')
 ]);
 for(const name of files){
   if(!(await stat(resolve(root,name))).isFile())continue;
@@ -140,6 +141,22 @@ for(const name of stationFiles){
 if(stationTotal>=340000)throw Error('Combined station budget exceeded')
 execFileSync(process.execPath,['--experimental-vm-modules','desktop/check-station.mjs'],{stdio:'inherit'})
 console.log('Lazy station gzip bytes',stationTotal)
+// The Cloud House: its three modules carry one version, and its model is the one the page was built for.
+const houseModules=Object.fromEntries(await Promise.all(houseFiles.map(async name=>[name,await readFile('dist/'+name,'utf8')]))),houseModel=await readFile('dist/house/house.bin')
+const houseVersion=createHash('sha256').update(houseFiles.map(name=>houseModules[name].replace(/\?v=[0-9a-f]{16}"/g,'"').replaceAll('\r\n','\n')).join('\n')).digest('hex').slice(0,16)
+let houseTotal=0
+for(const name of houseFiles){
+  checkSource(name,houseModules[name])
+  execFileSync(process.execPath,['--input-type=module','--check'],{input:houseModules[name]})
+  if([...houseModules[name].matchAll(/"\.\/house-(?:core|guests)\.js\?v=([0-9a-f]{16})"/g)].some(m=>m[1]!==houseVersion))throw Error('Mixed house modules '+name)
+  const bytes=gzipSync(houseModules[name],{level:9}).length
+  if(bytes>=150000)throw Error('House module over budget '+name)
+  houseTotal+=bytes
+}
+if(houseTotal>=340000||houseModel.length>4e6)throw Error('House over budget')
+if(!/export\s*\{[^}]*\bcreateHouse\b/.test(houseModules['house.js'])||!houseModules['house.js'].includes('Cloud Lab by Lovis Odin')||!flow.includes('/house.js?v=')||!flow.includes(houseVersion)||
+  !flow.includes(createHash('sha256').update(houseModel).digest('hex').slice(0,16)))throw Error('Stale house loader')
+console.log('Cloud House',houseTotal,'gzip bytes of code,',houseModel.length,'bytes of model, loaded only in that venue')
 for(const [name,[,limit]] of Object.entries(sceneModules)){
   const buf=await readFile('dist/'+name)
   checkSource(name,buf.toString())

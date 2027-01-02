@@ -6,12 +6,13 @@ const card={image:site+'brand/social-card-1200x630.png',width:1200,height:630}
 const about='Explore AI films in ASITube’s virtual cinemas. On desktop, connect your YouTube channel to read and post comments while watching.'
 const rooms={
   'station/':['Orbital Station','Watch AI films from a space station above Earth.'],
+  'clouds/':['Cloud House','Watch AI films in a house that flies above the clouds, with a pool under the screen and a bar at the back.'],
   'cinema/':['Classic Cinema','Watch AI films in a red velvet cinema with an animated audience.'],
   'sea/':['Open Sea','Watch AI films afloat, with a tropical island and changing weather.'],
   'cadillac/':['Cadillac in Space','Watch AI films from the back seat of a Cadillac among the stars.'],
 }
 export function entryPages(films){
-  return ['','cinema/','station/','sea/','cadillac/','@ASITube/flow/',...films.map(f=>'watch/yt/'+f.id+'/')]
+  return ['','cinema/','station/','clouds/','sea/','cadillac/','@ASITube/flow/',...films.map(f=>'watch/yt/'+f.id+'/')]
 }
 export function pageHead(path,films){
   const id=path.match(/^watch\/yt\/([\w-]{11})\/$/)?.[1]

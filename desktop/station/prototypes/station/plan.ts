@@ -76,3 +76,8 @@ export const places:Record<string,Place>={
   observatory:{name:'Observatory',eye:[0,-2.15,8.4],look:[0,-2.75,-2],fov:70},
   glass:{name:'Window in the floor',eye:[-1.95,-2.1,1.4],look:[.2,-3.9,-.9],fov:66},
 }
+
+// For the small guests (guests.ts): the seats that stay free, where the light is worked out for them, and the steps of the cinema.
+export const free=['sack ivory 5','nest 22']
+export const lit:{lo:[number,number,number];hi:[number,number,number]}={lo:[-4.4,.12,-2.4],hi:[4.4,2.7,6]}
+export const ground=(z:number)=>z<.95?0:z<4.15?.75:1.5

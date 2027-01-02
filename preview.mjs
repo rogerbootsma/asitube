@@ -17,7 +17,7 @@ http.createServer(async(req,res)=>{
       return
     }
     const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname)
-    if(/^\/(station|cinema|sea|cadillac)$/.test(pathname)){
+    if(/^\/(station|clouds|cinema|sea|cadillac)$/.test(pathname)){
       res.writeHead(301,{Location:pathname+'/'+new URL(req.url,'http://localhost').search}).end()
       return
     }

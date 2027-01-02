@@ -1,3 +1,5 @@
+/* The Cloud House uses the same layout as the station, with a sky of its own behind it. */
+.stationHost.houseHost { background:linear-gradient(#3d6694,#b9c6d4 62%,#39516b) }
 .stationHost { background:radial-gradient(ellipse at 40% 90%,#15334c,#040914 75%) }
 .stationNotice {position:absolute; left:50%; transform:translateX(-50%); top:12px; z-index:4; width:max-content; padding:9px 16px; background:#0b1528f7; border-radius:20px; color:#edfbff; display:flex; align-items:center; gap:12px}
 .watch[data-room=browse] .stationNotice{top:46%}
@@ -10,7 +12,7 @@
 .stationMenu select{min-width:0;max-width:72%}
 .stationCredits {font-size:14px;line-height:1.55;overflow-wrap:anywhere; padding:12px 0}
 .stationCredits summary,.stationCredits a{color:#bcffe8;cursor:pointer}
-#root .watch[data-room=drive-in] .asi-cinema[data-venue=station]{
+#root .watch[data-room=drive-in] .asi-cinema:is([data-venue=station],[data-venue=house]){
   &[data-wide=false]{
     margin-top:0;
     & .asi-stage{--view-height:100dvh}
@@ -34,7 +36,7 @@
 }
 
 /* Reveal only the requested edge during playback. Keep open panels and keyboard focus usable. */
-#root .watch[data-room=drive-in][data-cinema-full][data-film-playing]:has(.asi-cinema[data-venue=station]) {
+#root .watch[data-room=drive-in][data-cinema-full][data-film-playing]:has(.asi-cinema:is([data-venue=station],[data-venue=house])) {
   &:not([data-cinema-edge=top]):not(:has(.watchStrip :focus-visible,.filmLabel [role=alert],.rimPanel:popover-open)) > .watchStrip,
   &:not([data-cinema-edge=bottom]):not(:has(.asi-panel:not([hidden]),.watchBar form,.watchBar :focus-visible,.asi-tools :focus-visible,.asi-center:focus-visible,.asi-expand:focus-visible,.stopLight:focus-visible))
     :is(.asi-tools,.watchBar,.asi-expand,.stopLight) {
@@ -44,7 +46,7 @@
   }
 }
 
-#root .watch:has(.asi-cinema[data-venue=station][data-wide=false]) .watchStrip .flowSwitch {
+#root .watch:has(.asi-cinema:is([data-venue=station],[data-venue=house])[data-wide=false]) .watchStrip .flowSwitch {
   display:inline-flex;
   color:#e4ebff;
   &[aria-pressed=true]{color:#bbffdf}

@@ -101,7 +101,7 @@
     .filmPass:is([data-pass="0"],[data-pass="2"],[data-pass="4"],[data-pass="6"]) { visibility:hidden !important; }
 }
 /* Reserve the same column in the 3D view, projected player and hit targets. */
-#root .watch[data-room=drive-in] .asi-cinema:is([data-venue=classic],[data-venue=station])[data-wide=false] {
+#root .watch[data-room=drive-in] .asi-cinema:is([data-venue=classic],[data-venue=station],[data-venue=house])[data-wide=false] {
   & .asi-stage:has(.ytComment):not(:has(.asi-panel:not([hidden]))) {
     --discussion-left:calc(var(--discussion-width) + 2 * var(--discussion-gap));
     & .asi-view, & .asi-dock .asi-screen:has(.player), & .cinemaFlow {left:var(--discussion-left)}

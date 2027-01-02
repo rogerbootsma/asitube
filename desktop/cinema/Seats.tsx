@@ -44,13 +44,13 @@ const load:Plan['load']=async (id,ctx)=>{
   const mod:typeof import('./seatAnimals')=await import(path).catch(e=>{retry++;throw e})
   return mod.makeAnimal(id,resource,ctx)
 }
-export function useRoomSeats(name:'classic'|'station',crowd:boolean){
+export function useRoomSeats(name:'classic'|'station'|'house',crowd:boolean){
   const valid=(seats:Seats)=>{
     const seen=new Set<string>()
     if(seats&&typeof seats==='object'&&Object.values(seats).filter(isPerson).length>mostPeople)return false
     return seats && !Array.isArray(seats) && typeof seats==='object' && Object.entries(seats).every(([key,id])=>{
       const i=+key
-      if(!Number.isInteger(i)||String(i)!==key||(name==='classic'?i<0||i>=60:i<12||i>34))return false
+      if(!Number.isInteger(i)||String(i)!==key||(name==='classic'?i<0||i>=60:(i<12||i>34)&&!(name==='house'&&i>=45&&i<=49)))return false
       if(id==='')return true
       if(id==='fox'||id==='cat'||(!eligible(id)&&id!=='frog'&&!(name==='classic'&&isPerson(id)))||seen.has(id))return false
       seen.add(id);return true
@@ -187,7 +187,7 @@ export function SeatsPanel({venue,yours,views,sit,guests,seats,change,selected,r
         <div className="seatGrid" data-room={venue}>
           {guests.map((p,i)=><button type="button" key={p.id} title={title(p)} aria-label={title(p)}
             aria-pressed={p.id===index} disabled={p.id===yours} data-full={!!seats[p.id]} onClick={()=>choose(p.id)}>
-            {p.id===yours?'You':venue==='Classic Cinema'?p.label:venue==='Station'?i+1:p.label}
+            {p.id===yours?'You':venue==='Classic Cinema'?p.label:venue==='Station'||venue==='Cloud House'?i+1:p.label}
           </button>)}
         </div>
       </details>

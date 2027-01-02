@@ -6,6 +6,7 @@ import type { CinemaProps, Cue } from '../../contracts/types'
 import { venues, type Venue } from '../core/venue'
 import { FlowSwitch } from '../FlowSwitch'
 import { Station, useStationControls, prepareStation } from './Station'
+import { House, useHouseControls, prepareHouse } from './House'
 import { Classic, prepareClassic, useClassicControls } from './Classic'
 import { useCompanions } from './avatars/Companions'
 import { cueAt, pose } from './cues'
@@ -91,14 +92,18 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
   const venue = props.initialVenue
   const desert = venue === 'desert'
   const station = venue === 'station'
+  const house = venue === 'house'
+  const previousHouse = useRef<Venue>('desert')
+  const [houseError, houseFailed] = useState(false)
+  const cloud = useHouseControls(!!props.children)
   const previousStation = useRef<Venue>('desert')
   const [stationError, stationFailed] = useState(false)
   const orbit = useStationControls(!!props.children)
   useEffect(() => {
-    if (!stationError) return
-    const id = setTimeout(() => stationFailed(false),6000)
+    if (!stationError && !houseError) return
+    const id = setTimeout(() => { stationFailed(false); houseFailed(false) },6000)
     return () => clearTimeout(id)
-  },[stationError])
+  },[stationError,houseError])
   const classic = venue === 'classic'
   const controls = useClassicControls()
   const previousRoom = useRef<Venue>('desert')
@@ -106,6 +111,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
   const [clearView, clear] = useState(false)
   useLayoutEffect(() => {
     if (!station) previousStation.current = venue
+    if (!house) previousHouse.current = venue
     if (!classic) previousRoom.current = venue
   }, [venue])
   useEffect(() => {
@@ -221,7 +227,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
   const canvas = useRef<HTMLCanvasElement>(null)
   const renderer = useRef<Renderer | null>(null)
   const [drive, setDrive] = useState(moods.desert.includes(saved[4]) ? saved[4] : moods.desert[0])
-  const movieKey = (desert || station) &&
+  const movieKey = (desert || station || house) &&
     filmSelected ? props.initialVideoKey : null
   const edges = thumbnail && thumbnail.key===movieKey ? thumbnail : null
   useEffect(()=>{
@@ -594,8 +600,8 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
   const youtubeFilm = filmSelected && props.initialVideoKey?.startsWith('yt:')
   const dashboard = desert && youtubeFilm && !failed
   const showBar = youtubeFilm && !wide && (!desert || (dashboard && !hiddenBar))
-  const signoffVenue = {desert:'cosmic_convertible', station:'iss_cupola', classic:'classic_cinema', ocean:undefined}[venue]
-  const canMatch = (dashboard || classic || station) && props.consent && !still
+  const signoffVenue = {desert:'cosmic_convertible', station:'iss_cupola', classic:'classic_cinema', ocean:undefined, house:undefined}[venue]
+  const canMatch = (dashboard || classic || station || house) && props.consent && !still
   useEffect(() => {
     if (!showBar) return
     // The composer handles its own Escape. After a pan or a keyboard
@@ -678,14 +684,16 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
     if (!canMatch || !embed) return
     if (glow==='Off') setGlow('Artwork')
     if (station) orbit.center()
+    else if (house) cloud.center()
     else if (classic) controls.center()
     else view.center()
     stopLight.current = startGlow(embed,liveZones,lightMessage,croppedVideo)
   }
-  const centerView = station ? orbit.center : classic ? controls.center : ocean ? () => resetSea(n => n+1) : view.center
+  const centerView = station ? orbit.center : house ? cloud.center : classic ? controls.center : ocean ? () => resetSea(n => n+1) : view.center
   const seaZoom = useRef<(factor:number)=>void>(()=>{})
   function zoomBy(k:number) {
     if (station) orbit.settings.scene.current?.zoom(k)
+    else if (house) cloud.settings.scene.current?.zoom(k)
     else if (classic) controls.settings.zoomRef.current(k)
     else if (ocean) seaZoom.current(k)
     else view.zoomBy(k)
@@ -717,8 +725,8 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
   return (
     <section ref={room} className="asi-cinema" data-venue={venue} data-sea-focus={clearView && !filmSelected} aria-label="Screening room" data-wide={wide} data-compact={compact}
       data-front-screen={raised ? 'raised' : undefined}
-      data-classic-rim={(classic || station) && rimEnabled && !wide && !still ? 'on' : undefined}
-      style={classic || station ? {
+      data-classic-rim={(classic || station || house) && rimEnabled && !wide && !still ? 'on' : undefined}
+      style={classic || station || house ? {
         '--rim-opacity':(halo==='Soft' ? .48 : 1)*Math.min(1,haloSettings.intensity/100),
         '--spread':haloSettings.distance/100, '--color':haloSettings.saturation/100,
         '--gain':Math.max(1,haloSettings.intensity/100),
@@ -733,6 +741,14 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
               if (filmSelected) input.onReturnToFlow?.()
             }}
             onLoss={() => { stationFailed(true); setVenue(previousStation.current) }} />
+            : house ? <House key={mode} eco={mode==='ECO'||mode==='AUTO'&&autoEco()} {...cloud.settings} watching={filmSelected} wide={wide} still={still} state={props.filmState}
+            live={croppedVideo} palette={edges?.zones ?? input.screenPalette} onLeave={() => setVenue(previousHouse.current)}
+            onReturnToFlow={() => {
+              clear(false)
+              cloud.settings.scene.current?.go('back', undefined, true)
+              if (filmSelected) input.onReturnToFlow?.()
+            }}
+            onLoss={() => { houseFailed(true); setVenue(previousHouse.current) }} />
             : classic ? <Classic key={mode} {...controls.settings}
             film={filmSelected ? props.initialVideoKey ?? null : null}
             onReturnToFlow={() => {
@@ -784,10 +800,10 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
         </div>
         <Dock
           center={wide ? undefined : {
-            label: filmSelected && (classic || station) ? 'Center on video' : 'Center view',
+            label: filmSelected && (classic || station || house) ? 'Center on video' : 'Center view',
             run: centerView,
           }}
-          onVenueOpen={classic || station ? undefined : prepareClassic}
+          onVenueOpen={classic || station || house ? undefined : prepareClassic}
           driverLabel="Seats"
           extra={
             <>
@@ -816,6 +832,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                 </svg>
               </button>
               {stationError && <span className="classicFallback" role="status">Station graphics interrupted. Try again in Venue.</span>}
+              {houseError && <span className="classicFallback" role="status">Cloud House graphics interrupted. Try again in Venue.</span>}
               {classicError && <span className="classicFallback" role="status">Classic Cinema couldn’t load. Try again in Venue.</span>}
               <span className="asi-room-name">{venues[venue]}</span>
               {((privateRide && dashboard) || (classic && filmSelected)) &&
@@ -856,8 +873,8 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                         key={v}
                         title={venues[v]}
                         aria-pressed={venue === v}
-                        onPointerEnter={v==='station' ? prepareStation : v==='classic' && !classic ? prepareClassic : undefined}
-                        onClick={() => { clear(false); stationFailed(false); setClassicError(false); setSeaError(false); setVenue(v) }}
+                        onPointerEnter={v==='station' ? prepareStation : v==='house' ? prepareHouse : v==='classic' && !classic ? prepareClassic : undefined}
+                        onClick={() => { clear(false); stationFailed(false); houseFailed(false); setClassicError(false); setSeaError(false); setVenue(v) }}
                       >
                         {venues[v]}
                       </button>
@@ -865,6 +882,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                   </div>
                 </div>
                 {station && orbit.about}
+                {house && cloud.about}
                 {seaError && <p role="status">Open Sea is unavailable. Try again or choose another venue.</p>}
                 {ocean && (
                   <div className="asi-settings">
@@ -899,7 +917,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                 />}
               </>
             ),
-            Driver: station ? orbit.crew : classic ? controls.audience : (
+            Driver: station ? orbit.crew : house ? cloud.crew : classic ? controls.audience : (
               <>
                 {ocean ? <SeaCast animals={animals} change={ids=>{setViewer(true);updateCrew(ids)}} floats={floats} list={catalogue} pick={updateFloats} beach={seaNow?.place==='beach'}/> :
                   desert && !failed && <SeatMenu ride={ride} change={change} center={view.center}
@@ -958,8 +976,8 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                 </div>
                 <small>{lookHelp}</small>
               </div>
-              {(classic || station) ? <>
-              {station ? orbit.view : controls.view}
+              {(classic || station || house) ? <>
+              {station ? orbit.view : house ? cloud.view : controls.view}
               {filmSelected && <div className="frameSettings">
                 <div><strong>Rim Lights</strong><span>{rimEnabled ? 'On' : 'Off'}</span></div>
                 {frameControls}
@@ -1103,7 +1121,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
                     Auto paused these effects for smoother motion. They’ll return when the frame rate stabilizes.
                   </small>
                 )}
-                {(desert || classic || station) && (
+                {(desert || classic || station || house) && (
                   <label className="asi-lift cinemaGlow">
                     Cinema Glow <output>{!rimEnabled ? 'Off' : halo==='Soft' ? 'Subtle' : 'Vivid'}</output>
                     <input type="range" min="0" max="2" step="1" aria-label="Cinema Glow"

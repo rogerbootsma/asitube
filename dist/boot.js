@@ -58,7 +58,7 @@
   }
   let room='desert'
   try{room=sessionStorage.getItem('asi:venue')||room}catch{}
-  const other=/^\/(station|cinema|sea)\//.test(location.pathname)||['station','cinema','sea'].some(v=>params.has(v))
+  const other=/^\/(station|clouds|cinema|sea)\//.test(location.pathname)||['station','clouds','cinema','sea'].some(v=>params.has(v))
   if(!other&&(room==='desert'||location.pathname==='/cadillac/'))early('preload','/scene.js'+version,'script')
   if(location.protocol==='https:')early('preconnect','https://asitube-assets.pages.dev')
   const root=document.createElement('main')

@@ -1040,14 +1040,14 @@ body:has(.watch:not([data-room="browse"]),[aria-label="Film preview"],dialog[ope
     .asi-panel:not([hidden]), .watchBar form, .watchBar [aria-pressed=true],
     .classicHost:active, .asi-screen .player[data-corner],
     .rimPanel:popover-open, .filmLabel [role=alert],
-    .asi-cinema:is([data-venue=classic],[data-venue=station]) ~ .watchStrip:hover,
+    .asi-cinema:is([data-venue=classic],[data-venue=station],[data-venue=house]) ~ .watchStrip:hover,
     :is(.watchStrip, .asi-tools, .watchBar) :focus-visible,
     :is(.asi-expand, .stopLight):focus-visible
-  )):not(:has(.asi-cinema:is([data-venue=classic],[data-venue=station]) .asi-dock:hover):not(:has(.asi-screen:hover)))
+  )):not(:has(.asi-cinema:is([data-venue=classic],[data-venue=station],[data-venue=house]) .asi-dock:hover):not(:has(.asi-screen:hover)))
   :is(.watchStrip, .asi-tools, .watchBar, .asi-expand, .stopLight) {
     opacity: 0;
     @media (prefers-reduced-motion: no-preference) { transition-duration: var(--menu-hide-duration); }
-    &:not(.asi-cinema:is([data-venue=classic],[data-venue=station]) ~ .watchStrip), & * { pointer-events: none !important; }
+    &:not(.asi-cinema:is([data-venue=classic],[data-venue=station],[data-venue=house]) ~ .watchStrip), & * { pointer-events: none !important; }
   }
 }
 
@@ -1118,7 +1118,7 @@ body:has(.watch:not([data-room="browse"]),[aria-label="Film preview"],dialog[ope
 }
 .asi-cinema .asi-panel .castSeats [aria-label="Favorite"] {font-size: 17px}
 .castSeats .seatGrid {display: grid; grid-template-columns: repeat(auto-fit,minmax(80px,1fr)); gap: 4px; padding: 6px 0}
-.castSeats .seatGrid[data-room="Station"] {grid-template-columns: repeat(6,minmax(0,1fr))}
+.castSeats .seatGrid[data-room="Station"], .castSeats .seatGrid[data-room="Cloud House"] {grid-template-columns: repeat(6,minmax(0,1fr))}
 .castSeats .seatGrid[data-room="Classic Cinema"] {grid-template-columns: repeat(5,minmax(0,1fr))}
 .asi-cinema .asi-panel .castSeats .seatGrid button {padding: 4px; font-size:12px}
 .castSeats .seatGrid button[data-full=true] {box-shadow: inset 0 -3px #69e2b9}

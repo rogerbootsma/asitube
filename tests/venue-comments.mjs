@@ -24,7 +24,7 @@ export async function testComments(page,root,film){
   const panel=page.locator('.ytComment')
   const field=panel.locator('textarea')
   const sign=panel.getByRole('checkbox')
-  for(const [path,id] of [['cadillac','desert'],['station','station'],['cinema','classic'],['sea','ocean']]){
+  for(const [path,id] of [['cadillac','desert'],['station','station'],['clouds','house'],['cinema','classic'],['sea','ocean']]){
     console.log('Checking',path)
     await page.goto(root+'/'+path+'/?film='+film,{waitUntil:'domcontentloaded'})
     await page.locator('.asi-cinema[data-venue='+id+']').waitFor()

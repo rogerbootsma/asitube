@@ -1,0 +1,7 @@
+Cloud engine for ASITube, December 2026. Original code.
+
+Ideas learned from, no code copied:
+- Cloud Lab by Lovis Odin, MIT licence, https://github.com/lovisdotio/cloud-lab
+  (clouds built from seeded ellipsoids, a cached light volume, several orders of scattering)
+- Vitrine by Felix Yang, MIT licence, https://github.com/felixpy/vitrine
+  (temporal rebuilding of a low resolution cloud picture, clipping of its history)

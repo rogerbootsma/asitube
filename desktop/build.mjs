@@ -4,9 +4,14 @@ import {gzipSync} from 'node:zlib'
 import films from '../src/catalog.json' with {type:'json'}
 import {buildClassic} from './build-classic.mjs'
 import {buildStation} from './build-station.mjs'
+import {buildHouse} from './build-house.mjs'
 import {sha} from './classic-delivery.mjs'
 import {slim} from './sea/open/slim.mjs'
 const stationVersion=await buildStation()
+// The Cloud House: three modules, and one file with its shape and its soft light (desktop/house/make/pack.ts).
+const houseVersion=await buildHouse(),houseModel=await readFile('desktop/house/model/house.bin')
+await mkdir('dist/house',{recursive:true})
+await writeFile('dist/house/house.bin',houseModel)
 const classicVersion=await buildClassic()
 const upholstery=await build({entryPoints:['desktop/cinema/upholstery/index.ts'],bundle:true,format:'esm',target:'es2022',minify:true,write:false,metafile:true})
 if(Object.keys(upholstery.metafile.inputs).some(path=>!path.startsWith('desktop/cinema/upholstery/')))throw Error('Unexpected upholstery dependency')
@@ -66,7 +71,7 @@ for(const code of bodies){
 console.log('people.js',peopleCode.length,gzipSync(peopleCode,{level:9}).length)
 await writeFile('dist/people.js',peopleCode)
 const options={bundle:true,format:'iife',jsx:'automatic',minify:true,target:'es2022',write:false,metafile:true,
-  alias:{three:'three/src/Three.Core.js'},define:{__STATION_VERSION__:JSON.stringify(stationVersion),__CLASSIC_VERSION__:JSON.stringify(classicVersion),__STUDIO__:'false','process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_RC2_ASSETS':'""'}}
+  alias:{three:'three/src/Three.Core.js'},define:{__HOUSE_VERSION__:JSON.stringify(houseVersion),__HOUSE_BYTES__:String(houseModel.length),__HOUSE_MODEL__:JSON.stringify(sha(houseModel).slice(0,16)),__STATION_VERSION__:JSON.stringify(stationVersion),__CLASSIC_VERSION__:JSON.stringify(classicVersion),__STUDIO__:'false','process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_RC2_ASSETS':'""'}}
 options.define.__SEAT_ANIMALS__=JSON.stringify(sha(animalCode).slice(0,16))
 options.define.__SEAT_PEOPLE__=JSON.stringify(sha(Buffer.concat(peopleParts)).slice(0,16))
 options.define.__FOX_VERSION__=JSON.stringify(sha(Buffer.concat(foxParts)).slice(0,16))
@@ -76,7 +81,7 @@ for(const [file,entry] of [['scene','cinema/renderer.ts'],['flow','entry.tsx']])
   const result=await build({tsconfigRaw:{},...options,entryPoints:['desktop/'+entry],outfile:'dist/'+file+'.js',globalName:file==='scene'?'ASIScene':undefined})
   for(const path of Object.keys(result.metafile.inputs)){
     if(path.startsWith('desktop/cinema/upholstery/'))throw Error('Eager upholstery dependency '+path)
-    if(/^desktop\/(classic|station|fox|cat)\//.test(path)||(file==='flow'&&/^node_modules\/three\//.test(path)))throw Error('Eager scene dependency '+path)
+    if(/^desktop\/(classic|station|house|fox|cat)\//.test(path)||(file==='flow'&&/^node_modules\/three\//.test(path)))throw Error('Eager scene dependency '+path)
     if(!/^(desktop\/|src\/(art\.js|catalog\.json|playbackMenus\.ts|cabinLayers\.ts|playlists\.ts)$|node_modules\/(three|react|react-dom|scheduler)\/)/.test(path)||/\.private\.|localCabin|localCast\/|^private\//.test(path))throw Error(path)
   }
   for(const output of result.outputFiles){

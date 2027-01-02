@@ -9,7 +9,7 @@ import {createProps} from '../audience/props'
 import {POSE,RIG,skinMaterial} from '../audience/skin'
 import type {Place} from './model'
 import {base} from './light'
-import {boxes,screen,seats} from './plan'
+import {boxes,free as FREE,ground,lit,screen,seats} from './plan'
 import sacks from './sacks.json'
 
 // The small guests of the classic cinema, on the low leather sacks of the station.
@@ -26,7 +26,7 @@ type Level=0|1|2
 type V3=[number,number,number]
 const PLACES=seats.map((s,i)=>({s,i})).filter(q=>q.s.kind==='sack').map(({s,i})=>({seat:i,name:s.label,at:s.at,couple:!!s.couple}))
 const N=PLACES.length
-// Who sits with whom. Everybody else in the cast shares the single sacks; two of these stay free for you.
+// Who sits with whom. Everybody else in the cast shares the single sacks; some of these stay free for you (plan.ts).
 const PAIRS:Record<string,[string,string]>={
   'nest for two 1':['043','536'],            // two romantics, in front of the screen
   'sack for two 3':['088','547'],            // two who cannot stop giggling
@@ -35,14 +35,14 @@ const PAIRS:Record<string,[string,string]>={
   'nest for two 16':['416','412'],           // granny takes the baby to its first film
   'nest for two cognac 19':['041','428'],    // one tells the ending, one hears every whisper
 }
-const FREE=['sack ivory 5','nest 22']
 // Numbers of the sacks: hollow above the floor, middle of the seat, outline.
-const kinds={nest:{hollow:.19,ahead:0,a:.5,b:.47},'nest for two':{hollow:.19,ahead:0,a:.835,b:.49},sack:{hollow:.135,ahead:.06,a:.47,b:.47},'sack for two':{hollow:.135,ahead:.06,a:.80,b:.49}} as const
+const kinds={nest:{hollow:.19,ahead:0,a:.5,b:.47},'nest for two':{hollow:.19,ahead:0,a:.835,b:.49},sack:{hollow:.135,ahead:.06,a:.47,b:.47},stool:{hollow:0,ahead:0,a:.2,b:.2},'sack for two':{hollow:.135,ahead:.06,a:.80,b:.49}} as const
 type Kind=keyof typeof kinds
-const kindOf=(n:string)=>(n.startsWith('nest')?'nest':'sack')+(n.includes('for two')?' for two':'') as Kind
+const kindOf=(n:string)=>n.startsWith('stool')?'stool':(n.startsWith('nest')?'nest':'sack')+(n.includes('for two')?' for two':'') as Kind
 const heights=Object.fromEntries(Object.entries(sacks.at).map(([k,v])=>[k,Uint8Array.from(atob(v as string),c=>c.charCodeAt(0))])) as Record<Kind,Uint8Array>
 // Height of a sack above the floor: x to its side, y ahead, from its middle.
 function heightAt(k:Kind,x:number,y:number){
+  if(k==='stool')return 0
   const {nx,ny,cell,step}=sacks,u=x/cell+(nx>>1),v=y/cell+(ny>>1),i=Math.floor(u),j=Math.floor(v);if(i<0||j<0||i>=nx-1||j>=ny-1)return 0
   const h=heights[k],f=u-i,g=v-j,o=j*nx+i;return ((h[o]*(1-f)+h[o+1]*f)*(1-g)+(h[o+nx]*(1-f)+h[o+nx+1]*f)*g)*step
 }
@@ -61,7 +61,7 @@ const roomy=spots.map(p=>{
 })
 
 // ---- the light of the station, in the words of the audience's shaders
-const NX=10,NY=4,NZ=10,LO:V3=[-4.4,.12,-2.4],HI:V3=[4.4,2.7,6]
+const NX=10,NY=4,NZ=10,LO=lit.lo,HI=lit.hi
 const v3=(a:readonly number[])=>`vec3(${a.map(v=>v.toFixed(4)).join()})`,room=boxes[0]
 // A fragment shader may use 16 pictures on many cards, and the skin alone takes 10: so no map of the far shadows for the guests.
 const own_=(()=>{const far=/\n\s*else\{\s*q=\(farMatrix[\s\S]*?\n\s*\}\n/;if(!far.test(base))throw Error('sunAt in light.ts has changed');return base.replace(far,()=>'\n  else return smoothstep(0.,.04,k)*crowdSun(p);\n')})()
@@ -344,8 +344,6 @@ void main(){vec3 V=normalize(cameraPosition-world),N=normalize(shape);if(dot(N,V
     flights.push({way:new T.Box3().setFromPoints([from,w.set(from.x+speed.x*far,end,from.z+speed.z*far),v.set(from.x,from.y+Math.max(0,speed.y)**2/19.62,from.z)]).expandByScalar(.03),until:clock+Math.min(life,hit+hop)+.1})
     for(let a=90*4;a<b.length;a+=4)if(Math.abs(b[a]-from.x)<1e-5&&Math.abs(b[a+1]-from.y)<1e-5&&Math.abs(b[a+3]-clock)<1e-3){(fate.array as Float32Array)[a+1]=Math.min(low,from.y)+.011;fate.needsUpdate=true}
   }
-  // The steps of the cinema: where the second and the third floor begin.
-  const ground=(z:number)=>z<.95?0:z<4.15?.75:1.5
   let nextCue=2,nextPair=9
   function direct(dt:number){
     // With a film: something happens in it every few seconds. Without: they look at the Earth, and it is quieter.

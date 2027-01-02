@@ -200,7 +200,7 @@ export function CinemaApp({ data }: { data: Data }) {
   useEffect(() => {
     document.title = current ? current.title + ' — ASITube' : 'ASITube — Video Flow'
   }, [current?.title])
-  const closeFilm = current ? () => navigate(venue === 'classic' || venue === 'station' ? route : collection, current.video_key) : undefined
+  const closeFilm = current ? () => navigate(venue === 'classic' || venue === 'station' || venue === 'house' ? route : collection, current.video_key) : undefined
   const sequence = selected.length ? mix : films
   const following = current ? sequence[(sequence.indexOf(current) + 1) % sequence.length] : undefined
   const [upcoming, setUpcoming] = useState<string[]>([])
