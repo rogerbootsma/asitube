@@ -47,6 +47,13 @@ export const housePlugin = {name: 'house', setup(c) {
       ["bool in_=indoors(P+N*.03);", "bool in_=zone!=7&&indoors(P+N*.03);"],
       ["pixel=vec4(develop(col),kind==", "pixel=vec4(develop(mist(col,P,cameraPosition)),kind=="],
     ])
+    // On a stool the little stand for a drink would hang in the air. At the bar rail the cup stands on the counter; behind the bar and in the pool there is none.
+    if (/station[\\/]prototypes[\\/]station[\\/]guests\.ts$/.test(path)) text = change(text, [
+      ['const STAND=.30,CUP={x:-.52,ahead:.24}', 'const STAND=.30,CUP={x:-.52,ahead:.24},cupOf=(p:Spot)=>p.k===\'stool\'?{x:-.34,ahead:.50,y:.3575}:{...CUP,y:STAND}'],
+      ['if(p.side>0)return false', "if(p.side>0||p.k==='stool'&&!(p.middle.z>8.6&&p.middle.z<9.4))return false"],
+      ['const cup:V3=[x+CUP.x,p.floor+STAND,p.middle.z-kinds[p.k].ahead-CUP.ahead]', 'const own_=cupOf(p),cup:V3=[x+own_.x,p.floor+own_.y,p.middle.z-kinds[p.k].ahead-own_.ahead]'],
+      ['if(!s?.drink)return;const p=spots[i];v.set(', "if(!s?.drink||spots[i].k==='stool')return;const p=spots[i];v.set("],
+    ])
     return {contents: strip(text), loader: 'ts'}
   })
 }}

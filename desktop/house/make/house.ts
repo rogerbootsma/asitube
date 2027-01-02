@@ -1,6 +1,6 @@
 // The flying house itself, built once on the processor and packed (make/pack.ts). Nothing here runs in the browser.
 import {Solid,type V} from './solid'
-import {barStools,floats,floorAt,floors,hull,pool,railStools,ring,roof,sheer,soffit,wall} from '../plan'
+import {barStools,floats,floorAt,floors,hull,pool,railStools,ring,roof,seats,sheer,soffit,wall} from '../plan'
 const W=wall.x,tau=Math.PI*2
 const ease=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
 export type Put={part:string;at:V;turn?:number;scale?:number|V;tilt?:number;roll?:number}
@@ -157,9 +157,12 @@ export function house(){
   for(let i=0;i<9;i++)puts.push({part:i%3?'Tumbler':'Wine glass',at:[-2.9+i*.13,by+.970,wz-.20-.06*(i%2)],turn:i})
   for(let i=0;i<4;i++)puts.push({part:'Bottle '+kinds[i*2],at:[2.2+i*.15,by+.970,wz-.14],turn:i})
   s.box('Roof cream',0,by+2.98,wz-.12,2*wx+.02,.16,.56,{r:.02,cell:.3});s.box('Light warm',0,by+2.895,wz-.34,2*wx-.3,.012,.02,{r:.003,cell:.3})
-  // Over the counter: a canopy with hanging glasses, and lamps
-  for(const x of [-1.25,0,1.25]){puts.push({part:'Hanging glasses',at:[x,by+2.36,bz(x)-.02],turn:0});s.rod('Brass',[x,by+2.36,bz(x)-.02],[x,soffit(x,bz(x)),bz(x)-.02],.008,6)}
-  for(const x of [-2.55,-.62,.62,2.55]){const z=bz(x)-.06;puts.push({part:'Pendant lamp',at:[x,by+2.06,z]});s.rod('Steel rope',[x,by+2.06,z],[x,soffit(x,z),z],.003,5)}
+  // Over the counter: a canopy with hanging glasses, and lamps. Each has a small rose where it meets the ceiling.
+  const rose=(skin:string,x:number,z:number)=>s.turn(skin,x,soffit(x,z),z,[[.001,-.118],[.012,-.118],[.016,-.108],[.046,-.102],[.050,-.097],[.050,.02]],24)
+  for(const x of [-1.25,0,1.25]){puts.push({part:'Hanging glasses',at:[x,by+2.36,bz(x)-.02],turn:0});
+    // The six rails of a rack rest in two cross bars, and each of those hangs from the ceiling.
+    for(const e of [-1,1]){const z=bz(x)-.02+e*.192,y=by+2.36-.034;s.rod('Brass',[x-.192,y,z],[x+.192,y,z],.0055,10);s.rod('Brass',[x,y,z],[x,soffit(x,z),z],.0055,8);rose('Brass',x,z)}}
+  for(const x of [-2.55,-.62,.62,2.55]){const z=bz(x)-.06;puts.push({part:'Pendant lamp',at:[x,by+2.06,z]});s.rod('Steel rope',[x,by+2.06,z],[x,soffit(x,z),z],.003,5);rose('Bronze',x,z)}
   barStools.forEach(([x,z])=>puts.push({part:'Bar stool',at:[x,by,z],turn:Math.PI+Math.atan2(x,16)}))
   // ---- the rail of the bar: a narrow table along the edge, with its own stools, looking over everybody at the film
   const rz=8.36
@@ -199,8 +202,16 @@ export function house(){
   }
   // A soft line of light where the roof meets the glass
   for(const k of [-1,1])s.tube('Light warm',Array.from({length:24},(_,i)=>{const z=wall.front+.1+i/23*(wall.back-wall.front-.3);return [k*(W-.16),soffit(W-.16,z)-.012,z] as V}),.012,{seg:6,cell:.35})
-  // Two beams carry the hanging seats
-  for(const k of [-1,1]){s.box('Bronze',k*3.16,4.465,4.3,.085,.13,5.2,{r:.012,cell:.4});for(const z of [1.9,4.3,6.7])s.rod('Bronze',[k*3.16,4.5,z],[k*3.16,soffit(3.16,z),z],.014,8)}
+  // Every hanging seat has its own mount in the ceiling, let in between the battens, and a stem straight down to its chain.
+  // `link`: middle of the bolt that holds the topmost link of the chain (see pack.ts).
+  const link={x:3.1285,y:4.2685}
+  for(const q of seats)if(q.kind==='hanging'){
+    const k=Math.sign(q.at.x),x=k*link.x,z=q.at.z,c=soffit(x,z),low=link.y+.072
+    s.turn('Bronze',x,c,z,[[.001,-.190],[.013,-.190],[.021,-.184],[.021,-.150],[.030,-.136],[.112,-.126],[.120,-.120],[.120,-.104],[.112,-.098],[.104,-.096],[.104,.03]],40)
+    s.rod('Bronze',[x,c-.185,z],[x,low-.004,z],.0105,14)
+    s.turn('Bronze',x,low,z,[[.001,-.030],[.027,-.030],[.030,-.027],[.030,-.008],[.024,0],[.0105,.012]],24)
+    for(const e of [-1,1])s.box('Steel brushed',x,link.y+.014,z+e*.0215,.036,.070,.011,{r:.003,cell:.1})
+  }
   // ---- big pots with trees: two by the pool, two at the bar
   const pots:{at:V;r:number;zone:number}[]=[{at:[-6.15,0,-3.55],r:1.05,zone:1},{at:[6.15,0,-3.55],r:1.05,zone:1},{at:[-4.95,2.25,9.6],r:.80,zone:0},{at:[4.95,2.25,9.6],r:.80,zone:0}]
   for(const q of pots){s.zone=q.zone;const [x,y,z]=q.at;s.turn('Stone pot',x,y,z,[[.30*q.r,0],[.33*q.r,.01],[.40*q.r,.20],[.44*q.r,.44],[.445*q.r,.47],[.43*q.r,.485],[.40*q.r,.47],[.39*q.r,.42]],34);s.turn('Soil',x,y,z,[[.395*q.r,.425],[.2*q.r,.44],[.001,.45]],24)}

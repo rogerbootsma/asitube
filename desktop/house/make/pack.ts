@@ -32,6 +32,8 @@ const Z=new T.Matrix4().set(1,0,0,0, 0,0,1,0, 0,-1,0,0, 0,0,0,1)   // Blender's 
 const as=(s:Shape,cell:number,leaf=false):Model=>({name:s.name,glass:s.glass,pos:s.pos,nor:s.nor,uv:s.uv,skin:Uint8Array.from(s.skin,id),levels:s.levels,copies:[],cell,leaf})
 for(let i=12;i<=30;i++){
   const s=station.take(i,i===28||i===29||i===30?[2,3]:[1,2,3].slice(0,i===14||i===15?2:3)),m=as(s,.055)
+  // In the station the hanging seats are clamped to a rail. Here only the chain below that clamp is used; the ceiling mounts are in house.ts.
+  if(i===27)m.levels=m.levels.map(l=>{const keep:number[]=[];for(let t=0;t<l.length;t+=3){const v=[l[t],l[t+1],l[t+2]];if(v.some(a=>s.skin[a]==='Steel brushed')||v.every(a=>s.pos[a*3+2]>-.0565))continue;keep.push(...v)}return Uint32Array.from(keep)})
   for(const l of s.copies as any[])if(l[14]===0){const f=l.slice(0,12) as number[];m.copies.push({zone:0,m:new T.Matrix4().set(f[0],f[1],f[2],f[3],f[4],f[5],f[6],f[7],f[8],f[9],f[10],f[11],0,0,0,1)})}
   if(m.copies.length)models.push(m)
 }
