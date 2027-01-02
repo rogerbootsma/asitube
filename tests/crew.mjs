@@ -48,6 +48,22 @@ assert(car.cat.compiled)
 car.update(frame({t:time+=1/60}),3);drawn=0;car.draw(gl,[0,0,-1,0,0,1,0,0,1,0,0,0,-1.265,-1.195,0,1],P,light);assert.equal(drawn,0)
 // She sits: head below the top of the windshield, and looks at the visitor first
 assert(car.state.face[1]<1.3&&car.state.face[0]<-.25&&car.state.face[2]>.5)
+// In every seat she sits like a person: on the cushion, knees beyond or above its edge, no shin inside it, feet on the floor.
+{
+  const floor=.32,cushion={2:[-.425,.14,.555],3:[.51,1.05,.58],4:[.51,1.05,.58]}
+  for(const seat of [2,3,4])for(const watching of [false,true]){
+    for(let i=0;i<240;i++)car.update(frame({t:time+=1/60,watching}),seat)
+    const M=car.matrix,R=car.cat.rig,at=k=>{const p=R.at[R.id[k]];return [0,1,2].map(c=>M[c]*p[0]+M[4+c]*p[1]+M[8+c]*p[2]+M[12+c])},[edge,,top]=cushion[seat],name=seat+(watching?' film':'')
+    assert(Math.abs(at('root')[1]-top-.06)<.03&&at('root')[2]>edge+.1,'hips on the seat '+name)
+    for(const k of ['L','R']){
+      const knee=at('lowerleg01.'+k),foot=at('foot.'+k)
+      assert(Math.abs(foot[1]-floor-.06)<.01,'feet on the floor '+name)
+      for(let n=0;n<=10;n++){const p=knee.map((v,c)=>v+(foot[c]-v)*n/10);assert(!(p[2]>edge-.01&&p[1]<top+.02&&p[1]>.40),'shin in the seat '+name+' '+k+' '+p.map(v=>v.toFixed(2)))}
+      assert(Math.abs(knee[0])<.64&&Math.abs(at('wrist.'+k)[1]-knee[1])<.13,'hands on the lap '+name)
+    }
+  }
+  for(let i=0;i<240;i++)car.update(frame({t:time+=1/60}),3)
+}
 // With a film on no tail hangs in front of the screen, and her head is beside it
 let blocked=0
 for(let i=0;i<600;i++){car.update(frame({t:time+=1/60,watching:true,playing:true}),3);if(i<300)continue

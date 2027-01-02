@@ -8,7 +8,7 @@ export function createLife(random: () => number = Math.random) {
   let t = 0, yaw = 0, pitch = 0, roll = 0, ex = 0, ey = 0, nextBlink = 1.6, blinkAt = -9, blinkTime = .22, kind = 0, nextLook = 4, away: [number, number] = [0, 0], awayUntil = 0, nextTilt = 5, tilt = .10, tiltNow = .10, pet = 0, joy = 0, wink = -9
   const ears = [0, 1].map(() => ({ v: 0, goal: 0, next: 2, flick: -9 })); let stand = 0, sway = 0
   // you: where the visitor is, in the cat's centimetres. touch: 0..1 how much she is being stroked.
-  return { get joy() { return joy }, get standing() { return stand }, update(dt: number, cat: Cat, you: V3, touch: number, wantStand: boolean, still = false, far = 1.05): Mood {
+  return { get joy() { return joy }, get standing() { return stand }, update(dt: number, cat: Cat, you: V3, touch: number, wantStand: boolean, still = false, far = 1.05, seated = false): Mood {
     dt = Math.min(dt, .05); t += dt
     const m = calm(), rig = cat.rig
     stand = clamp(stand + (wantStand ? 1 : -1) * dt / 1.25, 0, 1); m.stand = stand * stand * (3 - 2 * stand)
@@ -16,7 +16,7 @@ export function createLife(random: () => number = Math.random) {
     m.breath = Math.sin(t * (1.45 - .25 * joy)) * (still ? 0 : 1); sway = Math.sin(t * .43) * .6 + Math.sin(t * .71 + 2) * .4; m.sway = still ? 0 : sway * (.55 + .35 * m.stand)
     m.lean = .5 * Math.sin(t * .31 + 1) + 2.2 * joy
     // direction to the visitor as her chest sees it
-    const eye = rig.at[rig.id.head], d = unit(sub(you, [eye[0], eye[1] + 4, eye[2] + 7])), c = turn(inv(rig.held[m.stand > .5 ? 1 : 0].spine01.q), d)
+    const eye = rig.at[rig.id.head], d = unit(sub(you, [eye[0], eye[1] + 4, eye[2] + 7])), c = seated ? d : turn(inv(rig.held[m.stand > .5 ? 1 : 0].spine01.q), d)
     let wy = Math.atan2(c[0], c[2]), wp = -Math.asin(clamp(d[1], -1, 1))
     if (Math.abs(wy) > 2.3) wy = 0                                         // behind her: she looks ahead again
     if (t > nextLook) { nextLook = t + range(5, 11); if (pet < .1) { away = [range(-.75, .75), range(-.22, .26)]; awayUntil = t + range(.7, 1.8) } }

@@ -1,19 +1,33 @@
 // The four-tailed cat as a passenger in the Cadillac. Car space: metres, +X right, -Z ahead.
 import { createCat, readCat, type Cat, type CatData, type V3 } from './cat'
 import { createLife } from './life'
+import type { Seated } from './rig'
 import { TAILS } from './tails'
 import { createContact } from '../fox/contact'
 import { cabinLight, ease, frontSeat, rearSeat, solids, type CabinLight } from '../fox/cabin'
 import { places } from '../cinema/places'
 import type { Frame } from '../cinema/stage'
 
-const SIZE = .0085, LOW = 44            // metres per centimetre of cat, and the height of her seat in cat space
-type Seat = { at: V3; turn: number; lean: number; spread: number; rise: number; length: number; tilt: number; lead: V3 }
-// In the back she sits sideways in the corner: from there she sees you as easily as the film.
+const SIZE = .0085, LOW = 0             // metres per centimetre of cat; her zero is the floor of the car
+type Pose = Omit<Seated, 'hands'> & { hands: Seated['hands'] }
+type Seat = { at: V3; turn: number; lean: number; spread: number; rise: number; length: number; tilt: number; lead: V3; talk: Pose; film: Pose }
+// Measured on the car: the rear cushion ends at z .51 and lies .26 above the floor, the front seat's back is at z .30.
+// She sits on the front half with her knees over the edge, a little turned to whoever rides beside her.
+const talk: Pose = { hip: [0, 36, -25], recline: 16, bend: 26, feet: [[8, 7, 24], [-10, 7, 26]], toes: 12, knees: .16, hands: [[1, 14.5, 0], [0, 13.5, -1]] }
+const film: Pose = { ...talk, hip: [1, 35.5, -29.5], recline: 21, bend: 20 }
+// In front there is room for the legs, so she sits against the backrest.
+const front: Pose = { ...talk, hip: [0, 34, -40], recline: 23, bend: 25, feet: [[9, 7, 24], [-8, 7, 27]] }
+const back: Pose = { ...front, hip: [0, 33.5, -42], recline: 25, bend: 20 }
 const seats: Record<number, Seat> = {
-  2: { at: [.414, .565, .085], turn: -.60, lean: -.42, spread: .80, rise: .40, length: 96, tilt: .45, lead: [-.25, 1, -.15] },
-  3: { at: [-.56, .565, .83], turn: 1.0, lean: .60, spread: .80, rise: .34, length: 104, tilt: .34, lead: [.50, 1, -.25] },
-  4: { at: [.56, .565, .83], turn: -1.0, lean: -.60, spread: .80, rise: .34, length: 104, tilt: .34, lead: [-.50, 1, -.25] },
+  2: { at: [.37, .32, -.42], turn: -.30, lean: -.42, spread: .80, rise: .40, length: 96, tilt: .45, lead: [-.25, 1, -.15], talk: front, film: back },
+  3: { at: [-.455, .32, .555], turn: .62, lean: .60, spread: .80, rise: .34, length: 104, tilt: .34, lead: [.50, 1, -.25], talk, film },
+  4: { at: [.455, .32, .555], turn: -.62, lean: -.60, spread: .80, rise: .34, length: 104, tilt: .34, lead: [-.50, 1, -.25], talk, film },
+}
+const mix = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+function posed(a: Pose, b: Pose, t: number): Seated {
+  const n = (x: number, y: number) => x + (y - x) * t
+  return { hip: mix(a.hip, b.hip, t), recline: n(a.recline, b.recline), bend: n(a.bend, b.bend), toes: n(a.toes, b.toes), knees: n(a.knees, b.knees),
+    feet: [mix(a.feet[0], b.feet[0], t), mix(a.feet[1], b.feet[1], t)], hands: [mix(a.hands[0], b.hands[0], t), mix(a.hands[1], b.hands[1], t)] }
 }
 export type Loader = (name: 'cat.bin') => Promise<ArrayBuffer>
 export async function cadillacCat(load: Loader, random: () => number = Math.random) {
@@ -43,7 +57,7 @@ export async function cadillacCat(load: Loader, random: () => number = Math.rand
       fields: [
         p => solids(toCar(p, s)) / SIZE,
         // Her own back and head.
-        p => Math.min(Math.hypot(p[0], (p[1] - 76) * .45, p[2] - 2) - 13, Math.hypot(p[0], p[1] - 113, p[2] - 15) - 14),
+        p => { const b = cat!.rig.at[cat!.rig.id.spine02], k = cat!.rig.at[cat!.rig.id.head]; return Math.min(Math.hypot(p[0] - b[0], (p[1] - b[1]) * .45, p[2] - b[2] - 4) - 13, Math.hypot(p[0] - k[0], p[1] - k[1] - 8, p[2] - k[2]) - 14) },
         // Room for the visitor's head and shoulders.
         p => { const q = toCar(p, s), e = state.eye; return (Math.hypot(q[0] - e[0], (q[1] - e[1] + .12) * .8, q[2] - e[2]) - .42) / SIZE },
         // And for the film: a flat pyramid from the eye to the screen.
@@ -90,7 +104,8 @@ export async function cadillacCat(load: Loader, random: () => number = Math.rand
       if (f.peek && f.peek !== peek) { goal = [f.peek * .27, 1.0, .1]; until = t + 4; joy = Math.max(joy, .45) }
       peek = f.peek ?? 0
       joy *= Math.exp(-dt * .5)
-      const m = life.update(f.reduced ? 1 / 60 : dt, cat, toCat(goal, s), .8 * joy, false, f.reduced, 1.32)
+      const m = life.update(f.reduced ? 1 / 60 : dt, cat, toCat(goal, s), .8 * joy, false, f.reduced, 1.32, true)
+      m.seat = posed(s.talk, s.film, ease(0, 1, film))
       // She leans towards the company. A film lets her sink back.
       m.lean += 4 * (1 - .8 * film)
       cat.mood = m

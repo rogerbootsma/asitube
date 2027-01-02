@@ -10,6 +10,16 @@ export type Mood = {
   yaw: number; pitch: number; roll: number; eyes: [number, number]
   blink: [number, number]; squint: number; ears: [number, number]
   breath: number; lean: number; sway: number; shrug: number
+  seat?: Seated
+}
+// Sitting on a real seat, feet on the floor. Places in centimetres, left side first.
+export type Seated = {
+  hip: V3                             // the root joint, about 9 above what she sits on
+  recline: number                     // pelvis and back, degrees backwards
+  bend: number                        // how much the upper back comes forward again, degrees
+  feet: [V3, V3]; toes: number        // ankles, and how far the toes point outwards, degrees
+  knees: number                       // how far the knees fall outwards
+  hands: [V3, V3]                     // wrists, measured from the middle of each thigh
 }
 export const calm = (): Mood => ({ stand: 0, yaw: 0, pitch: 0, roll: 0, eyes: [0, 0], blink: [0, 0], squint: 0, ears: [0, 0], breath: 0, lean: 0, sway: 0, shrug: 0 })
 
@@ -45,18 +55,33 @@ export function createRig(h: Head) {
     for (let i = 0; i < n; i++) spin[i] = s <= 0 ? [...h.sit.q[i]] as Quat : s >= 1 ? [...h.stand.q[i]] as Quat : slerp(h.sit.q[i], h.stand.q[i], s)
     forward()
   }
+  const spine = h.names.filter(k => /^(root|spine|neck|head)/.test(k)), legs = h.names.filter(k => /^(pelvis|upperleg|lowerleg)/.test(k)), mul3 = (v: V3, k: number): V3 => [v[0] * k, v[1] * k, v[2] * k]
   // where hands and feet belong while the body breathes above them
   const held = [0, 1].map(s => { base(s); return Object.fromEntries(['wrist.L', 'wrist.R', 'foot.L', 'foot.R', 'lowerarm01.L', 'lowerarm01.R', 'lowerleg01.L', 'lowerleg01.R', 'head', 'spine01', 'root'].map(k => [k, { p: [...at[id[k]]] as V3, q: [...rot[id[k]]] as Quat }])) })
   const by = (name: string, x: number, y = 0, z = 0) => { const i = id[name]; spin[i] = mul(spin[i], euler(y, x, z)) }
+  const twist = (a: number) => { by('spine03', 0, a * .5); by('spine04', 0, a * .5) }
+  // Pelvis and back start from the straight body, not from the pose in the picture, and lean back together.
+  function sitDown(seat: Seated) {
+    root = sub(seat.hip, offset[id.root])
+    for (const k of spine) spin[id[k]] = [0, 0, 0, 1]
+    spin[id.root] = euler(0, -seat.recline, 0)
+    by('spine04', seat.bend * .3); by('spine03', seat.bend * .3); by('spine02', seat.bend * .4)
+    const rest = seat.recline - seat.bend
+    by('neck01', rest * .3); by('neck02', rest * .3); by('head', rest * .4)
+    for (const k of legs) spin[id[k]] = [...h.stand.q[id[k]]] as Quat
+    forward()
+  }
   function pose(m: Mood) {
     const s = m.stand
     base(s)
-    const live = s > 0 && s < 1 ? 0 : 1
+    const live = s > 0 && s < 1 ? 0 : 1, seat = m.seat
+    if (seat) sitDown(seat)
     root = [root[0] + s * m.sway * 2.2, root[1] - s * .25 * Math.abs(m.sway) + s * .05 * m.breath, root[2]]
     by('root', 0, m.sway * 1.2 * s, -m.sway * 2.2 * s)
     by('spine04', m.lean * .5 - .25 * m.breath, 0, m.sway * (1.1 * s - .5 * (1 - s)))
     by('spine02', m.lean * .5 - .5 * m.breath, m.sway * .8 + m.yaw * 57.3 * .13, m.sway * (1.4 * s - .5 * (1 - s)))
     by('spine01', -.35 * m.breath, m.yaw * 57.3 * .13, 0)
+    if (m.seat) twist(m.yaw * 57.3 * .16)
     for (const [k, x] of [['L', 1], ['R', -1]] as const) { by('clavicle.' + k, -.3 * m.breath, 0, x * (.55 * m.breath + 5 * m.shrug)); by('breast.' + k, -.5 * m.breath) }
     forward()
     // the turn of the head is shared by the neck, about an upright axis
@@ -79,7 +104,14 @@ export function createRig(h: Head) {
     forward()
     if (live) for (const k of ['L', 'R']) {
       const x = k === 'L' ? 1 : -1, H = held[s ? 1 : 0]
-      if (!s) reach(id['upperarm01.' + k], id['lowerarm01.' + k], id['wrist.' + k], H['wrist.' + k].p, sub(H['lowerarm01.' + k].p, H['wrist.' + k].p), H['wrist.' + k].q)
+      if (seat) {
+        const i = k === 'L' ? 0 : 1, out = x * seat.toes * Math.PI / 360
+        reach(id['upperleg01.' + k], id['lowerleg01.' + k], id['foot.' + k], seat.feet[i], [x * seat.knees, 1, .55], mul([0, Math.sin(out), 0, Math.cos(out)], held[1]['foot.' + k].q))
+        forward()
+        // The palm lies along the thigh, as steep as that is. The left one mirrors the right one.
+        const hip = at[id['upperleg01.' + k]], knee = at[id['lowerleg01.' + k]], thigh = mul3(add(hip, knee), .5), wrist = add(thigh, seat.hands[i]), steep = Math.asin(unit(sub(knee, hip))[1]) * 57.3, palm = H['wrist.R'].q
+        reach(id['upperarm01.' + k], id['lowerarm01.' + k], id['wrist.' + k], wrist, [x * .75, -.35, -1], mul(euler(0, -steep - 9), [palm[0], x < 0 ? palm[1] : -palm[1], x < 0 ? palm[2] : -palm[2], palm[3]]))
+      } else if (!s) reach(id['upperarm01.' + k], id['lowerarm01.' + k], id['wrist.' + k], H['wrist.' + k].p, sub(H['lowerarm01.' + k].p, H['wrist.' + k].p), H['wrist.' + k].q)
       else reach(id['upperleg01.' + k], id['lowerleg01.' + k], id['foot.' + k], H['foot.' + k].p, [x * .12, 0, 1], H['foot.' + k].q)
     }
     forward()
