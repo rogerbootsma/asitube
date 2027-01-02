@@ -1,6 +1,7 @@
 import { cabinGuests } from './cabinGuests'
+import { ownBody } from './ownBody'
 import { foxRider, catRider } from './foxRider'
-import { places } from '../places'
+import { eyeAt } from '../places'
 import * as T from 'three'
 import { chauffeur } from '../avatars/Chauffeur'
 import { passenger } from '../avatars/Passenger'
@@ -187,16 +188,18 @@ export async function loadEldorado(trim: T.BufferGeometry, road?: T.Mesh) {
     guest = passenger(body, trim),
     cast = cabinGuests(body),
     fox = foxRider(body, wheel),
-    cat = catRider(body)
+    cat = catRider(body),
+    self = ownBody(body)
   root.matrixAutoUpdate = false
   const look = new T.Matrix4()
   let tracking = 0, last = 0
   function update(f: Frame) {
     // A single off-axis perspective fits the rear-seat view to the display.
     // Preserve the same focal length in X and Y, including on narrow screens.
-    const eye = places[f.ride?.seat ?? 0]
-    const zoom = Math.min(eye.z < .1 ? .84 : 1.05, f.aspect * 0.9)
-    body.position.set(-eye.x, -1.125 - (f.eye ?? 0.07), -eye.z)
+    const eye = eyeAt(f)
+    const front = f.ride?.seat === 1 || f.ride?.seat === 2
+    const zoom = Math.min(front ? .84 : 1.05, f.aspect * 0.9)
+    body.position.set(-eye.x, -eye.y, -eye.z)
     let shift =
       -0.022 +
       (f.watching ? Math.min(0.33, 0.065 + Math.max(0, f.aspect - 0.52) * 0.53) : 0) +
@@ -230,7 +233,7 @@ export async function loadEldorado(trim: T.BufferGeometry, road?: T.Mesh) {
     driver(f)
     guest(f)
     cast(f)
-    fox(f); cat(f)
+    fox(f); cat(f); self(f, wheel.rotation.z)
   }
   async function prepare(materials: NonNullable<Frame['appearance']>['materials'], signal: AbortSignal) {
     const panels = upholstery.map(({geometry,zone}) => {

@@ -53,9 +53,9 @@ const folks=await build({entryPoints:['desktop/cinema/seatPeople.ts'],bundle:tru
     // Only comments and indentation inside the shader text.
     contents:(await readFile(path,'utf8')).replaceAll('\r\n','\n').replace(/`(?:[^`\\]|\\.)*`/g,s=>/void main/.test(s)?s.replace(/^[ \t]*\/\/[^\n]*\n/gm,'').replace(/[ \t]+\/\/ [^\n`$]*$/gm,'').replace(/\n[ \t]+/g,'\n'):s)}))}}]})
 for(const name of Object.keys(folks.metafile.inputs))
-  if(name!=='desktop/cinema/seatPeople.ts'&&!/^desktop\/cinema\/people\/[a-z]+\.(js|ts|json)$/.test(name))throw Error(name)
+  if(name!=='desktop/cinema/seatPeople.ts'&&!/^desktop\/cinema\/people\/[a-z]+\.(js|ts|json)$/.test(name)&&!/^desktop\/fox\/(cabin|contact|rig)\.ts$/.test(name))throw Error(name)
 const peopleOutput=Object.values(folks.metafile.outputs)[0],peopleCode=folks.outputFiles[0].contents
-if(!peopleOutput.exports.includes('makePerson')||peopleOutput.imports.length)throw Error('Invalid people module')
+if(!peopleOutput.exports.includes('makePerson')||!peopleOutput.exports.includes('makeRider')||peopleOutput.imports.length)throw Error('Invalid people module')
 await mkdir('dist/people',{recursive:true})
 const peopleParts=[peopleCode]
 for(const code of bodies){

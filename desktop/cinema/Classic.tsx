@@ -30,6 +30,7 @@ export function useClassicControls() {
   const [reset, center] = useState(0)
   const [names, setNames] = useState<string[]>([])
   return {
+    you: reservations.plan.you ?? '', become: reservations.become,
     settings: { zoomRef, seat, theme, guests:reservations.show, plan:reservations.plan, failedAnimal, attempt, snacks, reset, setNames },
     center: () => center(n => n+1),
     view: <div className="asi-controls classicSeats">

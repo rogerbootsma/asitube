@@ -20,6 +20,8 @@ export type Frame = {
   loadFox?: () => Promise<import('../fox/cadillac').CadillacFox>
   peek?: number                         // somebody in front turns round: -1 the driver, 1 the passenger
   loadCat?: () => Promise<import('../cat/cadillac').CadillacCat>
+  own?: import('./places').OwnBody
+  loadBody?: typeof import('./bodyAssets').loadBody
   actorReady?: (name: string, ok: boolean) => void
   watching?: boolean
   /** The film runs now: not waiting, not paused. */
@@ -307,6 +309,7 @@ export function disposeStage({ scene, cancel }: Stage) {
     obj.userData.releasePassengers?.()
     obj.userData.releaseFox?.()
     obj.userData.releaseCat?.()
+    obj.userData.releaseBody?.()
     if (obj instanceof T.Scene) obj.userData.disposed = true
     if (obj instanceof T.Mesh || obj instanceof T.Points || obj instanceof T.Line) {
       resources.add(obj.geometry)

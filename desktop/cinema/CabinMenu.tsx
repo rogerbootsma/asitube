@@ -11,7 +11,9 @@ export const initialRide = {
 type Ride = typeof initialRide
 type Controls = { ride: Ride; change: (patch: Partial<Ride>) => void }
 
-export function SeatMenu({ ride, change, center, viewer, actor, robot, setRobot, loaded, enable }: Controls & {
+export function SeatMenu({ ride, change, center, viewer, actor, robot, setRobot, loaded, enable, you, become }: Controls & {
+  you: string
+  become: (id:string) => void
   center: () => void
   viewer: boolean
   actor: string
@@ -23,7 +25,7 @@ export function SeatMenu({ ride, change, center, viewer, actor, robot, setRobot,
   const {seat,guests}=ride
   const visible=guests.filter((name,i)=>name&&seat!==i+2)
   const views=places.map((label,id)=>({label,id}))
-  return <SeatsPanel venue="Cadillac" yours={seat} views={views} sit={seat=>{
+  return <SeatsPanel venue="Cadillac" yours={seat} views={views} you={you} become={become} sit={seat=>{
     change({seat,guests:guests.map(id=>seat!==1&&id===actor?'':id)})
     center()
   }} guests={views.slice(2)} seats={{2:robot?'robot':guests[0],3:guests[1],4:guests[2]}}

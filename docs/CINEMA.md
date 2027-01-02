@@ -59,9 +59,11 @@ At release time recheck main and repeat integration if it changed. Verify every 
 
 On the desktop [Classic Cinema](https://asitube.com/cinema/) page, open **Seats → People** to seat a random woman or man. The wardrobe offers eight bodies and 33 outfits across 139 valid pairings. Clothes, colors, finish and skin can be changed. Up to 12 human companions can sit alongside the existing audience. Taking a companion’s seat hides them until you move.
 
-**Your own body** is on by default. Look down to see the zip jacket, arms and legs. The viewer is separate from the 12 companions. Select **Not shown** to opt out. The browser stores companions under `asi:seating.1.classic` and the viewer under `asi:seating.1.you`. An empty string explicitly turns the body off. A missing preference starts with `person:02:bomber:1:mfn`.
+**Your own body** is on by default. Look down to see the zip jacket, arms and legs. The viewer is separate from the 12 companions. Select **Not shown** to opt out. The browser stores companions under `asi:seating.1.classic` and the viewer under `asi:seating.1.you`. An empty string explicitly turns the body off. Without a preference a random person is chosen on the first visit and kept (`firstBody` in `desktop/cinema/crew.ts`).
 
-The light site and other venues skip the people files. Classic loads the module and each body as needed. A missing file leaves the room open with **Retry companions**. Run `node tests/people.mjs` after rebuilding to check outfit combinations, seating and cleanup.
+The same person is your body in the Cadillac, on all five seats (`desktop/cinema/people/rider.ts`, drawn by `venues/ownBody.ts`). Only your own camera leaves the head out. Looking ahead, the camera stands where it always stood; looking down, it follows the head (`eyeAt` in `desktop/cinema/places.ts`). The module and one body load after the page is quiet; nothing is calculated while the body is out of sight. **Seats → Your own body** changes or hides it. Run `node tests/own-body.mjs` and `node tests/own-body.mjs browser`.
+
+The light site, Open Sea and the station skip the people files. Classic loads the module and each body as needed. A missing file leaves the room open with **Retry companions**. Run `node tests/people.mjs` after rebuilding to check outfit combinations, seating and cleanup.
 
 Tall hair can be cut off at the bottom of the film in rows D–F. Dresses can intersect legs. An armrest belongs to one person at a time; whoever sits down next to somebody finds another way to hold the arms. **Someone else** can select the same outfit for a different body.
 

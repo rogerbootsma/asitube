@@ -228,7 +228,7 @@ void main(){
 
 const tables = new Map()
 function shapesOf(person) { // one table of face shapes for each head, shared by everybody who has it
-  let t = tables.get(person.base); if (t) return t
+  let t = tables.get(person.base); if (t instanceof THREE.DataTexture) return t
   const n = person.headCount, d = new Float32Array(n * FACE.length * 4)
   FACE.forEach((k, r) => { for (const [v, q] of person.M[k] ?? []) { const i = v - person.headFrom; if (i >= 0 && i < n) d.set(q, (r * n + i) * 4) } })
   t = new THREE.DataTexture(d, n, FACE.length, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; tables.set(person.base, t); return t

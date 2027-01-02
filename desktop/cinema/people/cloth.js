@@ -61,7 +61,8 @@ export function createCloth(person) {
   function press(k) { for (let q = 0; q < lying; q++) { const i = q * 8, dx = x[k] - pr[i], dz = x[k + 2] - pr[i + 2]; let t = (dx * pr[i + 3] + dz * pr[i + 5]) * pr[i + 6]; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = dx - pr[i + 3] * t, ez = dz - pr[i + 5] * t, d2 = ex * ex + ez * ez, r = pr[i + 7]; if (d2 > r * r) continue; const y = pr[i + 1] + pr[i + 4] * t, low = y - 0.024; if (x[k + 1] > low && x[k + 1] < y + 0.22) { x[k + 1] = low; o[k + 1] = Math.max(o[k + 1], low) } } }
   function outside(i, grip) { // pushes a point out of whatever it is in
     const k = i * 3; if (lying && pinned[i] !== 1) press(k); let px = x[k], py = x[k + 1], pz = x[k + 2], touch = 0
-    if (seat.on) { // the cushion: up onto it or out in front of it; between the arms; off the back
+    if (seat.on && seat.push) { spot[0] = px; spot[1] = py; spot[2] = pz; seat.push(spot); px = spot[0]; py = spot[1]; pz = spot[2] } // another seat knows its own shape
+    else if (seat.on) { // the cushion: up onto it or out in front of it; between the arms; off the back
       const sx = px - seat.x, sy = py - seat.y, f = seat.z - pz // f: forward of the back of the chair
       if (f < CHAIR.edge && sy < CHAIR.top && Math.abs(sx) < 0.36 && sy > 0) { const up = CHAIR.top - sy, fo = CHAIR.edge - f; if (fo < up * 1.2 && fo < 0.16) pz = seat.z - CHAIR.edge; else py = seat.y + CHAIR.top }
       if (sy < CHAIR.arm.top && f < CHAIR.arm.end && Math.abs(sx) > 0.355 && Math.abs(sx) < 0.54) { if (CHAIR.arm.top - sy < Math.abs(sx) - 0.355) py = seat.y + CHAIR.arm.top; else px = seat.x + Math.sign(sx) * 0.355 }
@@ -114,7 +115,7 @@ export function createCloth(person) {
   // moves on by dt. `sat` 0 standing .. 1 seated; `chair` the place it belongs to, if one is near
   function update(world, dt, sat, floor, chair, wholly = false) {
     arms(world, fresh || settling ? 0 : sat)
-    seat.on = chair ? 1 : 0; if (chair) { seat.x = chair.x; seat.y = chair.y; seat.z = chair.z } seat.floor = floor
+    seat.on = chair ? 1 : 0; if (chair) { seat.x = chair.x; seat.y = chair.y; seat.z = chair.z; seat.push = chair.push } seat.floor = floor
     const before = fresh ? 0 : 1, easy = pace.easy && sat >= 1 && !settling, steps = fresh ? 1 : easy ? clamp(Math.round(dt * 30), 1, 2) : clamp(Math.round(dt * 60), 1, 4)
     if (before) { let m = 0; const a = goal[0], b = goal[1], c = goal[2], t = balls[3].at, u = balls[3 + RINGS.length + 2].at, k0 = t[0] + t[1] + t[2] + u[0] + u[1] + u[2]; target(world); legs(world); m = Math.abs(goal[0] - a) + Math.abs(goal[1] - b) + Math.abs(goal[2] - c) + Math.abs(t[0] + t[1] + t[2] + u[0] + u[1] + u[2] - k0); if (m > 1.2) fresh = true; still = settling ? 0 : m < (easy ? 0.12 * dt : 0.0004) ? still + dt : 0; if (still > (easy ? 1.2 : 2.5) && (clock = (clock + 1) % 6)) return false }
     if (fresh) { // It has just been put on, or its wearer was moved: start from the hanging shape and let it settle.

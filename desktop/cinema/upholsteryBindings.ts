@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { places } from './places'
+import { eyeAt } from './places'
 import type { Frame } from './stage'
 
 type Active = NonNullable<Frame['appearance']>
@@ -17,8 +17,8 @@ export function upholsteryBindings(gl: WebGL2RenderingContext) {
       const { look } = selection
       gl.uniform1f(u.time, f.reduced ? 0 : f.t)
       gl.uniform1i(u.eco, Number(f.eco))
-      const eye = places[f.ride?.seat ?? 0]
-      gl.uniform3f(u.eye, eye.x, 1.125 + (f.eye ?? .07), eye.z)
+      const eye = eyeAt(f)
+      gl.uniform3f(u.eye, eye.x, eye.y, eye.z)
       if (u['pal[0]']) {
         if (style !== look) {
           const colors = look.palette ?? [look.main, look.second, look.thread, look.glow[0], look.glow[1]]

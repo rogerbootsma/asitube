@@ -2,7 +2,7 @@ import * as T from 'three'
 import { isProduce } from '../produce'
 import { finish, mesh, paint, type Frame } from '../stage'
 import type { CabinLight } from '../../fox/cadillac'
-import { places } from '../places'
+import { eyeAt } from '../places'
 
 type Cast = Awaited<ReturnType<NonNullable<Frame['loadCabinCast']>>>
 
@@ -67,9 +67,9 @@ export function cabinGuests(body: T.Scene) {
     if (!cast || !f || gl.isContextLost()) return
     if (context && context !== gl) { clear(); update(f); return }
     context = gl
-    const eye = places[f.ride!.seat]
+    const eye = eyeAt(f)
     try {
-      body.userData.peek = cast.draw(gl,view,projection,{...eye,y:1.125+(f.eye ?? .07)},f.t,!!f.reduced,f.screenTint ?? 0,
+      body.userData.peek = cast.draw(gl,view,projection,eye,f.t,!!f.reduced,f.screenTint ?? 0,
         { bend: f.bend, asked: f.glance, watching: f.watching, cat: cat(f), mirror: { dim: light.dim ?? 0, glow: (light.screenL ?? [0,0,0]).map(v=>v*(light.dim ?? 0)) as [number,number,number] } })
     } catch (e) { error(e) }
   }

@@ -17,6 +17,8 @@ import { loadCabinCast } from './classicAssets'
 import { loadFox } from './foxAssets'
 import { loadCat } from './catAssets'
 import { settle, untouched } from './crew'
+import { loadBody } from './bodyAssets'
+import type { OwnBody } from './places'
 import { initialRide, privateRide, CabinLights, RimSwitch, SeatMenu } from './CabinMenu'
 import { interiorColors, useCadillacAppearance } from './CadillacAppearance'
 import { defaultLens, useView } from './view'
@@ -172,6 +174,10 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
     return {...initialRide,seat,guests}
   })
   useEffect(()=>save('cadillac',{v:2,seat:ride.seat,guests:ride.guests}),[ride.seat,ride.guests])
+  // Your own body is the same person here and in the Classic Cinema.
+  const {you,become}=controls
+  const body=useRef<OwnBody>({id:'',here:0})
+  body.current.id=you
   const change = (patch: Partial<typeof ride>) => setRide(prev => ({ ...prev, ...patch }))
   const driving = privateRide && ride.seat === 1
   const raised = ocean ? seaRaised : desert && view.raised && !!props.gathered && !view.compact
@@ -517,6 +523,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
           appearance: current.appearance,
           actor: current.companions.actor,
           actorReady: current.companions.actorReady, loadCabinCast, loadFox, loadCat,
+          own: v === 'desert' ? body.current : undefined, loadBody,
           frog: current.companions.frog,
           hop: current.companions.hop,
           mouth,
@@ -896,6 +903,7 @@ export default function Cinema(input: Omit<CinemaProps, 'initialVenue'> & {
               <>
                 {ocean ? <SeaCast animals={animals} change={ids=>{setViewer(true);updateCrew(ids)}} floats={floats} list={catalogue} pick={updateFloats} beach={seaNow?.place==='beach'}/> :
                   desert && !failed && <SeatMenu ride={ride} change={change} center={view.center}
+                    you={you} become={become}
                     actor={companions.actor} viewer={viewer} robot={passenger} loaded={companions.loaded}
                     enable={()=>setViewer(true)} setRobot={on=>{seat(on);say('')}} />}
                 <div className="asi-controls">

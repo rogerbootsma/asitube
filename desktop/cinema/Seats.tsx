@@ -3,6 +3,7 @@ import {names,roomNames} from './avatars/dialogue'
 import {produce,assignPassenger,isProduce} from './produce'
 import {resource} from './ride'
 import {isPerson,parsePerson,personId,personName,randomPerson,recolor,outfits,sexOf,mostPeople,type Person} from './people/list'
+import {firstBody} from './crew'
 import type {Plan} from '../classic/prototypes/audience/sharedSeats'
 
 export type Seats = Record<number,string>
@@ -56,8 +57,13 @@ export function useRoomSeats(name:'classic'|'station',crowd:boolean){
     })
   }
   const [seats,set]=useState<Seats>(()=>read(name,{},valid))
-  // Use the smallest body for a first visit. A saved empty string means "Not shown".
-  const [you,become]=useState<string>(()=>name==='classic'?read('you','person:02:bomber:1:mfn',v=>v===''||isPerson(v)):'')
+  // Anybody at all on a first visit, and the same person from then on. A saved empty string means "Not shown".
+  const [you,become]=useState<string>(()=>{
+    if(name!=='classic')return ''
+    const known=read<string|null>('you',null,v=>v===''||v!==null&&isPerson(v)),id=known??firstBody()
+    if(known===null)save('you',id)
+    return id
+  })
   const plan=useMemo<Plan>(()=>({seats,load,crowd,you}),[seats,crowd,you])
   return {plan,change(next:Seats){set(next);save(name,next)},become(id:string){become(id);save('you',id)},show:crowd||!!you||Object.values(seats).some(Boolean)}
 }

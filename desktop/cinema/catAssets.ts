@@ -8,7 +8,7 @@ async function file(name: string) {
   if (!response.ok) throw Error('Cat file unavailable')
   return response.arrayBuffer()
 }
-async function quiet() {
+export async function quiet() {
   if (document.readyState !== 'complete') await new Promise(go => addEventListener('load', go, { once: true }))
   await new Promise<unknown>(go => 'requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 2500 }) : setTimeout(go, 300))
 }

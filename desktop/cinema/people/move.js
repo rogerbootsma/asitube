@@ -18,20 +18,20 @@ export function mix(a, b, t, out = pose(), what = 3) {
   if (what & 2) { for (let k = 0; k < 3; k++) out.off[k] = a.off[k] + (b.off[k] - a.off[k]) * t; for (const s of 'LR') blendLimb(a.foot[s], b.foot[s], t, out.foot[s]) }
   return out
 }
-const add = (p, name, x = 0, y = 0, z = 0) => { const r = p.r[B[name]]; r[0] += x; r[1] += y; r[2] += z }
-const both = (p, name, x, y, z) => { add(p, name + '.L', x, y, z); add(p, name + '.R', x, -y, -z) }
+export const add = (p, name, x = 0, y = 0, z = 0) => { const r = p.r[B[name]]; r[0] += x; r[1] += y; r[2] += z }
+export const both = (p, name, x, y, z) => { add(p, name + '.L', x, y, z); add(p, name + '.R', x, -y, -z) }
 const sgn = (s) => (s === 'L' ? 1 : -1)
-function fingers(p, side, curl, spread = 0) { const s = -sgn(side); for (const [d, k] of [['index', 0.8], ['middle', 1], ['ring', 1.1], ['pinky', 1.2]]) { add(p, d + '1.' + side, spread * (k - 1), 0, s * curl * k); add(p, d + '2.' + side, 0, 0, s * curl * k * 1.1) } add(p, 'thumb1.' + side, -curl * 0.25, 0, s * curl * 0.2) }
+export function fingers(p, side, curl, spread = 0) { const s = -sgn(side); for (const [d, k] of [['index', 0.8], ['middle', 1], ['ring', 1.1], ['pinky', 1.2]]) { add(p, d + '1.' + side, spread * (k - 1), 0, s * curl * k); add(p, d + '2.' + side, 0, 0, s * curl * k * 1.1) } add(p, 'thumb1.' + side, -curl * 0.25, 0, s * curl * 0.2) }
 // x of a hand target is counted outwards from the middle, so one line serves both sides
-function hand(p, s, w, [x, y, z], elbow, point, palm, own = 1) { const m = sgn(s); p.hand[s] = [w, x * m, y, z, elbow[0] * m, elbow[1], elbow[2], point[0] * m, point[1], point[2], palm[0] * m, palm[1], palm[2], own] }
+export function hand(p, s, w, [x, y, z], elbow, point, palm, own = 1) { const m = sgn(s); p.hand[s] = [w, x * m, y, z, elbow[0] * m, elbow[1], elbow[2], point[0] * m, point[1], point[2], palm[0] * m, palm[1], palm[2], own] }
 // Puts a foot down: where its ankle would be when flat, and how far it has rolled over the heel or the ball.
-function foot(p, s, body, x, z, floor = 0, pitch = 0, yaw = 0, out = 0) {
+export function foot(p, s, body, x, z, floor = 0, pitch = 0, yaw = 0, out = 0) {
   const a = body.P[B['foot.' + s]], t = body.P[B['toe.' + s]], m = sgn(s), piv = pitch > 0 ? t[2] - a[2] : -0.052, c = C(pitch), n = S(pitch)
   // turn the ankle about the point that touches the floor
   const dy = a[1], dz = -piv, y = dy * c - dz * n, zz = dy * n + dz * c
   p.foot[s] = [1, x * m + S(yaw * m) * (piv + zz), floor + y, z + C(yaw) * (piv + zz), pitch, yaw * m, out * m, -Math.max(0, pitch) * 0.92]
 }
-const noise = (t, k) => S(t * 0.73 + k * 7.1) * 0.5 + S(t * 1.31 + k * 3.7) * 0.3 + S(t * 2.17 + k * 11.3) * 0.2 // slow wandering, -1..1
+export const noise = (t, k) => S(t * 0.73 + k * 7.1) * 0.5 + S(t * 1.31 + k * 3.7) * 0.3 + S(t * 2.17 + k * 11.3) * 0.2 // slow wandering, -1..1
 
 // ---- standing ---------------------------------------------------------------
 export const STANDS = ['loose', 'hip', 'clasped']
@@ -293,7 +293,7 @@ export function solve(P, p, at_, yaw, out) {
   for (const s of 'LR') {
     const f = p.foot[s], a = B['thigh.' + s], b = B['shin.' + s], c = B['foot.' + s]
     if (f[0] > 0.001) {
-      const e = bend(P, a, b, c, [f[1], f[2], f[3]], [f[6] + S(f[5]) * 0.5, p.lift === s ? 0.55 : 0.12, 1], f[0], true, p.calm, 'leg' + s)
+      const e = bend(P, a, b, c, [f[1], f[2], f[3]], [f[6] + S(f[5]) * 0.5, p.up ? 1 : p.lift === s ? 0.55 : 0.12, 1], f[0], true, p.calm, 'leg' + s)
       local(goal, P[c], [f[4], 0, 0], none); const y = f[5]; local(root, [0, 0, 0], [0, y, 0], none); times(goal, root, goal); world[c].set(goal); pin(world[c], P[c], e[0], e[1], e[2])
       const toe = B['toe.' + s]; local(locals[toe], P[toe], [f[7] + p.r[toe][0], 0, 0], none); again(c)
     }

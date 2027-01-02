@@ -6,6 +6,7 @@ import data from './people/bases.js'
 import {createCrowd} from './people/crowd.js'
 import {forget} from './people/look.js'
 import {parsePerson} from './people/list'
+export {makeRider} from './people/rider'
 import type {RoomContext, Position} from '../classic/prototypes/audience/sharedSeats'
 
 // Skin and cloth in the light of the Classic Cinema. The fourth number is the

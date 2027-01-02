@@ -1,4 +1,4 @@
-import { places } from '../places'
+import { eyeAt } from '../places'
 import * as T from 'three'
 import { mesh, sky, type Frame } from '../stage'
 import { asteroidPasses, gasGiant } from './orbitalSky'
@@ -139,9 +139,9 @@ export function highway(scene: T.Scene) {
       passes(f)
       skyMesh.visible = !f.twilight
       road.visible = !f.twilight && scene.name === 'eldorado'
-      const eye = places[f.ride?.seat ?? 0]
+      const eye = eyeAt(f)
       material.uniforms.roadEye.value.set(eye.x, eye.z)
-      material.uniforms.drop.value = 1.125 + (f.eye ?? 0.07)
+      material.uniforms.drop.value = eye.y
       stars.eco.value = f.eco
       stars.time.value = f.t
       stars.bend.value = f.bend
